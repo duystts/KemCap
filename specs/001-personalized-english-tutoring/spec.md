@@ -25,7 +25,7 @@
 |---|---|
 | **Đầy đủ** | FR-001–FR-014 (tài khoản, quản lý dữ liệu, lịch rảnh, đặt/đổi/hủy lịch, chống trùng, phòng học tích hợp, nhắc lịch email, trạng thái buổi) · FR-015–FR-016 (hồ sơ năng lực, kiểm tra đầu vào) · FR-019 (phiếu đánh giá + nhắc sau 24h) · FR-022 (học viên đánh giá sao) · FR-024–FR-026 (trừ buổi, học phí thủ công, công nợ, nhắc gia hạn) · FR-029 · FR-030 (đồng ý xử lý dữ liệu) · FR-031 (yêu cầu xóa/xem dữ liệu, ẩn danh hóa) |
 | **Rút gọn** | FR-007: tìm theo tên + lọc theo trạng thái/giáo viên · FR-017–FR-018: lộ trình do giáo viên tự soạn (chưa có mẫu lộ trình), sửa có ghi lý do · FR-020: nộp bài dạng văn bản (tệp, tệp âm thanh, ghi âm trực tiếp: GĐ2) · FR-021: lịch sử buổi + biểu đồ điểm kỹ năng + % hoàn thành lộ trình · FR-023: không có trong demo (GĐ2); demo chỉ thu đánh giá sao (FR-022) · FR-027: tổng đã thu, công nợ, số buổi theo giáo viên |
-| **Để sau (GĐ2+)** | Mẫu lộ trình · ghi âm trực tiếp · thanh toán trực tuyến · ghi hình buổi học · nhắc qua SMS/Zalo · xuất dữ liệu học tập cho AI (FR-028 chỉ cần lưu có cấu trúc; không gồm trang tóm tắt dữ liệu cá nhân của FR-031) · ứng dụng di động · AI |
+| **Để sau (GĐ2+)** | Mẫu lộ trình · ghi âm trực tiếp · tự đăng ký và thanh toán trực tuyến (US7, FR-032–FR-033) · ghi hình buổi học · nhắc qua SMS/Zalo · xuất dữ liệu học tập cho AI (FR-028 chỉ cần lưu có cấu trúc; không gồm trang tóm tắt dữ liệu cá nhân của FR-031) · ứng dụng di động · AI |
 
 SC-002, SC-004, SC-005, SC-006 và SC-009 cần dữ liệu vận hành thực tế (vài tháng), nên được đo sau khi ra mắt, không đo trong bản demo.
 
@@ -87,6 +87,10 @@ SC-002, SC-004, SC-005, SC-006 và SC-009 cần dữ liệu vận hành thực t
 - Q: Học viên dưới mốc tuổi chưa có đồng ý của người giám hộ có nhận thông báo không? → A: Không nhận email hay thông báo trong hệ thống, ở mọi trạng thái. Thông báo bị chặn không gửi bù sau khi có đồng ý; giáo vụ báo lịch cho phụ huynh khi ghi nhận đồng ý. *(Claude đề xuất và đã làm; leader chấp nhận 2026-11-05)*
 - Q: "Mọi học viên" khi chặn ngừng giáo viên (Session 2026-10-18) gồm những ai? → A: Học viên có ghi danh đang dùng hoặc chờ thanh toán, hoặc còn buổi đã đặt. Không gồm học viên đã ẩn danh hóa và gói đã hết hạn, hết buổi không còn buổi đã đặt. *(Claude đề xuất và đã làm; leader chấp nhận 2026-11-05)*
 - Q: Laptop demo tắt qua giờ chạy job hằng ngày thì sao? → A: Job hết hạn gói và nhắc gia hạn chạy bù khi khởi động lại. *(Claude đề xuất và đã làm; leader chấp nhận 2026-11-05)*
+
+### Session 2026-11-11
+
+- Q: Sinh viên, người đi làm muốn tự đăng ký và thanh toán online thì sao? → A: [GĐ2] Thêm US7, FR-032 (tự đăng ký, chỉ người từ 16 tuổi) và FR-033 (thanh toán bằng QR chuyển khoản, đối soát tự động qua webhook biến động số dư). Cổng thẻ/ví (VNPay, MoMo) để sau vì cần pháp nhân và có phí, trái ràng buộc chi phí 0 đồng. MVP giữ nguyên ghi nhận thủ công. *(Claude đề xuất; leader duyệt 2026-11-11, chưa cài đặt)*
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -187,6 +191,24 @@ Sau mỗi buổi, học viên đánh giá buổi học (1–5 sao và nhận xé
 
 ---
 
+### User Story 7 - Tự đăng ký và thanh toán trực tuyến (Priority: P3) [GĐ2 — ngoài demo MVP]
+
+Người học đủ tuổi (sinh viên, người đi làm) tự xem khóa học và gói, tạo tài khoản, chọn gói và trả học phí bằng quét mã QR chuyển khoản mà không cần liên hệ giáo vụ. Hệ thống tự nhận biết tiền đã vào, ghi nhận thanh toán và kích hoạt gói.
+
+**Why this priority**: Mở kênh tuyển sinh online và giảm việc nhập tay cho giáo vụ, nhưng trung tâm vận hành được bằng luồng thủ công của MVP nên để giai đoạn 2.
+
+**Independent Test**: Một người chưa có tài khoản tự đăng ký, chọn gói 12 buổi, chuyển khoản theo mã QR (môi trường test dùng adapter giả lập phát sự kiện tiền vào); gói tự kích hoạt, học viên đặt được buổi đầu tiên mà giáo vụ không thao tác gì.
+
+**Acceptance Scenarios**:
+
+1. **Given** khách chưa đăng nhập, **When** mở trang khóa học công khai, **Then** thấy các khóa, gói đang mở bán (số buổi, thời lượng, hạn dùng, giá) và nút đăng ký.
+2. **Given** khách từ 16 tuổi, **When** đăng ký với họ tên, email, ngày sinh, mật khẩu và tích đồng ý chính sách, **Then** tài khoản học viên được tạo sau khi xác thực email. Người dưới 16 tuổi bị từ chối kèm hướng dẫn liên hệ trung tâm (đi theo luồng giáo vụ và đồng ý của người giám hộ ở FR-030).
+3. **Given** học viên đã đăng nhập, **When** chọn gói và giáo viên còn lịch rảnh (hoặc chọn "để trung tâm phân công"), **Then** ghi danh được tạo ở trạng thái Chờ thanh toán với học phí bằng giá gói, và học viên thấy mã QR có sẵn số tiền và nội dung chuyển khoản riêng của ghi danh đó.
+4. **Given** ghi danh chờ thanh toán, **When** ngân hàng báo tiền vào đúng nội dung chuyển khoản, **Then** hệ thống ghi nhận thanh toán (phương thức chuyển khoản, mã giao dịch ngân hàng), kích hoạt gói như FR-025, và học viên cùng giáo vụ nhận thông báo.
+5. **Given** tiền vào không khớp ghi danh nào (sai hoặc thiếu nội dung), **When** hệ thống nhận giao dịch, **Then** giao dịch vào danh sách chờ đối soát để giáo vụ gán thủ công vào ghi danh hoặc đánh dấu hoàn tiền.
+
+---
+
 ### Edge Cases
 
 - Hai học viên cùng đặt một khung giờ của một giáo viên cùng lúc: chỉ một lượt đặt thành công, người còn lại được báo khung giờ đã hết.
@@ -246,7 +268,7 @@ Sau mỗi buổi, học viên đánh giá buổi học (1–5 sao và nhận xé
 **Số buổi & học phí (nhu cầu 5)**
 
 - **FR-024**: Hệ thống MUST tự động cập nhật số buổi đã học/đã đặt/còn lại theo trạng thái buổi học (buổi Đã đặt giữ chỗ ngay; còn lại = tổng − đã học − đã đặt; không cho đặt vượt số còn lại; hủy đúng hạn, Giáo viên vắng/hủy, Hủy hệ thống hoặc Gián đoạn thì trả lại chỗ). Giáo vụ MUST gia hạn thủ công được ghi danh đã hết hạn bằng cách đặt ngày hết hạn mới; hệ thống ghi lại người thực hiện và thời điểm và chặn đặt lịch khi gói chưa kích hoạt ("Chờ thanh toán"), hết buổi hoặc hết hạn.
-- **FR-025**: Giáo vụ MUST ghi nhận thanh toán học phí (số tiền, ngày, phương thức, ghi chú) và xem công nợ theo học viên. Công nợ của một ghi danh = học phí của ghi danh (mặc định sao từ giá gói; giáo vụ chỉ nhập giá khác — ví dụ giảm giá — lúc tạo ghi danh, không sửa sau; sửa giá gói không ảnh hưởng ghi danh đã có) − tổng đã thanh toán. Học viên xem được (chỉ đọc) lịch sử thanh toán và công nợ của mình. Khoản thanh toán đầu tiên của một ghi danh kích hoạt gói (ngày kích hoạt là mốc tính hạn sử dụng); thanh toán chưa đủ học phí vẫn kích hoạt, phần còn thiếu là công nợ. Trong MVP, thanh toán được ghi nhận thủ công (chuyển khoản, tiền mặt); thanh toán trực tuyến qua cổng thanh toán thuộc giai đoạn 2. Ghi danh đã hủy không tính vào tổng công nợ và không thu thêm được.
+- **FR-025**: Giáo vụ MUST ghi nhận thanh toán học phí (số tiền, ngày, phương thức, ghi chú) và xem công nợ theo học viên. Công nợ của một ghi danh = học phí của ghi danh (mặc định sao từ giá gói; giáo vụ chỉ nhập giá khác — ví dụ giảm giá — lúc tạo ghi danh, không sửa sau; sửa giá gói không ảnh hưởng ghi danh đã có) − tổng đã thanh toán. Học viên xem được (chỉ đọc) lịch sử thanh toán và công nợ của mình. Khoản thanh toán đầu tiên của một ghi danh kích hoạt gói (ngày kích hoạt là mốc tính hạn sử dụng); thanh toán chưa đủ học phí vẫn kích hoạt, phần còn thiếu là công nợ. Trong MVP, thanh toán được ghi nhận thủ công (chuyển khoản, tiền mặt); thanh toán trực tuyến thuộc giai đoạn 2 (FR-033). Ghi danh đã hủy không tính vào tổng công nợ và không thu thêm được.
 - **FR-026**: Hệ thống MUST nhắc học viên và giáo vụ (qua email và thông báo trong hệ thống) khi gói còn ≤ 2 buổi hoặc còn ≤ 7 ngày đến hạn; mỗi lý do chỉ nhắc một lần cho mỗi ghi danh.
 - **FR-027**: Giáo vụ MUST xem báo cáo tổng hợp: doanh thu đã thu, công nợ, số buổi đã dạy theo giáo viên (phục vụ tính thù lao giáo viên) trong khoảng thời gian chọn. "Buổi đã dạy" là mọi buổi mà học viên bị trừ: Hoàn thành, Học viên vắng, Hủy muộn, và Gián đoạn được giáo vụ tính là đã học; buổi Giáo viên vắng/hủy, Hủy đúng hạn, Hủy hệ thống và Gián đoạn được xếp bù không được tính.
 
@@ -259,6 +281,8 @@ Sau mỗi buổi, học viên đánh giá buổi học (1–5 sao và nhận xé
 - **FR-029**: Các dịch vụ bên ngoài (phòng học video, gửi email, lưu trữ tệp, thanh toán, AI) MUST thay thế được bằng nhà cung cấp khác chỉ qua cấu hình, không thay đổi nghiệp vụ và không mất dữ liệu.
 - **FR-030**: Mọi người dùng MUST đồng ý điều khoản sử dụng và chính sách xử lý dữ liệu cá nhân khi đặt mật khẩu lần đầu; hệ thống lưu phiên bản chính sách và thời điểm đồng ý, và yêu cầu đồng ý lại khi chính sách đổi phiên bản. Người dùng chưa đồng ý phiên bản hiện hành chỉ thấy màn hình đồng ý sau khi đăng nhập và không dùng được chức năng khác; phiên bản chính sách được phát hành qua cấu hình triển khai. Ngày sinh là bắt buộc với học viên. Với học viên dưới 16 tuổi (tính theo ngày sinh tại thời điểm kích hoạt tài khoản), ngoài việc học viên tự đồng ý khi đặt mật khẩu, giáo vụ MUST ghi nhận đồng ý của cha mẹ/người giám hộ (họ tên, quan hệ, liên hệ, ngày đồng ý, người ghi nhận) trước khi tài khoản học viên được kích hoạt.
 - **FR-031**: Giáo vụ MUST ghi nhận yêu cầu của chủ thể dữ liệu (người yêu cầu, ngày nhận, loại: xóa hoặc xem, ngày xử lý, kết quả, người xử lý). Với yêu cầu xóa hợp lệ, giáo vụ MUST ẩn danh hóa được hồ sơ học viên: xóa không khôi phục được họ tên, liên hệ, ngày sinh, thông tin đồng ý của người giám hộ, hồ sơ năng lực, mục tiêu, lộ trình, điểm kỹ năng và nhận xét trong phiếu đánh giá, bài tập và bài nộp (nội dung, tệp, điểm, phản hồi), nhận xét kèm đánh giá sao; giữ lại dưới dạng không định danh buổi học (thời gian, giáo viên, trạng thái), thời điểm nộp phiếu đánh giá, số sao, ghi danh, thanh toán và công nợ để số liệu tài chính và thù lao vẫn khớp (SC-007). Hồ sơ đã ẩn danh hóa bị ngừng kích hoạt vĩnh viễn; các buổi Đã đặt còn lại chuyển Hủy hệ thống. Bản ghi yêu cầu xóa (người yêu cầu, ngày, kết quả) được giữ làm bằng chứng tuân thủ. Với yêu cầu xem, giáo vụ MUST mở được trang tóm tắt in được (lưu PDF qua trình duyệt) liệt kê dữ liệu cá nhân đang lưu về học viên đó.
+- **FR-032**: [GĐ2 — ngoài demo MVP] Khách MUST tự đăng ký được tài khoản học viên từ trang khóa học công khai: họ tên, email (duy nhất, phải xác thực trước khi dùng), ngày sinh, mật khẩu, đồng ý chính sách như FR-030. Chỉ người từ 16 tuổi được tự đăng ký; dưới 16 tuổi đi theo luồng giáo vụ tạo tài khoản và ghi nhận đồng ý của người giám hộ. Học viên đã đăng nhập MUST tự tạo được ghi danh vào gói đang mở bán, chọn giáo viên phụ trách trong số giáo viên dạy khóa đó còn lịch rảnh hoặc để giáo vụ phân công; học phí bằng giá gói (không tự nhập giảm giá). Ghi danh tự tạo chưa có khoản thanh toán nào sau 3 ngày (cấu hình được) tự hủy, không tính công nợ. Chống tạo tài khoản hàng loạt bằng giới hạn tần suất theo IP và email.
+- **FR-033**: [GĐ2 — ngoài demo MVP] Học viên MUST trả được học phí online bằng mã VietQR chuyển khoản sinh cho từng ghi danh (số tiền gợi ý bằng công nợ hiện tại, nội dung chuyển khoản là mã duy nhất của ghi danh). Hệ thống MUST nhận giao dịch tiền vào qua port thanh toán (adapter đọc biến động số dư ngân hàng gọi webhook; có adapter giả lập cho local và test), xác thực chữ ký webhook, xử lý idempotent theo mã giao dịch ngân hàng, rồi ghi nhận thanh toán theo đúng quy tắc FR-025 (khoản đầu kích hoạt gói, trả thiếu thành công nợ, trả dư được ghi nhận và hiện cho giáo vụ xử lý). Giao dịch không khớp ghi danh nào hoặc vào ghi danh đã hủy MUST vào danh sách chờ đối soát để giáo vụ gán hoặc đánh dấu hoàn tiền. Giáo vụ vẫn ghi nhận thủ công được như MVP. Cổng thẻ/ví điện tử để giai đoạn sau, cắm vào cùng port.
 
 ### Key Entities *(include if feature involves data)*
 
