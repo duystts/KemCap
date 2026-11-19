@@ -45,7 +45,7 @@ Lỗi kích hoạt: `POST /payments` cho ghi danh chưa có giáo viên trả 40
 |---|---|---|---|---|
 | GET | `/tests?purpose=&status=&scope=&q=` | A, T | A thấy thư viện và mọi bài riêng. T thấy thư viện đã xuất bản và bài riêng của mình. | FR-S07 |
 | POST | `/tests` | A, T | Body `{title, purpose}` → bài nháp kèm bản nháp v1. T luôn tạo `scope=PRIVATE` và không chọn được `PLACEMENT`. | FR-S07 |
-| GET | `/tests/{id}` | A, T (chủ) | Metadata và danh sách phiên bản | |
+| GET | `/tests/{id}` | A, T (chủ; hoặc bài thư viện đã xuất bản) | Metadata và danh sách phiên bản. Giáo viên xem được bài thư viện đã xuất bản để giao hoặc nhân bản (review U3 F2) | |
 | GET | `/tests/{id}/draft` | A, T (chủ) | Toàn bộ nội dung bản nháp (kể cả đáp án) cho trình soạn. Nếu chưa có nháp thì tạo nháp từ bản hiện hành (R-13). | FR-S11, FR-S14 |
 | PUT | `/tests/{id}/draft` | A, T (chủ) | Lưu cả bản nháp: `{description, durationMinutes, cefrBands, shuffleOptions, groups:[{kind, passage, audioAssetId, maxPlays, questions:[{type, prompt, skill, points, explanation, rubric, wordLimit, options:[{text, correct}]}]}]}`. Thứ tự lấy theo vị trí trong mảng. Có kiểm tối thiểu (kiểu dữ liệu, giới hạn số lựa chọn). Trả `{savedAt, issues:[…]}`. | FR-S09, FR-S11 |
 | POST | `/tests/{id}/publish` | A, T (chủ) | 422 `TEST_INVALID` kèm `issues:[{path, code, message}]` khi có lỗi | FR-S12 |
@@ -57,7 +57,7 @@ Lỗi kích hoạt: `POST /payments` cho ghi danh chưa có giáo viên trả 40
 | POST | `/test-media` | A, T | multipart `file` (mp3/m4a/wav/webm ≤ 20 MB) → `{assetId, contentType, sizeBytes}`; 422 `FILE_TYPE_NOT_ALLOWED`, 413 `FILE_TOO_LARGE` | FR-S13 |
 | GET | `/test-media/{assetId}` | Any có quyền | Stream âm thanh, hỗ trợ Range. Quyền: người soạn hoặc A, hoặc người có lượt làm/lần giao thuộc phiên bản dùng asset này. | FR-S13 |
 | GET | `/placement/setting` | A | `{testId, testTitle}` | FR-S15 |
-| PUT | `/placement/setting` | A | Body `{testId}`; bài phải đã xuất bản và purpose có PLACEMENT | FR-S15 |
+| PUT | `/placement/setting` | A | Body `{testId}` (null để bỏ chọn); bài phải thuộc thư viện (`LIBRARY`), đã xuất bản và purpose có PLACEMENT (review U3 F1) | FR-S15 |
 | POST | `/students/{id}/placement-retake` | A | Cho làm lại sớm | FR-S15 |
 
 ## learning — làm bài
