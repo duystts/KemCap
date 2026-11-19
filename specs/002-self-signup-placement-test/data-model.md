@@ -49,7 +49,7 @@ Không đổi. Tự đăng ký ghi một bản ghi ngay lúc tạo tài khoản 
 |---|---|
 | `teacher_id` | bỏ NOT NULL |
 | `source` | **mới** `VARCHAR(10) NOT NULL DEFAULT 'ADMIN'`, CHECK IN (`ADMIN`,`SELF`) |
-| CHECK mới | `status = 'PENDING_PAYMENT' OR teacher_id IS NOT NULL`: chỉ ghi danh đang chờ thanh toán mới được trống giáo viên |
+| CHECK mới | `status IN ('PENDING_PAYMENT','CANCELLED') OR teacher_id IS NOT NULL`: chỉ ghi danh chờ thanh toán hoặc đã hủy (tự hủy khi chưa phân công) mới được trống giáo viên |
 | Unique một phần | `(student_id) WHERE source='SELF' AND status='PENDING_PAYMENT'`: tối đa một ghi danh tự đăng ký đang chờ (FR-S22) |
 
 Quy tắc:
@@ -210,7 +210,7 @@ Unique một phần:
 ```java
 public interface FileStorage {
   StoredFile put(String key, InputStream in, long size, String contentType);
-  Resource open(String key);   // NotFound → BusinessException FILE_NOT_FOUND
+  Resource open(String key);   // không có → BusinessException NOT_FOUND (mã có sẵn)
   void delete(String key);
 }
 ```

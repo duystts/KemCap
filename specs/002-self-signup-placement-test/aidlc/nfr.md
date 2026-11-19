@@ -51,7 +51,7 @@ Quy ước:
 | NFR-SEC-09 | Media access | `GET /test-media/{assetId}` chỉ trả cho: người soạn, giáo vụ, người có lượt làm hoặc lần giao thuộc phiên bản dùng asset; còn lại 404. Phản hồi có `X-Content-Type-Options: nosniff`, `Content-Type` lấy từ bản ghi, không từ request | rest-api.md:56, R-04, FR-S27 | Must |
 | NFR-SEC-10 | Ngoại lệ chặn email | Cờ `essential=true` của `DispatchService.notify` chỉ dùng cho template `verify-email`: **đúng 1** lời gọi trong code (test kiểm tra); email khác tới người chưa có đồng ý người giám hộ vẫn bị chặn như hiện nay | R-02, FR-030 (001), RE §9.1 R2, `BE/notification/internal/DispatchService.java:61-75` | Must |
 | NFR-SEC-11 | Bề mặt công khai | **0** đường `permitAll` mới ngoài `/api/v1/auth/**`; `SecurityConfig` và `ConsentGateFilter` không phải sửa danh sách miễn kiểm | RE §9.3, `BE/shared/security/SecurityConfig.java:64-75` | Must |
-| NFR-SEC-12 | Rate limiter tự vệ | **(đề xuất)** Bộ nhớ của `RateLimiter` bị chặn trên: tối đa **100.000** khóa, khóa hết cửa sổ bị dọn; khi đầy thì từ chối an toàn (429) thay vì OOM. Tấn công bằng 1 triệu IP/email giả không làm heap vượt giới hạn 1 GB của container (NFR001 SCAL-03) | R-05, NFR001 SCAL-03 | Should |
+| NFR-SEC-12 | Rate limiter tự vệ | **(đề xuất)** Bộ nhớ của `RateLimiter` bị chặn trên: tối đa **100.000** khóa, khóa hết cửa sổ bị dọn; khi đầy thì xóa khóa cũ nhất (LRU, research R-18) để không chặn người dùng thật và không OOM. Tấn công bằng 1 triệu IP/email giả không làm heap vượt giới hạn 1 GB của container (NFR001 SCAL-03) | R-05, NFR001 SCAL-03 | Should |
 
 ### 1.3 Privacy & Audit (PRIV)
 
@@ -135,7 +135,7 @@ Quy ước:
 | SEC-09 | `TestMediaController` hỏi `MediaAccessPolicy`: chủ asset / ADMIN / tồn tại `test_attempt` hoặc `test_assignment` của người gọi trên phiên bản có nhóm dùng asset | `learning/internal/test/web/TestMediaController` | Dòng matrix cho `GET /test-media/{assetId}` với 6 actor; IT header `nosniff` |
 | SEC-10 | Thêm tham số `boolean essential` (overload giữ chữ ký cũ = false) cho `DispatchService.notify`; chỉ bỏ qua điều kiện `isAwaitingGuardianConsent`, **không** bỏ điều kiện ẩn danh hóa và dedupe | `notification/internal/DispatchService` | `NotificationDispatchTest`: essential vẫn chặn email ẩn danh; test quét mã nguồn (đọc file `.java`) khẳng định chỉ `IdentityNotificationListener` truyền `true` |
 | SEC-11 | Mọi endpoint public mới đặt dưới `/api/v1/auth/` (contract đã đúng) | `identity/internal/web/AuthController` | Review PR: diff `SecurityConfig.java`, `ConsentGateFilter.java` rỗng |
-| SEC-12 | `ConcurrentHashMap<key, Deque<Instant>>` có trần kích thước; dọn khóa hết hạn mỗi lần `tryAcquire` theo lô nhỏ và bằng `@Scheduled` mỗi 5 phút; đầy → trả false (429) | `shared/ratelimit/InMemoryRateLimiter` | Unit test: 200.000 khóa giả → kích thước map ≤ 100.000, không ném lỗi |
+| SEC-12 | `ConcurrentHashMap<key, Deque<Instant>>` có trần kích thước; dọn khóa hết hạn mỗi lần `tryAcquire` theo lô nhỏ và bằng `@Scheduled` mỗi 5 phút; đầy → xóa khóa cũ nhất (R-18) | `shared/ratelimit/InMemoryRateLimiter` | Unit test: 200.000 khóa giả → kích thước map ≤ 100.000, không ném lỗi |
 
 ### 2.3 Privacy & Audit
 

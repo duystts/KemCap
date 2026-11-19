@@ -21,3 +21,5 @@ Append-only. Mỗi lệnh `speckit.aidlc.*` thêm một mục; KHÔNG sửa/xóa
 | 2026-11-19T16:46Z | 2.7/2.9 | speckit.aidlc.units | started | Giao aidlc-architect (sau nfr) | aidlc/unit-of-work.md |
 | 2026-11-19T16:56Z | 3.2/3.3 | speckit.aidlc.nfr | approved | Tự duyệt theo ủy quyền 2026-11-19; 48 NFR; P-1..P-10 đưa vào research R-05/R-11/R-12/R-18, data-model, contracts, plan; thêm rate limit login | aidlc/nfr.md |
 | 2026-11-19T16:56Z | 2.7/2.9 | speckit.aidlc.units | approved | Tự duyệt theo ủy quyền 2026-11-19; 8 unit, 4 bolt (B1 U1; B2 U2,U3,U4; B3 U5,U6,U7; B4 U8), DAG không vòng | aidlc/unit-of-work.md |
+| 2026-11-19T17:08Z | Tasks | speckit.tasks | approved | Tự duyệt theo ủy quyền; 213 task (~82 test); sửa 3 chỗ lệch: CHECK enrollment cho CANCELLED, NOT_FOUND thay FILE_NOT_FOUND, SEC-12 theo R-18 (LRU) | tasks.md, data-model.md, aidlc/nfr.md |
+| 2026-11-19T17:08Z | Tasks | speckit.aidlc.map-tasks | approved | Mọi task có đúng một unit; không task cần quyết; Polish gắn U8 | aidlc/task-map.md |

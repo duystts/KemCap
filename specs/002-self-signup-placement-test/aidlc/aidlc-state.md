@@ -4,7 +4,7 @@
 - **Profile**: classic
 - **Workspace**: brownfield (mở rộng feature 001: backend/, frontend/)
 - **Created**: 2026-11-19
-- **Current stage**: Tasks (`/speckit-tasks`)
+- **Current stage**: Construction — U1 (B1)
 
 ## Stage progress
 
@@ -17,7 +17,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 - [x] 2.6/2.8 Domain & Contract Design (`/speckit-plan`)
 - [x] 3.2/3.3 NFR Requirements & Design (`nfr`)
 - [x] 2.7/2.9 Units Generation & Delivery Planning (`units`)
-- [ ] Tasks + task→unit map (`/speckit-tasks` + `map-tasks`)
+- [x] Tasks + task→unit map (`/speckit-tasks` + `map-tasks`)
 
 ### Construction (per unit)
 
@@ -38,4 +38,4 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 
 ## Next step
 
-Chạy `/speckit-aidlc-reverse` → `/speckit-aidlc-stories` → `/speckit-plan`
+`/speckit-implement` U1 (unit-gate tự duyệt theo ủy quyền)
