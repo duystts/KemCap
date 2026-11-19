@@ -2,8 +2,12 @@ package com.englishplatform.learning.internal.test.placement;
 
 import com.englishplatform.learning.internal.test.authoring.Test;
 import com.englishplatform.learning.internal.test.authoring.TestRepository;
+import com.englishplatform.learning.internal.test.authoring.TestScope;
 import com.englishplatform.learning.internal.test.authoring.TestStatus;
+import com.englishplatform.learning.internal.test.authoring.ValidationIssue;
 import com.englishplatform.shared.web.BusinessException;
+import com.englishplatform.shared.web.ErrorCode;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -47,6 +51,17 @@ public class PlacementSettingService {
       }
       if (!test.getPurpose().includesPlacement()) {
         throw BusinessException.validation("testId", "Bài không có mục đích Test đầu vào");
+      }
+      // review U3 F1: test công khai phải là bài thư viện chung, không phải bài riêng giáo viên
+      if (test.getScope() != TestScope.LIBRARY) {
+        throw new BusinessException(ErrorCode.TEST_INVALID)
+            .withDetail(
+                "issues",
+                List.of(
+                    new ValidationIssue(
+                        "scope",
+                        "PLACEMENT_SCOPE_NOT_LIBRARY",
+                        "Chỉ bài trong thư viện chung mới làm test đầu vào công khai được")));
       }
     }
     setting.change(testId, adminId);

@@ -11,6 +11,8 @@ import java.util.UUID;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -62,8 +64,22 @@ public class AudioAssetService {
     } catch (IOException e) {
       throw new UncheckedIOException("Không đọc được tệp tải lên", e);
     }
+    // review U3 F5: giao dịch bao ngoài rollback sau đó thì tệp vừa ghi thành mồ côi → xóa
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+              if (status != STATUS_COMMITTED) {
+                fileStorage.delete(key);
+              }
+            }
+          });
+    }
     try {
-      return assets.save(new AudioAsset(ownerId, key, contentType, stored, safeName(originalName)));
+      // flush ngay để lỗi ràng buộc lộ ra trong khối này, không đợi lúc commit
+      return assets.saveAndFlush(
+          new AudioAsset(ownerId, key, contentType, stored, safeName(originalName)));
     } catch (RuntimeException e) {
       fileStorage.delete(key);
       throw e;
