@@ -10,7 +10,19 @@ public record UserView(
     Role role,
     UserStatus status,
     String timezone,
-    boolean anonymized) {
+    boolean anonymized,
+    SignupSource signupSource) {
+
+  public UserView(
+      UUID id,
+      String email,
+      String fullName,
+      Role role,
+      UserStatus status,
+      String timezone,
+      boolean anonymized) {
+    this(id, email, fullName, role, status, timezone, anonymized, SignupSource.ADMIN);
+  }
 
   public UserView(
       UUID id, String email, String fullName, Role role, UserStatus status, String timezone) {

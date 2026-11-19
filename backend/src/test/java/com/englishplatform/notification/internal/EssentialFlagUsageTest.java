@@ -15,16 +15,18 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Cờ {@code essential} vượt qua chặn "chờ đồng ý người giám hộ" nên chỉ được dùng cho email xác
- * thực (002 NFR-SEC-10): tối đa một lời gọi, và chỉ trong {@code IdentityNotificationListener}.
+ * thực (002 NFR-SEC-10): đúng một lời gọi, nằm trong {@code IdentityNotificationListener} và gửi
+ * template {@code verify-email}.
  */
 class EssentialFlagUsageTest {
 
   private static final Path MAIN = Path.of("src/main/java");
   private static final Pattern CALL = Pattern.compile("\\bnotify\\s*\\(");
   private static final int ESSENTIAL_OVERLOAD_ARITY = 8;
+  private static final int TEMPLATE_ARG = 4;
 
   @Test
-  void essentialFlagIsUsedAtMostOnceAndOnlyForEmailVerification() throws IOException {
+  void essentialFlagIsUsedExactlyOnceAndOnlyForEmailVerification() throws IOException {
     List<String> essentialCalls = new ArrayList<>();
     try (Stream<Path> files = Files.walk(MAIN)) {
       for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
@@ -36,14 +38,14 @@ class EssentialFlagUsageTest {
           }
           List<String> args = arguments(source, m.end());
           if (args.size() == ESSENTIAL_OVERLOAD_ARITY && !"false".equals(args.getLast())) {
-            essentialCalls.add(file.getFileName().toString());
+            essentialCalls.add(file.getFileName() + " " + args.get(TEMPLATE_ARG));
           }
         }
       }
     }
 
-    assertThat(essentialCalls).hasSizeLessThanOrEqualTo(1);
-    assertThat(essentialCalls).allMatch("IdentityNotificationListener.java"::equals);
+    assertThat(essentialCalls)
+        .containsExactly("IdentityNotificationListener.java \"verify-email\"");
   }
 
   /** Bỏ qua khai báo phương thức ({@code void notify(}). */

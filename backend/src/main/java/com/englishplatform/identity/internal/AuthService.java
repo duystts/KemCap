@@ -1,5 +1,9 @@
 package com.englishplatform.identity.internal;
 
+import com.englishplatform.identity.SignupSource;
+import com.englishplatform.identity.UserStatus;
+import com.englishplatform.shared.ratelimit.RateLimitProperties;
+import com.englishplatform.shared.ratelimit.RateLimiter;
 import com.englishplatform.shared.security.SecurityProperties;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
@@ -7,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,11 +31,16 @@ public class AuthService {
   /** BCrypt giới hạn 72 byte. */
   static final int MAX_PASSWORD_BYTES = 72;
 
+  /** Cửa sổ giới hạn đăng nhập (002 R-05). */
+  static final Duration LOGIN_WINDOW = Duration.ofMinutes(15);
+
   private final UserAccountRepository users;
   private final AuthTokenRepository tokens;
   private final PasswordEncoder passwordEncoder;
   private final AccessTokenIssuer accessTokens;
   private final SecurityProperties properties;
+  private final RateLimiter rateLimiter;
+  private final RateLimitProperties limits;
   private final Clock clock;
 
   /** So khớp giả khi không có hash thật, để thời gian phản hồi không lộ email tồn tại. */
@@ -42,36 +52,69 @@ public class AuthService {
       PasswordEncoder passwordEncoder,
       AccessTokenIssuer accessTokens,
       SecurityProperties properties,
+      RateLimiter rateLimiter,
+      RateLimitProperties limits,
       Clock clock) {
     this.users = users;
     this.tokens = tokens;
     this.passwordEncoder = passwordEncoder;
     this.accessTokens = accessTokens;
     this.properties = properties;
+    this.rateLimiter = rateLimiter;
+    this.limits = limits;
     this.clock = clock;
     this.dummyHash = passwordEncoder.encode(TokenHasher.newToken());
   }
 
   public record Session(String accessToken, String refreshToken, UserAccount user) {}
 
+  /**
+   * Đăng nhập (002 NFR-SEC-07): giới hạn theo IP trước mọi truy vấn; email đã sai mật khẩu quá
+   * {@code login-failed-per-email-15m} lần thì 429 kể cả khi lần này đúng (không dò tiếp được). Chỉ
+   * sau khi mật khẩu đúng mới xét trạng thái chờ để trả 403; không cấp token cho tài khoản không
+   * {@code ACTIVE}.
+   */
   @Transactional
-  public Session login(String email, String password) {
-    Optional<UserAccount> found = users.findByEmailIgnoreCase(email == null ? "" : email.trim());
+  public Session login(String email, String password, String ip) {
+    rateLimiter.acquireOrThrow(
+        "login-ip", ip == null ? "" : ip, limits.loginPerIp15m(), LOGIN_WINDOW);
+    String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    Duration blocked =
+        rateLimiter.retryAfter(
+            "login-failed-email", normalized, limits.loginFailedPerEmail15m(), LOGIN_WINDOW);
+    if (blocked.isPositive()) {
+      throw new BusinessException(ErrorCode.RATE_LIMITED)
+          .withDetail("retryAfterSeconds", blocked.toSeconds());
+    }
+    Optional<UserAccount> found = users.findByEmailIgnoreCase(normalized);
     String hash = found.map(UserAccount::getPasswordHash).orElse(null);
     // luôn chạy BCrypt đúng một lần, kể cả khi email không tồn tại (NFR-SEC-10)
     boolean matches = passwordEncoder.matches(candidate(password), hash != null ? hash : dummyHash);
-    UserAccount user =
-        found
-            .filter(u -> hash != null && matches && u.isActive())
-            .orElseThrow(
-                () ->
-                    new BusinessException(
-                        ErrorCode.UNAUTHENTICATED, "Email hoặc mật khẩu không đúng"));
+    if (found.isEmpty() || hash == null || !matches) {
+      rateLimiter.tryAcquire(
+          "login-failed-email", normalized, limits.loginFailedPerEmail15m(), LOGIN_WINDOW);
+      throw invalidCredentials();
+    }
+    UserAccount user = found.get();
+    if (user.getStatus() == UserStatus.PENDING_EMAIL_VERIFICATION) {
+      throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED);
+    }
+    if (user.getStatus() == UserStatus.AWAITING_GUARDIAN_CONSENT
+        && user.getSignupSource() == SignupSource.SELF) {
+      throw new BusinessException(ErrorCode.GUARDIAN_CONSENT_PENDING);
+    }
+    if (!user.isActive()) {
+      throw invalidCredentials();
+    }
     // 0 dòng: hồ sơ vừa bị ẩn danh hóa sau lúc đọc ở trên, không tạo phiên mới
     if (users.recordLogin(user.getId(), clock.instant()) == 0) {
-      throw new BusinessException(ErrorCode.UNAUTHENTICATED, "Email hoặc mật khẩu không đúng");
+      throw invalidCredentials();
     }
     return newSession(user);
+  }
+
+  private static BusinessException invalidCredentials() {
+    return new BusinessException(ErrorCode.UNAUTHENTICATED, "Email hoặc mật khẩu không đúng");
   }
 
   @Transactional(noRollbackFor = BusinessException.class)

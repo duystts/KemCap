@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${subject}">Tài khoản đã sẵn sàng</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <p>Xin chào <strong th:text="${fullName}">bạn</strong>,</p>
+  <p>Trung tâm đã ghi nhận đồng ý của người giám hộ. Tài khoản English 1-1 của bạn đã sẵn sàng, bạn có
+    thể đăng nhập bằng email và mật khẩu đã đặt lúc đăng ký.</p>
+  <p>
+    <a th:href="${link}" href="#"
+       style="display: inline-block; padding: 10px 18px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px;">
+      Đăng nhập
+    </a>
+  </p>
+  <p style="font-size: 13px; color: #6b7280;">Nếu nút không hoạt động, mở link sau:
+    <span th:text="${link}">link</span></p>
+</body>
+</html>

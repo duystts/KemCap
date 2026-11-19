@@ -1,17 +1,25 @@
 package com.englishplatform.identity.internal.web;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.UserStatus;
 import com.englishplatform.identity.internal.AuthService;
 import com.englishplatform.identity.internal.ConsentService;
+import com.englishplatform.identity.internal.EmailVerificationService;
 import com.englishplatform.identity.internal.InvitationService;
 import com.englishplatform.identity.internal.PasswordResetService;
+import com.englishplatform.identity.internal.RegistrationService;
 import com.englishplatform.shared.ratelimit.RateLimitProperties;
 import com.englishplatform.shared.ratelimit.RateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -37,6 +45,8 @@ class AuthController {
   private final InvitationService invitationService;
   private final PasswordResetService passwordResetService;
   private final ConsentService consentService;
+  private final RegistrationService registrationService;
+  private final EmailVerificationService emailVerificationService;
   private final RateLimiter rateLimiter;
   private final RateLimitProperties limits;
 
@@ -45,12 +55,16 @@ class AuthController {
       InvitationService invitationService,
       PasswordResetService passwordResetService,
       ConsentService consentService,
+      RegistrationService registrationService,
+      EmailVerificationService emailVerificationService,
       RateLimiter rateLimiter,
       RateLimitProperties limits) {
     this.authService = authService;
     this.invitationService = invitationService;
     this.passwordResetService = passwordResetService;
     this.consentService = consentService;
+    this.registrationService = registrationService;
+    this.emailVerificationService = emailVerificationService;
     this.rateLimiter = rateLimiter;
     this.limits = limits;
   }
@@ -80,9 +94,65 @@ class AuthController {
   record ResetPasswordRequest(
       @NotBlank @Size(max = 200) String token, @NotBlank @Size(max = 200) String newPassword) {}
 
+  record RegisterRequest(
+      @NotBlank @Size(max = 150) String fullName,
+      @NotBlank @Email @Size(max = 254) String email,
+      @NotNull LocalDate dateOfBirth,
+      @NotBlank @Size(max = 200) String password,
+      @Size(max = 20)
+          @Pattern(
+              regexp = "^$|^(0|\\+84)\\d{9,10}$",
+              message = "Số điện thoại gồm 10–11 chữ số, bắt đầu bằng 0 hoặc +84")
+          String phone,
+      @NotBlank @Size(max = 50) String acceptedPolicyVersion,
+      @Size(max = 50) String timezone) {}
+
+  record VerifyEmailRequest(@NotBlank @Size(max = 200) String token) {}
+
+  record VerifyEmailResponse(UserStatus status) {}
+
+  record ResendVerificationRequest(@NotBlank @Email @Size(max = 254) String email) {}
+
+  /**
+   * IP lấy từ {@code getRemoteAddr()}; chạy sau reverse proxy thì bật {@code
+   * server.forward-headers-strategy: framework} để có IP thật (002 R-05).
+   */
   @PostMapping("/login")
-  TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-    return respond(authService.login(request.email(), request.password()), response);
+  TokenResponse login(
+      @Valid @RequestBody LoginRequest request,
+      HttpServletRequest http,
+      HttpServletResponse response) {
+    return respond(
+        authService.login(request.email(), request.password(), http.getRemoteAddr()), response);
+  }
+
+  /** 002: luôn 202, thân rỗng, ở mọi nhánh (NFR-SEC-04). */
+  @PostMapping("/register")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void register(@Valid @RequestBody RegisterRequest r, HttpServletRequest http) {
+    registrationService.register(
+        new RegistrationService.RegisterCommand(
+            r.fullName(),
+            r.email(),
+            r.dateOfBirth(),
+            r.password(),
+            r.phone(),
+            r.acceptedPolicyVersion(),
+            r.timezone()),
+        http.getRemoteAddr());
+  }
+
+  /** 002: 410 {@code TOKEN_INVALID} khi link hết hạn, đã dùng, bị thay hoặc sai. */
+  @PostMapping("/verify-email")
+  VerifyEmailResponse verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+    return new VerifyEmailResponse(emailVerificationService.verify(request.token()));
+  }
+
+  /** 002: luôn 202; giới hạn tần suất theo email. */
+  @PostMapping("/resend-verification")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  void resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+    emailVerificationService.resend(request.email());
   }
 
   @PostMapping("/refresh")

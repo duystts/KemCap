@@ -1,6 +1,7 @@
 package com.englishplatform.identity.internal;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserDeactivated;
 import com.englishplatform.identity.UserDeactivationGuard;
 import com.englishplatform.identity.UserStatus;
@@ -58,8 +59,8 @@ public class UserAdminService {
       String email, String fullName, Role role, String phone, LocalDate dateOfBirth) {}
 
   @Transactional(readOnly = true)
-  public List<UserAccount> list(Role role, UserStatus status, String q) {
-    return users.search(role, status, UserAccountRepository.likePattern(q));
+  public List<UserAccount> list(Role role, UserStatus status, SignupSource source, String q) {
+    return users.search(role, status, source, UserAccountRepository.likePattern(q));
   }
 
   @Transactional(readOnly = true)
@@ -79,9 +80,14 @@ public class UserAdminService {
                 clock.instant().atZone(ZoneId.of(UserAccount.DEFAULT_TIMEZONE)).toLocalDate())) {
       throw BusinessException.validation("dateOfBirth", "Ngày sinh phải trước hôm nay");
     }
-    if (users.findByEmailIgnoreCase(request.email().trim()).isPresent()) {
-      throw new BusinessException(ErrorCode.EMAIL_TAKEN);
-    }
+    // 002 R-10: trỏ tới hồ sơ hiện có (vd. học viên đã tự đăng ký) thay vì tạo trùng
+    users
+        .findByEmailIgnoreCase(request.email().trim())
+        .ifPresent(
+            existing -> {
+              throw new BusinessException(ErrorCode.EMAIL_TAKEN)
+                  .withDetail("existingUserId", existing.getId());
+            });
     UserAccount user =
         new UserAccount(
             request.email(),

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   fetchUsers,
   updateUserStatus,
   resendInvite,
+  type SignupSource,
   type UserItem,
   type UserStatus,
 } from '@/lib/api/users'
@@ -31,17 +32,23 @@ export default function UsersPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim())
   const [selectedRole, setSelectedRole] = useState<Role | ''>('')
-  const [selectedStatus, setSelectedStatus] = useState<UserStatus | ''>('')
+  // link trong email/thông báo "chờ đồng ý người giám hộ" mở sẵn bộ lọc trạng thái (002)
+  const [searchParams] = useSearchParams()
+  const [selectedStatus, setSelectedStatus] = useState<UserStatus | ''>(
+    () => (searchParams.get('status') as UserStatus | null) ?? '',
+  )
+  const [selectedSource, setSelectedSource] = useState<SignupSource | ''>('')
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [consentStudent, setConsentStudent] = useState<{ id: string; name: string } | null>(null)
 
   const { data: users = [], isLoading } = useQuery({
-    queryKey: ['users', selectedRole, selectedStatus, debouncedSearch],
+    queryKey: ['users', selectedRole, selectedStatus, selectedSource, debouncedSearch],
     queryFn: () =>
       fetchUsers({
         role: selectedRole || undefined,
         status: selectedStatus || undefined,
+        source: selectedSource || undefined,
         q: debouncedSearch || undefined,
       }),
   })
@@ -122,8 +129,20 @@ export default function UsersPage() {
             <option value="">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang dùng</option>
             <option value="INVITED">Đã mời</option>
+            <option value="PENDING_EMAIL_VERIFICATION">Chờ xác thực email</option>
             <option value="AWAITING_GUARDIAN_CONSENT">Chờ người giám hộ</option>
             <option value="INACTIVE">Ngừng kích hoạt</option>
+          </select>
+
+          <select
+            aria-label="Nguồn"
+            value={selectedSource}
+            onChange={(e) => setSelectedSource(e.target.value as SignupSource | '')}
+            className="px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"
+          >
+            <option value="">Tất cả nguồn</option>
+            <option value="SELF">Tự đăng ký</option>
+            <option value="ADMIN">Giáo vụ tạo</option>
           </select>
         </div>
       </div>
@@ -163,6 +182,9 @@ export default function UsersPage() {
                           {u.email}
                           {u.phone && <span className="text-slate-400">• {u.phone}</span>}
                         </div>
+                        {u.signupSource === 'SELF' && (
+                          <div className="text-xs text-slate-500 mt-0.5">Tự đăng ký</div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <span

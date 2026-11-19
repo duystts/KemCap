@@ -11,6 +11,8 @@ import { testsAuthoringHandlers } from './tests-authoring'
 import { testsTakingHandlers } from './tests-taking'
 
 export const handlers = [
+  // 002 U2 đứng trước auth của 001: login trả 403 cho email mẫu, email khác đi tiếp xuống dưới
+  ...authSignupHandlers,
   ...authHandlers,
   ...notificationHandlers,
   ...schedulingHandlers,
@@ -18,7 +20,6 @@ export const handlers = [
   ...catalogHandlers,
   ...learningHandlers,
   // 002 — mỗi unit chỉ sửa tệp của mình
-  ...authSignupHandlers,
   ...testsAuthoringHandlers,
   ...testsTakingHandlers,
   ...prospectHandlers,
