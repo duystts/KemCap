@@ -43,7 +43,8 @@ public class LocalDiskFileStorage implements FileStorage {
     try {
       Files.createDirectories(target.getParent());
       tmp = Files.createTempFile(target.getParent(), ".upload-", ".tmp");
-      long written = Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+      long written =
+          Files.copy(FileStorage.limited(in, size), tmp, StandardCopyOption.REPLACE_EXISTING);
       Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
       tmp = null;
       return new StoredFile(key, written, contentType);

@@ -14,8 +14,20 @@ import org.springframework.core.io.Resource;
  */
 public interface FileStorage {
 
-  /** Ghi (hoặc ghi đè) tệp; {@code size} là kích thước khai báo, kết quả trả kích thước thật. */
+  /** Trần một tệp: 20 MB, cùng giới hạn multipart (FR-S13). */
+  long MAX_FILE_BYTES = 20L * 1024 * 1024;
+
+  /**
+   * Ghi (hoặc ghi đè) tệp; {@code size} là kích thước khai báo ({@code < 0} = không biết), kết quả
+   * trả kích thước thật. Đọc được nhiều byte hơn {@code size} hoặc hơn {@link #MAX_FILE_BYTES} thì
+   * ném {@code BusinessException(FILE_TOO_LARGE)} và không giữ tệp.
+   */
   StoredFile put(String key, InputStream in, long size, String contentType);
+
+  /** Bọc luồng đầu vào để adapter đếm byte thật (dùng chung cho mọi adapter). */
+  static InputStream limited(InputStream in, long declaredSize) {
+    return new SizeLimitedInputStream(in, declaredSize);
+  }
 
   /** Mở tệp để đọc/stream; không có thì {@code BusinessException(NOT_FOUND)}. */
   Resource open(String key);

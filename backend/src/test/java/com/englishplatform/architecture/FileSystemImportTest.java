@@ -20,10 +20,27 @@ class FileSystemImportTest {
 
   private static final Path ROOT = Path.of("src/main/java/com/englishplatform");
   private static final List<String> BUSINESS_MODULES =
-      List.of("identity", "catalog", "learning", "billing", "notification");
+      List.of("identity", "catalog", "learning", "billing", "notification", "scheduling");
+
+  /**
+   * Review U1 F3: bắt cả import thường, import wildcard ({@code java.nio.file.*}) lẫn tên đầy đủ
+   * dùng thẳng trong code, và các lớp đọc/ghi tệp của {@code java.io}.
+   */
   private static final Pattern FORBIDDEN =
       Pattern.compile(
-          "^\\s*import\\s+(static\\s+)?java\\.(nio\\.file\\.|io\\.File\\b)", Pattern.MULTILINE);
+          "\\bjava\\.(nio\\.file\\b|io\\.(File|FileInputStream|FileOutputStream|RandomAccessFile"
+              + "|FileReader|FileWriter)\\b)");
+
+  @Test
+  void patternCatchesWildcardAndFullyQualifiedUse() {
+    assertThat(FORBIDDEN.matcher("import java.nio.file.*;").find()).isTrue();
+    assertThat(FORBIDDEN.matcher("import java.nio.file.Files;").find()).isTrue();
+    assertThat(FORBIDDEN.matcher("var p = java.nio.file.Path.of(x);").find()).isTrue();
+    assertThat(FORBIDDEN.matcher("new java.io.FileInputStream(f)").find()).isTrue();
+    assertThat(FORBIDDEN.matcher("import java.io.File;").find()).isTrue();
+    assertThat(FORBIDDEN.matcher("import java.io.InputStream;").find()).isFalse();
+    assertThat(FORBIDDEN.matcher("import java.io.IOException;").find()).isFalse();
+  }
 
   @Test
   void businessModulesDoNotImportFileSystemApis() throws IOException {
