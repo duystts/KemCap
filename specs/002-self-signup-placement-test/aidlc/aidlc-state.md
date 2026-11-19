@@ -4,7 +4,7 @@
 - **Profile**: classic
 - **Workspace**: brownfield (mở rộng feature 001: backend/, frontend/)
 - **Created**: 2026-11-19
-- **Current stage**: Construction — U1 (B1)
+- **Current stage**: Construction — B2 (U2, U3, U4 song song)
 
 ## Stage progress
 
@@ -23,10 +23,10 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 
 | Unit | Plan approved | Implemented | Verified | Verdict |
 |------|---------------|-------------|----------|---------|
-| U1 (B1) | [ ] | [ ] | [ ] | |
-| U2 (B2) | [ ] | [ ] | [ ] | |
-| U3 (B2) | [ ] | [ ] | [ ] | |
-| U4 (B2) | [ ] | [ ] | [ ] | |
+| U1 (B1) | [x] | [x] | [x] | PASS_WITH_NOTES |
+| U2 (B2) | [x] | [ ] | [ ] | |
+| U3 (B2) | [x] | [ ] | [ ] | |
+| U4 (B2) | [x] | [ ] | [ ] | |
 | U5 (B3) | [ ] | [ ] | [ ] | |
 | U6 (B3) | [ ] | [ ] | [ ] | |
 | U7 (B3) | [ ] | [ ] | [ ] | |
@@ -38,4 +38,4 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 
 ## Next step
 
-`/speckit-implement` U1 (unit-gate tự duyệt theo ủy quyền)
+B2: U2, U3, U4 song song trên worktree; sau đó verify từng unit

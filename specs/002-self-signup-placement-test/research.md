@@ -174,3 +174,10 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 - **P-8**: thêm kịch bản k6 `perf/placement-attempt.js` (bắt đầu lượt, lưu 60 câu, nộp).
 - **P-9**: mỗi unit dùng dải số migration riêng `V2026111912{10,20,30,40,50}__*`, theo `aidlc/unit-of-work.md`.
 - **P-10**: `GET /test-media/{id}` trả `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`, `Cache-Control: private, no-store`.
+
+## R-19 Phát âm thanh có xác thực (review U1, F1)
+
+- **Decision**: FE tải `GET /test-media/{id}` bằng `fetch` kèm header `Authorization` (qua client API có sẵn, tự refresh token), tạo `URL.createObjectURL(blob)` cho thẻ `<audio>`, rồi thu hồi URL khi rời trang. Backend giữ xác thực Bearer như mọi endpoint khác.
+- **Rationale**: tệp ≤ 20 MB, số người nghe đồng thời nhỏ; không cần cơ chế URL ký riêng (YAGNI). Tua vẫn chạy được vì blob đã nằm trọn trong bộ nhớ.
+- **Alternatives**: URL ký ngắn hạn (HMAC + hạn dùng) để `<audio>` stream trực tiếp. Để GĐ2 nếu tệp lớn hơn hoặc dùng S3 presigned.
+- **Rủi ro ghi nhận (review U1, F5)**: khi đầy, LRU cho phép kẻ tấn công đẩy khóa của chính họ ra khỏi bộ nhớ để reset bộ đếm. Chấp nhận ở quy mô 1 instance; trần 100.000 khóa khiến việc này cần rất nhiều request, và đã có giới hạn theo email.

@@ -23,3 +23,7 @@ Append-only. Mỗi lệnh `speckit.aidlc.*` thêm một mục; KHÔNG sửa/xóa
 | 2026-11-19T16:56Z | 2.7/2.9 | speckit.aidlc.units | approved | Tự duyệt theo ủy quyền 2026-11-19; 8 unit, 4 bolt (B1 U1; B2 U2,U3,U4; B3 U5,U6,U7; B4 U8), DAG không vòng | aidlc/unit-of-work.md |
 | 2026-11-19T17:08Z | Tasks | speckit.tasks | approved | Tự duyệt theo ủy quyền; 213 task (~82 test); sửa 3 chỗ lệch: CHECK enrollment cho CANCELLED, NOT_FOUND thay FILE_NOT_FOUND, SEC-12 theo R-18 (LRU) | tasks.md, data-model.md, aidlc/nfr.md |
 | 2026-11-19T17:08Z | Tasks | speckit.aidlc.map-tasks | approved | Mọi task có đúng một unit; không task cần quyết; Polish gắn U8 | aidlc/task-map.md |
+| 2026-11-19T17:08Z | Construction U1 | speckit.aidlc.unit-gate | approved | Tự duyệt theo ủy quyền; scope T001–T030; giao aidlc-developer | tasks.md |
+| 2026-11-19T17:37Z | Construction U1 | speckit.implement | approved | aidlc-developer xong T001–T030; commit 7889fb2, f18820f; báo verify xanh (164 unit, 190 IT; FE 141 test) | tasks.md |
+| 2026-11-19T17:46Z | Construction U1 | speckit.aidlc.verify | approved | PASS_WITH_NOTES, tự duyệt theo ủy quyền. 0 BLOCKING, 8 NON-BLOCKING; F1 chốt R-19 (fetch blob); F2,F4 giao U2; F3,F6,F7 giao U3; F8 giao U7; F5 ghi rủi ro R-19 | aidlc/build-test-U1.md, research.md |
+| 2026-11-19T17:46Z | Construction B2 | speckit.aidlc.unit-gate | approved | Tự duyệt U2 (T031–T065), U3 (T066–T088), U4 (T089–T106); chạy song song trên worktree | tasks.md |
