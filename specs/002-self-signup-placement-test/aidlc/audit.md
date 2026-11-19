@@ -1,0 +1,21 @@
+# AI-DLC Audit — Tự đăng ký, test thử trình độ và công cụ soạn bài kiểm tra
+
+Append-only. Mỗi lệnh `speckit.aidlc.*` thêm một mục; KHÔNG sửa/xóa mục cũ.
+
+| Thời gian (UTC) | Stage | Lệnh | Sự kiện | Quyết định / Người duyệt | Artifact |
+|-----------------|-------|------|---------|--------------------------|----------|
+| 2026-11-19T16:30Z | 2.3 | speckit.specify | approved | Spec 002 viết xong; FR-S04 chốt phương án A (người dùng, "ok a") | spec.md, checklists/requirements.md |
+| 2026-11-19T16:30Z | 0.x | speckit.aidlc.init | started | Workspace brownfield | aidlc/aidlc-state.md |
+| 2026-11-19T16:30Z | 0.x | speckit.aidlc.init | gate-shown | Đề xuất profile classic | aidlc/aidlc-state.md |
+| 2026-11-19T16:31Z | 0.x | speckit.aidlc.init | approved | Profile classic — người dùng ("duyet") | aidlc/aidlc-state.md |
+| 2026-11-19T16:31Z | 2.1 | speckit.aidlc.reverse | started | Giao aidlc-architect | aidlc/reverse-engineering.md |
+| 2026-11-19T16:34Z | — | (ủy quyền) | approved | Người dùng ủy quyền tự duyệt mọi gate plan + agent tự implement các unit đã duyệt; review sau; không push/PR | aidlc/aidlc-state.md |
+| 2026-11-19T16:37Z | 2.1 | speckit.aidlc.reverse | gate-shown | 12 phát hiện, 11 câu hỏi mở | aidlc/reverse-engineering.md |
+| 2026-11-19T16:37Z | 2.1 | speckit.aidlc.reverse | approved | Tự duyệt theo ủy quyền 2026-11-19. Plan phải xử lý: mô hình UserStatus, DispatchService chặn email <16t, enrollment teacher_id NOT NULL, proficiency đè kết quả chính thức, port lưu trữ tệp + rate limit mới, đặt bài kiểm tra trong module learning (không thêm module để khỏi sửa constitution) | aidlc/reverse-engineering.md |
+| 2026-11-19T16:37Z | 2.4 | speckit.aidlc.stories | started | Giao aidlc-product | aidlc/stories.md |
+| 2026-11-19T16:44Z | 2.4 | speckit.aidlc.stories | gate-shown | 5 persona, 47 story, 21 mâu thuẫn spec (M-1..M-21) | aidlc/stories.md |
+| 2026-11-19T16:44Z | 2.4 | speckit.aidlc.stories | approved | Tự duyệt theo ủy quyền 2026-11-19; M-1..M-21 chốt theo khuyến nghị, ghi vào spec Clarifications "Session 2026-11-19 (bước stories)" chờ người dùng review | aidlc/stories.md, spec.md |
+| 2026-11-19T16:44Z | 2.6/2.8 | speckit.plan | started | research.md, data-model.md, contracts/ | plan.md |
+| 2026-11-19T16:46Z | 2.6/2.8 | speckit.plan | approved | Tự duyệt theo ủy quyền 2026-11-19; Constitution Check PASS; không thêm module; prospect tính ở catalog để tránh vòng | plan.md, research.md, data-model.md, contracts/, quickstart.md |
+| 2026-11-19T16:46Z | 3.2/3.3 | speckit.aidlc.nfr | started | Giao aidlc-architect | aidlc/nfr.md |
+| 2026-11-19T16:46Z | 2.7/2.9 | speckit.aidlc.units | started | Giao aidlc-architect (sau nfr) | aidlc/unit-of-work.md |
