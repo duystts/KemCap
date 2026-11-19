@@ -156,6 +156,17 @@
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
 			<plugin>
+				<!-- surefire mặc định nhận cả Test*.java: loại *IT để TestAuthoringIT, TestMediaIT…
+				     không chạy hai lần (một lần ở pha test, một lần ở failsafe) -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>**/*IT.java</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
+			<plugin>
 				<!-- *IT (Testcontainers) chạy ở pha integration-test của ./mvnw verify -->
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-failsafe-plugin</artifactId>

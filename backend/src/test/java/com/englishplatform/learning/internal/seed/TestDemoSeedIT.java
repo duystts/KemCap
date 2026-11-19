@@ -67,5 +67,29 @@ class TestDemoSeedIT extends ApiTestSupport {
     seed.run(null);
 
     assertThat(jdbc.queryForObject("select count(*) from test", Long.class)).isEqualTo(tests);
+
+    // review U3 F6: giáo vụ bỏ cài đặt rồi khởi động lại → không tạo trùng bài hay tệp âm thanh,
+    // bài cũ được đặt lại làm test công khai
+    long audioAssets = jdbc.queryForObject("select count(*) from test_audio_asset", Long.class);
+    placement.set(null, UUID.randomUUID());
+    seed.run(null);
+    assertThat(jdbc.queryForObject("select count(*) from test", Long.class)).isEqualTo(tests);
+    assertThat(jdbc.queryForObject("select count(*) from test_audio_asset", Long.class))
+        .isEqualTo(audioAssets);
+    assertThat(placement.currentTestId()).contains(testId);
+
+    // bài Dạy học không xáo trộn: đáp án đúng không luôn ở vị trí đầu
+    assertThat(
+            jdbc.queryForList(
+                """
+                select distinct o.position from test_option o
+                join test_question q on q.id = o.question_id
+                join test_group g on g.id = q.group_id
+                join test t on t.current_version_id = g.version_id
+                where t.title = ? and o.correct
+                """,
+                Integer.class,
+                TestDemoSeed.TEACHING_TITLE))
+        .hasSizeGreaterThan(1);
   }
 }

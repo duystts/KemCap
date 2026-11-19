@@ -71,6 +71,18 @@ class PlacementSettingIT extends TestAuthoringSupport {
         .andExpect(jsonPath("$.testTitle").isEmpty());
   }
 
+  /** Review U3 F1: bài riêng của giáo viên (dù BOTH, đã xuất bản) không làm test công khai được. */
+  @Test
+  void privateTeacherTestIsRejected() throws Exception {
+    UUID privateBoth = publishedTest(user(Role.TEACHER), "BOTH");
+    call(put("/api/v1/placement/setting"), admin, "{\"testId\":\"" + privateBoth + "\"}")
+        .andExpect(status().is(422))
+        .andExpect(jsonPath("$.code").value("TEST_INVALID"))
+        .andExpect(jsonPath("$.issues[0].path").value("scope"))
+        .andExpect(jsonPath("$.issues[0].code").value("PLACEMENT_SCOPE_NOT_LIBRARY"));
+    call(get("/api/v1/placement/setting"), admin).andExpect(jsonPath("$.testId").isEmpty());
+  }
+
   @Test
   void teacherCannotSetPlacement() throws Exception {
     call(put("/api/v1/placement/setting"), user(Role.TEACHER), "{\"testId\":null}")

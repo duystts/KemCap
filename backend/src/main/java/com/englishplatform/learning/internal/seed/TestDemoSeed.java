@@ -14,6 +14,8 @@ import com.englishplatform.learning.internal.test.authoring.QuestionType;
 import com.englishplatform.learning.internal.test.authoring.Skill;
 import com.englishplatform.learning.internal.test.authoring.TestAuthoringService;
 import com.englishplatform.learning.internal.test.authoring.TestPurpose;
+import com.englishplatform.learning.internal.test.authoring.TestScope;
+import com.englishplatform.learning.internal.test.authoring.TestStatus;
 import com.englishplatform.learning.internal.test.placement.PlacementSettingService;
 import com.englishplatform.shared.security.CurrentUser;
 import java.io.IOException;
@@ -21,6 +23,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Bài kiểm tra demo (002 quickstart §2): bài test đầu vào 20 câu đã xuất bản (Ngữ pháp/Từ vựng, một
  * nhóm đọc, một nhóm nghe, một câu tự luận Viết, 30 phút) đặt làm test công khai, và một bài Dạy
  * học. Âm thanh {@code demo/audio/listening-1.mp3} đi qua {@code FileStorage}. Đã có bài công khai
- * thì không seed lại.
+ * thì không tạo lại (theo tên bài).
  */
 @Component
 @Profile("demo-seed")
@@ -45,6 +48,8 @@ class TestDemoSeed implements ApplicationRunner {
 
   private static final Logger log = LoggerFactory.getLogger(TestDemoSeed.class);
   private static final String AUDIO = "demo/audio/listening-1.mp3";
+  static final String PLACEMENT_TITLE = "Test thử trình độ (demo)";
+  static final String TEACHING_TITLE = "Ôn tập thì hiện tại (demo)";
 
   private final TestAuthoringService authoring;
   private final AudioAssetService audio;
@@ -65,9 +70,6 @@ class TestDemoSeed implements ApplicationRunner {
   @Override
   @Transactional
   public void run(ApplicationArguments args) {
-    if (placement.currentTestId().isPresent()) {
-      return;
-    }
     UserView adminView = userDirectory.findByEmail("admin@demo.local").orElse(null);
     if (adminView == null || adminView.role() != Role.ADMIN) {
       return;
@@ -76,12 +78,29 @@ class TestDemoSeed implements ApplicationRunner {
         new CurrentUser(
             adminView.id(), Role.ADMIN.name(), adminView.fullName(), "Asia/Ho_Chi_Minh");
 
+    // review U3 F6: mỗi bài seed theo tên, có rồi thì không tạo lại (không trùng bài, không trùng
+    // tệp âm thanh khi khởi động lại, kể cả khi giáo vụ đã bỏ cài đặt test công khai)
     UUID placementTest =
-        createPublished(
-            admin, "Test thử trình độ (demo)", TestPurpose.PLACEMENT, placementDraft(admin));
-    placement.set(placementTest, admin.id());
-    createPublished(admin, "Ôn tập thì hiện tại (demo)", TestPurpose.TEACHING, teachingDraft());
+        existing(admin, PLACEMENT_TITLE)
+            .orElseGet(
+                () ->
+                    createPublished(
+                        admin, PLACEMENT_TITLE, TestPurpose.PLACEMENT, placementDraft(admin)));
+    if (placement.currentTestId().isEmpty()
+        && authoring.detail(placementTest, admin).summary().status() == TestStatus.PUBLISHED) {
+      placement.set(placementTest, admin.id());
+    }
+    if (existing(admin, TEACHING_TITLE).isEmpty()) {
+      createPublished(admin, TEACHING_TITLE, TestPurpose.TEACHING, teachingDraft());
+    }
     log.info("Seed bài kiểm tra demo: test đầu vào công khai + một bài Dạy học");
+  }
+
+  private Optional<UUID> existing(CurrentUser admin, String title) {
+    return authoring.list(null, null, TestScope.LIBRARY, title, admin).stream()
+        .filter(s -> s.title().equals(title))
+        .map(TestAuthoringService.Summary::id)
+        .findFirst();
   }
 
   private UUID createPublished(
@@ -173,10 +192,9 @@ class TestDemoSeed implements ApplicationRunner {
         List.of(20, 40, 60, 75, 90),
         false,
         List.of(
-            single(
-                choice(
-                    "He usually ___ coffee.", Skill.GRAMMAR_VOCAB, "drinks", "drink", "drinking")),
-            single(choice("Look! It ___.", Skill.GRAMMAR_VOCAB, "is raining", "rains", "rain")),
+            // bài không xáo trộn lựa chọn → đáp án đúng đặt ở các vị trí khác nhau (review U3 F6)
+            single(choiceAt("He usually ___ coffee.", 1, "drink", "drinks", "drinking")),
+            single(choiceAt("Look! It ___.", 2, "rains", "rain", "is raining")),
             single(
                 new QuestionInput(
                     null,
@@ -184,13 +202,31 @@ class TestDemoSeed implements ApplicationRunner {
                     "Chọn các câu đúng ngữ pháp.",
                     Skill.GRAMMAR_VOCAB,
                     new BigDecimal("2"),
-                    "Hai câu đầu đúng.",
+                    "Câu 2 và câu 3 đúng.",
                     null,
                     null,
                     List.of(
+                        new OptionInput(null, "They is happy.", false),
                         new OptionInput(null, "She works here.", true),
-                        new OptionInput(null, "I am reading now.", true),
-                        new OptionInput(null, "They is happy.", false))))));
+                        new OptionInput(null, "I am reading now.", true))))));
+  }
+
+  /** Câu một đáp án ngữ pháp, đáp án đúng ở vị trí {@code correctIndex}. */
+  static QuestionInput choiceAt(String prompt, int correctIndex, String... options) {
+    List<OptionInput> list = new ArrayList<>();
+    for (int i = 0; i < options.length; i++) {
+      list.add(new OptionInput(null, options[i], i == correctIndex));
+    }
+    return new QuestionInput(
+        null,
+        QuestionType.SINGLE_CHOICE,
+        prompt,
+        Skill.GRAMMAR_VOCAB,
+        BigDecimal.ONE,
+        null,
+        null,
+        null,
+        list);
   }
 
   private AudioAsset loadAudio(CurrentUser admin) {
