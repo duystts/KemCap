@@ -5,11 +5,14 @@ import com.englishplatform.identity.internal.AuthService;
 import com.englishplatform.identity.internal.ConsentService;
 import com.englishplatform.identity.internal.InvitationService;
 import com.englishplatform.identity.internal.PasswordResetService;
+import com.englishplatform.shared.ratelimit.RateLimitProperties;
+import com.englishplatform.shared.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -34,16 +37,22 @@ class AuthController {
   private final InvitationService invitationService;
   private final PasswordResetService passwordResetService;
   private final ConsentService consentService;
+  private final RateLimiter rateLimiter;
+  private final RateLimitProperties limits;
 
   AuthController(
       AuthService authService,
       InvitationService invitationService,
       PasswordResetService passwordResetService,
-      ConsentService consentService) {
+      ConsentService consentService,
+      RateLimiter rateLimiter,
+      RateLimitProperties limits) {
     this.authService = authService;
     this.invitationService = invitationService;
     this.passwordResetService = passwordResetService;
     this.consentService = consentService;
+    this.rateLimiter = rateLimiter;
+    this.limits = limits;
   }
 
   record PolicyResponse(String currentPolicyVersion) {}
@@ -99,10 +108,20 @@ class AuthController {
         request.token(), request.password(), request.acceptedPolicyVersion());
   }
 
-  /** Luôn 202 để không lộ email có tồn tại hay không (NFR-SEC-10). */
+  /**
+   * Luôn 202 để không lộ email có tồn tại hay không (NFR-SEC-10). Giới hạn tần suất theo email đã
+   * chuẩn hóa, kiểm trước khi tra DB nên email không tồn tại cũng bị đếm (002 NFR-SEC-05, R-05):
+   * cách nhau ít nhất {@code forgot-min-interval} và tối đa {@code forgot-per-email-hour} lần/giờ.
+   */
   @PostMapping("/forgot-password")
   @ResponseStatus(HttpStatus.ACCEPTED)
   void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+    String email = request.email() == null ? "" : request.email().trim().toLowerCase(Locale.ROOT);
+    if (!email.isEmpty()) {
+      rateLimiter.acquireOrThrow("forgot-interval", email, 1, limits.forgotMinInterval());
+      rateLimiter.acquireOrThrow(
+          "forgot-email", email, limits.forgotPerEmailHour(), Duration.ofHours(1));
+    }
     passwordResetService.requestReset(request.email());
   }
 

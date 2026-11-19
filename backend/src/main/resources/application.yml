@@ -31,6 +31,11 @@ spring:
       "[mail.smtp.connectiontimeout]": 10000
       "[mail.smtp.timeout]": 10000
       "[mail.smtp.writetimeout]": 10000
+  servlet:
+    multipart:
+      # tệp âm thanh bài kiểm tra ≤ 20 MB (002 R-04); vượt → 413 FILE_TOO_LARGE
+      max-file-size: 20MB
+      max-request-size: 21MB
   task:
     scheduling:
       pool:
@@ -46,6 +51,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Chạy sau reverse proxy thì đặt forward-headers-strategy: framework để rate limit theo IP thật
+  # (002 R-05). Demo trên laptop không có proxy nên để trống.
 
 springdoc:
   api-docs:
@@ -79,6 +86,30 @@ app:
   providers:
     video: ${VIDEO_PROVIDER:livekit}   # fake | livekit
     email: ${EMAIL_PROVIDER:smtp}      # fake | smtp
+    storage: ${STORAGE_PROVIDER:local} # fake | local
+  storage:
+    # thư mục tệp âm thanh của adapter local; sao lưu cùng DB (002 quickstart §1)
+    local-dir: ${STORAGE_LOCAL_DIR:./data/files}
+  auth:
+    email-verify-ttl: PT24H
+  placement:
+    retake-days: 30
+  enrollment:
+    payment-instructions: >-
+      Chuyển khoản tới tài khoản 0123456789, Ngân hàng ABC, chủ tài khoản Trung tâm English 1-1.
+      Nội dung chuyển khoản: email đăng ký của bạn. Giáo vụ xác nhận và kích hoạt gói trong giờ
+      làm việc.
+  ratelimit:
+    # cửa sổ trượt trong bộ nhớ, một instance (002 R-05, nfr P-7)
+    register-per-ip-hour: 5
+    register-per-email-hour: 3
+    resend-per-email-hour: 3
+    resend-min-interval: PT60S
+    forgot-per-email-hour: 3
+    forgot-min-interval: PT60S
+    login-failed-per-email-15m: 10
+    login-per-ip-15m: 30
+    max-keys: 100000
   livekit:
     # bắt buộc khi providers.video=livekit — adapter từ chối khởi động nếu trống (R12)
     url: ${LIVEKIT_URL:}
@@ -91,6 +122,7 @@ app:
     initial-delay: PT30S
     enrollment-lifecycle-cron: "0 5 0 * * *"  # giờ VN; hết hạn gói + nhắc gia hạn
     enrollment-lifecycle-on-startup: true     # chạy bù khi khởi động (demo trên laptop có thể tắt lúc 00:05)
+    attempt-auto-submit-cron: "0 * * * * *"   # tự nộp lượt làm bài đã hết giờ (002)
   scheduling:
     cancel-cutoff-hours: 12
     min-booking-lead-hours: 2

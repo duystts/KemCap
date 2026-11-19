@@ -33,3 +33,7 @@ Thumbs.db
 
 # Ghi chú cá nhân (chi phí, deploy) — không push
 notes/
+
+# Tệp âm thanh của adapter FileStorage local (002, app.storage.local-dir)
+/data/
+/backend/data/

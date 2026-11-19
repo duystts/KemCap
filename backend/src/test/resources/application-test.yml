@@ -4,6 +4,7 @@ app:
   providers:
     video: fake
     email: fake
+    storage: fake
   jobs:
     # test tự gọi job; không để job nền chạy chen (ShedLock sẽ bỏ qua lần gọi của test)
     initial-delay: PT1H
@@ -11,6 +12,8 @@ app:
     enrollment-lifecycle-cron: "-"
     enrollment-lifecycle-on-startup: false
     report-overdue-cron: "-"
+    attempt-auto-submit-cron: "-"
+  # rate limit giữ ngưỡng mặc định; ApiTestSupport xóa bộ đếm trước mỗi test
   privacy:
     policy-version: "2026-11"
 

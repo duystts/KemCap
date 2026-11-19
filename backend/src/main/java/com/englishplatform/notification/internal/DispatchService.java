@@ -67,9 +67,28 @@ public class DispatchService {
       String templateName,
       Map<String, Object> model,
       InApp inApp) {
+    notify(dedupeKey, userId, email, subject, templateName, model, inApp, false);
+  }
+
+  /**
+   * Như {@link #notify(String, UUID, String, String, String, Map, InApp)}; {@code essential=true}
+   * chỉ bỏ điều kiện "chờ đồng ý người giám hộ" — dành riêng cho email xác thực của người tự đăng
+   * ký (002 NFR-SEC-10, có test quét mã nguồn giới hạn chỗ dùng). Địa chỉ đã ẩn danh hóa và {@code
+   * dedupeKey} vẫn được tôn trọng.
+   */
+  @Transactional
+  public void notify(
+      String dedupeKey,
+      UUID userId,
+      String email,
+      String subject,
+      String templateName,
+      Map<String, Object> model,
+      InApp inApp,
+      boolean essential) {
     // ẩn danh hóa: địa chỉ đã bị ghi đè (FR-031); trẻ chưa có đồng ý: chưa được liên lạc (FR-030)
     if (email.endsWith(ANONYMIZED_EMAIL_SUFFIX)
-        || (userId != null && userDirectory.isAwaitingGuardianConsent(userId))
+        || (!essential && userId != null && userDirectory.isAwaitingGuardianConsent(userId))
         || dispatches.existsByDedupeKey(dedupeKey)) {
       return;
     }

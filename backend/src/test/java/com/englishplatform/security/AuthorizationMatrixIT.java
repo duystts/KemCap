@@ -51,12 +51,19 @@ class AuthorizationMatrixIT extends ApiTestSupport {
 
   private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
+  /**
+   * {@code PROSPECT}: STUDENT {@code ACTIVE} chưa có ghi danh nào (002 R-01). {@code GRADER}:
+   * TEACHER không phụ trách học viên S, được giao chấm ở U5. Với dòng 001 hai actor này mang kỳ
+   * vọng của {@code OTHER_STUDENT}/{@code OTHER_TEACHER} ({@link #mirrorNewActors}).
+   */
   private enum Actor {
     ADMIN,
     TEACHER,
     STUDENT,
     OTHER_TEACHER,
-    OTHER_STUDENT
+    OTHER_STUDENT,
+    PROSPECT,
+    GRADER
   }
 
   private static final Actor A = Actor.ADMIN;
@@ -64,6 +71,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   private static final Actor S = Actor.STUDENT;
   private static final Actor OT = Actor.OTHER_TEACHER;
   private static final Actor OS = Actor.OTHER_STUDENT;
+  private static final Actor P = Actor.PROSPECT;
+  private static final Actor G = Actor.GRADER;
 
   /** {@code allowed} phải trả 2xx (chỉ chạy với GET); {@code denied}: actor → mã mong đợi. */
   private record Row(
@@ -145,8 +154,73 @@ class AuthorizationMatrixIT extends ApiTestSupport {
         .toInstant();
   }
 
-  /** Dựng dữ liệu của cặp TEACHER–STUDENT và khai báo ma trận. */
+  /** Dữ liệu dựng sẵn cho các dòng ma trận; unit 002 thêm trường khi cần. */
+  private record Fixture(
+      UUID t,
+      UUID s,
+      UUID courseId,
+      CoursePackage pkg,
+      UUID enrollment,
+      String path,
+      UUID pathId,
+      UUID goal,
+      UUID dayOff,
+      UUID done,
+      UUID assignment,
+      UUID future,
+      UUID request,
+      UUID notification,
+      String today) {}
+
+  /**
+   * Dựng dữ liệu của cặp TEACHER–STUDENT và khai báo ma trận: {@link #rowsBase} (001) rồi mỗi vùng
+   * 002 một phương thức; mỗi unit chỉ sửa phương thức của mình.
+   */
   private void buildMatrix() throws Exception {
+    Fixture f = buildFixture();
+    rowsBase(f);
+    mirrorNewActors(List.copyOf(rows));
+    rowsIdentity002(f);
+    rowsAuthoring002(f);
+    rowsAttempt002(f);
+    rowsCatalog002(f);
+    rowsAssignment002(f);
+  }
+
+  /** Dòng 001: actor mới kỳ vọng như actor "người ngoài" cùng vai trò. */
+  private static void mirrorNewActors(List<Row> baseRows) {
+    for (Row row : baseRows) {
+      copyExpectation(row, OS, P);
+      copyExpectation(row, OT, G);
+    }
+  }
+
+  private static void copyExpectation(Row row, Actor from, Actor to) {
+    if (row.allowed().contains(from)) {
+      row.allowed().add(to);
+    }
+    Integer code = row.denied().get(from);
+    if (code != null) {
+      row.denied().put(to, code);
+    }
+  }
+
+  /** U2: đăng ký, xác thực, {@code /me/student-status}, lọc nguồn người dùng. */
+  private void rowsIdentity002(Fixture f) {}
+
+  /** U3: soạn bài, phiên bản, âm thanh, cài đặt test đầu vào. */
+  private void rowsAuthoring002(Fixture f) {}
+
+  /** U5: lượt làm, chấm, test đầu vào. */
+  private void rowsAttempt002(Fixture f) {}
+
+  /** U7: tư vấn, tự ghi danh, gói mở bán. */
+  private void rowsCatalog002(Fixture f) {}
+
+  /** U8: giao bài kiểm tra trong dạy học. */
+  private void rowsAssignment002(Fixture f) {}
+
+  private Fixture buildFixture() throws Exception {
     TestUser admin = user(Role.ADMIN);
     TestUser teacher = user(Role.TEACHER);
     TestUser student = user(Role.STUDENT);
@@ -155,6 +229,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     people.put(S, student);
     people.put(OT, user(Role.TEACHER));
     people.put(OS, user(Role.STUDENT));
+    people.put(P, createProspect());
+    people.put(G, user(Role.TEACHER));
     for (DayOfWeek d : DayOfWeek.values()) {
       rules.save(new AvailabilityRule(teacher.id(), d, LocalTime.of(6, 0), LocalTime.of(22, 0)));
     }
@@ -237,9 +313,41 @@ class AuthorizationMatrixIT extends ApiTestSupport {
                 .getContentAsString());
     UUID notification = awaitNotification(student);
 
-    UUID t = teacher.id();
-    UUID s = student.id();
-    String today = LocalDate.now(VN).toString();
+    return new Fixture(
+        teacher.id(),
+        student.id(),
+        courseId,
+        pkg,
+        enrollment,
+        path,
+        pathId,
+        goal,
+        dayOff,
+        done,
+        assignment,
+        future,
+        request,
+        notification,
+        LocalDate.now(VN).toString());
+  }
+
+  /** Toàn bộ dòng của 001 (không đổi hành vi). */
+  private void rowsBase(Fixture f) {
+    UUID t = f.t();
+    UUID s = f.s();
+    UUID courseId = f.courseId();
+    CoursePackage pkg = f.pkg();
+    UUID enrollment = f.enrollment();
+    String path = f.path();
+    UUID pathId = f.pathId();
+    UUID goal = f.goal();
+    UUID dayOff = f.dayOff();
+    UUID done = f.done();
+    UUID assignment = f.assignment();
+    UUID future = f.future();
+    UUID request = f.request();
+    UUID notification = f.notification();
+    String today = f.today();
 
     // identity
     get("/api/v1/me").ok(A, T, S, OT, OS);
@@ -633,7 +741,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   void listsAreScopedToCaller() throws Exception {
     buildMatrix();
     for (String path : List.of("/api/v1/enrollments", "/api/v1/sessions", "/api/v1/assignments")) {
-      for (Actor outsider : List.of(OT, OS)) {
+      for (Actor outsider : List.of(OT, OS, P, G)) {
         String body =
             call(request(HttpMethod.GET, path), people.get(outsider))
                 .andReturn()
