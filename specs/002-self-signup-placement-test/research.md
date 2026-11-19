@@ -62,7 +62,8 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 - **Decision**:
   - `RateLimiter` dùng cửa sổ trượt trong bộ nhớ, đặt trong `shared` (không phụ thuộc thư viện ngoài).
   - Khóa đếm theo IP và theo email đã chuẩn hóa. Mặc định:
-    - đăng ký: 5 lần mỗi IP mỗi giờ;
+    - đăng ký: 5 lần mỗi IP mỗi giờ **và** 3 lần mỗi email mỗi giờ (chống dội email xác thực vào hộp thư người khác, FR-S03; nfr P-1);
+    - đăng nhập: 10 lần sai mỗi email mỗi 15 phút và 30 lần mỗi IP mỗi 15 phút (NFR-SEC-06 của 001 làm luôn);
     - gửi lại email xác thực: 3 lần mỗi email mỗi giờ và tối thiểu 60 giây giữa hai lần;
     - quên mật khẩu: cùng mức.
   - Vượt ngưỡng trả 429 `RATE_LIMITED` với `Retry-After`. Mức ngưỡng chỉnh qua cấu hình.
@@ -116,10 +117,7 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 
 ## R-11 Thông báo cho giáo vụ (RE §10.11)
 
-- **Decision**: thêm event public, notification nghe theo mẫu hiện có (`findAdmins()`), mỗi event đều có email và thông báo trong hệ thống:
-  - identity: `EmailVerificationRequested(userId, email, tokenId, rawToken)` (gửi cho người dùng, essential), `GuardianConsentPending(userId)` (báo giáo vụ), `GuardianConsentGrantedForSelfSignup(userId)` (báo người dùng);
-  - catalog: `ConsultationRequested(requestId, studentId)`, `SelfEnrollmentCreated(enrollmentId, studentId, packageId)`, `SelfEnrollmentCancelled(enrollmentId, studentId)`;
-  - learning: `TestAssigned(assignmentId, studentId)`, `TestAttemptGraded(attemptId, studentId)`, `EssayGradingRequested(attemptId, graderId)`.
+- **Decision**: thêm event public, notification nghe theo mẫu hiện có (`findAdmins()`). Danh sách và payload chuẩn nằm ở [contracts/events-and-ports.md](./contracts/events-and-ports.md) (nguồn duy nhất; nfr P-4).
 - **SC-S08 (≤ 1 phút)**: listener chạy bất đồng bộ ngay sau commit. Kiểm bằng IT: tạo yêu cầu tư vấn, rồi trong ≤ 5 giây có bản ghi `notification` cho mọi ADMIN.
 
 ## R-12 Đồng hồ làm bài, tự nộp, chống lộ đáp án
@@ -127,7 +125,7 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 - **Decision**:
   - Lượt làm lưu `started_at` và `deadline_at`, tính theo thời gian server.
   - Mọi lần lưu câu trả lời sau `deadline_at + 30 giây` (khoảng ân hạn cho độ trễ mạng) đều bị từ chối.
-  - Job `@Scheduled` + ShedLock chạy mỗi phút, tự nộp các lượt quá hạn. Khi người làm mở lại một lượt đã quá hạn thì tự nộp ngay.
+  - Job `@Scheduled` + ShedLock chạy mỗi phút, tự nộp các lượt có `now > deadline_at + 30 giây` (chờ hết khoảng ân hạn; nfr P-3). Khi người làm mở lại một lượt đã quá hạn thì tự nộp ngay.
   - Bài làm gửi xuống client là DTO "đề cho người làm": không có đáp án đúng, giải thích hay hướng dẫn chấm. Đáp án chỉ trả sau khi chấm xong, và chỉ khi lần giao cho phép (FR-S20, FR-S25). Test đầu vào thì không bao giờ trả đáp án.
   - Lưu câu trả lời theo kiểu upsert từng câu (`PUT /attempts/{id}/answers/{questionId}`), FE debounce 1 giây.
 - **Rationale**: SC-S05 và SC-S06. Đồng hồ không phụ thuộc máy người làm (FR-S16).
@@ -168,3 +166,11 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 - **M-13**: bảng `test_attempt_play(attempt_id, group_id, plays)`. Endpoint `POST /attempts/{id}/groups/{groupId}/play` tăng đếm; vượt `max_plays` thì trả 409 `PLAY_LIMIT_REACHED`, FE khóa nút phát. Bản thân luồng tải âm thanh không chặn theo lần phát, vì Range request khiến việc đếm theo lần tải không chính xác. Cách này đủ cho test sơ bộ.
 - **M-20**: `test_attempt.overall_cefr` tính từ tổng điểm các câu đã chấm.
 - **M-2**: kiểm ở `POST /test-assignments`: `revealAnswers=true` chỉ hợp lệ khi `purpose=TEACHING`, ngược lại trả 422 `REVEAL_NOT_ALLOWED`.
+
+## R-18 Bổ sung sau bước NFR (aidlc/nfr.md §4)
+
+- **P-6**: FE giữ hàng đợi câu trả lời chưa lưu trong bộ nhớ và `sessionStorage` (bọc try/catch). Mất mạng thì hiện "Chưa lưu, đang thử lại"; có mạng lại thì gửi lần lượt. Nộp bài chỉ thực hiện sau khi hàng đợi rỗng hoặc đã hết giờ.
+- **P-7**: `RateLimiter` giới hạn tối đa 100.000 khóa, dọn các khóa hết hạn mỗi 5 phút. Đầy thì xóa khóa cũ nhất (LRU), không chặn người dùng.
+- **P-8**: thêm kịch bản k6 `perf/placement-attempt.js` (bắt đầu lượt, lưu 60 câu, nộp).
+- **P-9**: mỗi unit dùng dải số migration riêng `V2026111912{10,20,30,40,50}__*`, theo `aidlc/unit-of-work.md`.
+- **P-10**: `GET /test-media/{id}` trả `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`, `Cache-Control: private, no-store`.

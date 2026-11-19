@@ -28,7 +28,7 @@ Chi phí vẫn 0 đồng. Mọi quyết định nằm ở [research.md](./resear
 
 **Storage**: PostgreSQL 16 (thêm khoảng 14 bảng/cột qua migration `V2026111912xx__*`); tệp âm thanh lưu trên đĩa local qua port `FileStorage` (R-04).
 
-**Testing**: JUnit 5, Testcontainers PostgreSQL, Modulith `verify()`, `AuthorizationMatrixIT` mở rộng; Vitest + MSW; Playwright smoke cho luồng đăng ký → test → đăng ký gói.
+**Testing**: JUnit 5, Testcontainers PostgreSQL, Modulith `verify()`, `AuthorizationMatrixIT` tách thành phương thức theo vùng, thêm actor `PROSPECT` và `GRADER`; k6 `perf/placement-attempt.js`; Vitest + MSW; Playwright smoke cho luồng đăng ký → test → đăng ký gói.
 
 **Target Platform**: như 001 (laptop demo, trình duyệt desktop và mobile).
 
@@ -100,7 +100,7 @@ backend/src/main/java/com/englishplatform/
 ├── billing/                # PaymentService: chặn khi ghi danh chưa có giáo viên (qua EnrollmentApi)
 └── notification/internal/  # listener cho event mới; DispatchService.notify(... essential); template email mới
 backend/src/main/resources/
-├── db/migration/V202611191200__identity_self_signup.sql … V202611191260__learning_tests.sql
+├── db/migration/V2026111912{10,20,30,40,50}__*.sql  # mỗi unit một dải số (aidlc/unit-of-work.md, research R-18 P-9)
 └── templates/email/        # verify-email, signup-attempt-existing, guardian-pending-admin, self-signup-ready, consultation-new,
                             #   self-enrollment-new, self-enrollment-cancelled, test-assigned, essay-grading-requested, test-result-ready
 

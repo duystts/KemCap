@@ -178,7 +178,7 @@ Thời hạn làm lại lấy từ cấu hình `app.placement.retake-days` (mặ
 | `overall_cefr` | VARCHAR(2) | mức tổng tham khảo, tính từ các câu đã chấm (spec M-20) |
 
 Unique một phần:
-- `(student_id, version_id) WHERE status='IN_PROGRESS' AND source='PLACEMENT'`
+- `(student_id) WHERE status='IN_PROGRESS' AND source='PLACEMENT'`: mỗi học viên chỉ có một lượt test đầu vào đang mở, bất kể phiên bản (nfr P-2).
 - `(assignment_id) WHERE assignment_id IS NOT NULL`: mỗi lần giao chỉ có một lượt làm.
 
 ### `test_answer` (mới)

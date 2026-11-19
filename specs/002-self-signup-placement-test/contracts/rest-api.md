@@ -14,6 +14,7 @@ Quy ước giống `specs/001-personalized-english-tutoring/contracts/rest-api.m
 | POST | `/auth/resend-verification` | public | Body `{email}` → luôn 202; 429 `RATE_LIMITED` | FR-S02, FR-S03 |
 | POST | `/auth/login` | public | **Sửa**: mật khẩu đúng nhưng tài khoản chưa `ACTIVE` thì trả 403 `EMAIL_NOT_VERIFIED` hoặc `GUARDIAN_CONSENT_PENDING`; mật khẩu sai trả lỗi chung như cũ. | FR-S04 |
 | POST | `/auth/forgot-password` | public | **Sửa**: thêm rate limit (R-05) | FR-S03 |
+| POST | `/auth/login` (rate limit) | public | Vượt ngưỡng (R-05) → 429 `RATE_LIMITED` | NFR-SEC-06 (001) |
 | GET | `/me` | Any | **Sửa**: thêm `signupSource` | FR-S05 |
 | GET | `/users?source=SELF\|ADMIN` | A | **Sửa**: thêm bộ lọc nguồn; `status` nhận thêm `PENDING_EMAIL_VERIFICATION` | FR-S06 |
 | POST | `/users` | A | **Sửa**: 409 `EMAIL_TAKEN` có thêm `existingUserId` | edge case |
@@ -52,6 +53,7 @@ Lỗi kích hoạt: `POST /payments` cho ghi danh chưa có giáo viên trả 40
 | POST | `/tests/{id}/duplicate` | A, T | Bài nháp mới. T nhân bản được bài thư viện thành bài riêng. | FR-S07 |
 | DELETE | `/tests/{id}` | A, T (chủ) | Chỉ khi chưa từng xuất bản | |
 | POST | `/tests/{id}/preview` | A, T (chủ) | Trả đề cho người làm (không có đáp án) của bản nháp; chấm thử trên client bằng `POST /tests/{id}/preview/score` mà không lưu gì | FR-S11 |
+| POST | `/tests/{id}/preview/score` | A, T (chủ) | Body `{answers:[{questionId, selectedOptionIds?, textAnswer?}]}` → kết quả chấm thử (trắc nghiệm), không lưu (nfr P-5) | FR-S11 |
 | POST | `/test-media` | A, T | multipart `file` (mp3/m4a/wav/webm ≤ 20 MB) → `{assetId, contentType, sizeBytes}`; 422 `FILE_TYPE_NOT_ALLOWED`, 413 `FILE_TOO_LARGE` | FR-S13 |
 | GET | `/test-media/{assetId}` | Any có quyền | Stream âm thanh, hỗ trợ Range. Quyền: người soạn hoặc A, hoặc người có lượt làm/lần giao thuộc phiên bản dùng asset này. | FR-S13 |
 | GET | `/placement/setting` | A | `{testId, testTitle}` | FR-S15 |
