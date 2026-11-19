@@ -9,7 +9,7 @@ import { AudioUploader } from './AudioUploader'
 const server = setupServer()
 const uploads = vi.fn()
 
-beforeAll(() => server.listen())
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   uploads.mockReset()
   URL.createObjectURL = vi.fn(() => 'blob:nghe-thu')

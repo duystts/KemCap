@@ -200,6 +200,87 @@ describe('editorReducer — nhân bản, xóa và hoàn tác', () => {
     expect(s.draft!.groups).toHaveLength(1)
   })
 
+  it('UNDO theo id khôi phục đúng mục của thông báo đó, không phải mục mới nhất (F1)', () => {
+    let s = run([
+      { type: 'ADD_ITEM', kind: 'SINGLE_CHOICE' },
+      { type: 'ADD_ITEM', kind: 'MULTI_CHOICE' },
+      { type: 'ADD_ITEM', kind: 'ESSAY' },
+    ])
+    const [a, b] = s.draft!.groups.map((g) => g.key)
+    s = editorReducer(s, { type: 'REMOVE_GROUP', groupKey: a })
+    const idA = s.undo[0].id
+    s = editorReducer(s, { type: 'REMOVE_GROUP', groupKey: b })
+    expect(s.undo.map((e) => e.id)).toHaveLength(2)
+    expect(s.undo[1].id).not.toBe(idA)
+
+    s = editorReducer(s, { type: 'UNDO', id: idA })
+    expect(s.draft!.groups.map((g) => g.questions[0].type)).toEqual(['SINGLE_CHOICE', 'ESSAY'])
+    expect(s.undo).toHaveLength(1)
+    expect(editorReducer(s, { type: 'UNDO', id: idA })).toBe(s)
+    s = editorReducer(s, { type: 'UNDO' })
+    expect(s.draft!.groups.map((g) => g.questions[0].type)).toEqual([
+      'SINGLE_CHOICE',
+      'MULTI_CHOICE',
+      'ESSAY',
+    ])
+  })
+
+  it('hoàn tác xóa lựa chọn đúng vào câu một đáp án đã có đáp án đúng khác: không tạo 2 đáp án đúng (F10)', () => {
+    let s = run([{ type: 'ADD_ITEM', kind: 'SINGLE_CHOICE' }])
+    const q = s.draft!.groups[0].questions[0]
+    const [o1, o2] = q.options
+    s = editorReducer(s, {
+      type: 'SET_CORRECT',
+      questionKey: q.key,
+      optionKey: o1.key,
+      correct: true,
+    })
+    s = editorReducer(s, { type: 'ADD_OPTION', questionKey: q.key })
+    s = editorReducer(s, { type: 'REMOVE_OPTION', questionKey: q.key, optionKey: o1.key })
+    s = editorReducer(s, {
+      type: 'SET_CORRECT',
+      questionKey: q.key,
+      optionKey: o2.key,
+      correct: true,
+    })
+    s = editorReducer(s, { type: 'UNDO' })
+    const opts = s.draft!.groups[0].questions[0].options
+    expect(opts.map((o) => o.key)).toEqual([o1.key, o2.key, opts[2].key])
+    expect(opts.filter((o) => o.correct).map((o) => o.key)).toEqual([o2.key])
+  })
+
+  it('đổi Nhiều đáp án sang Một đáp án không giữ quá một đáp án đúng (F10)', () => {
+    let s = run([{ type: 'ADD_ITEM', kind: 'MULTI_CHOICE' }])
+    const q = s.draft!.groups[0].questions[0]
+    s = editorReducer(s, { type: 'ADD_OPTION', questionKey: q.key })
+    for (const o of s.draft!.groups[0].questions[0].options) {
+      s = editorReducer(s, {
+        type: 'SET_CORRECT',
+        questionKey: q.key,
+        optionKey: o.key,
+        correct: true,
+      })
+    }
+    s = editorReducer(s, {
+      type: 'CHANGE_QUESTION_TYPE',
+      questionKey: q.key,
+      questionType: 'SINGLE_CHOICE',
+    })
+    expect(s.draft!.groups[0].questions[0].options.filter((o) => o.correct)).toHaveLength(1)
+  })
+
+  it('điểm bị xóa trống được gửi là null trong bản nháp (F4, backend U3 nhận null)', () => {
+    let s = run([{ type: 'ADD_ITEM', kind: 'SINGLE_CHOICE' }])
+    const q = s.draft!.groups[0].questions[0]
+    s = editorReducer(s, {
+      type: 'UPDATE_QUESTION',
+      questionKey: q.key,
+      patch: { points: Number.NaN },
+    })
+    const body = JSON.parse(JSON.stringify(toDraft(s.draft!)))
+    expect(body.groups[0].questions[0].points).toBeNull()
+  })
+
   it('UNDO khi ngăn xếp rỗng không đổi state', () => {
     const s = run([{ type: 'ADD_ITEM', kind: 'ESSAY' }])
     expect(editorReducer(s, { type: 'UNDO' })).toBe(s)

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ApiError } from '@/lib/api/client'
 import { getTest, getTestDraft, publishTest, saveTestDraft } from '@/lib/api/tests'
 import type { TestDetail, TestDraft, ValidationIssue } from '@/lib/api/types'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Input } from '@/components/ui/input'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
 import { useAuth } from '@/app/AuthProvider'
@@ -36,6 +37,8 @@ const ADD_BUTTONS: [AddKind, string][] = [
   ['LISTENING', 'Nhóm nghe'],
   ['READING', 'Nhóm đọc'],
 ]
+
+const UNSAVED_MESSAGE = 'Chưa lưu được bản nháp. Kiểm tra kết nối mạng rồi thử lại.'
 
 const SAVE_TEXT: Record<AutosaveStatus, string> = {
   idle: 'Đã lưu',
@@ -116,7 +119,7 @@ function Editor({
     if (state.undo.length > undoCount.current) {
       const entry = state.undo[state.undo.length - 1]
       toast(`Đã xóa ${entry.label.charAt(0).toLowerCase()}${entry.label.slice(1)}`, {
-        action: { label: 'Hoàn tác', onClick: () => dispatch({ type: 'UNDO' }) },
+        action: { label: 'Hoàn tác', onClick: () => dispatch({ type: 'UNDO', id: entry.id }) },
       })
     }
     undoCount.current = state.undo.length
@@ -128,19 +131,42 @@ function Editor({
   const showsCefr = detail.purpose !== 'TEACHING'
 
   const onPreview = async () => {
-    try {
-      await autosave.flush()
-      navigate(`${base}/tests/${test.id}/preview`)
-    } catch (err) {
-      showError(err)
+    await autosave.flush()
+    if (autosave.dirty()) {
+      toast.error(UNSAVED_MESSAGE)
+      return
     }
+    navigate(`${base}/tests/${test.id}/preview`)
   }
+
+  // Rời trang trong ứng dụng khi còn thay đổi chưa lưu: thử lưu ngay, không được thì hỏi lại
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname && autosave.dirty(),
+  )
+  const [leaveFailed, setLeaveFailed] = useState(false)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    let cancelled = false
+    void autosave.flush().then(() => {
+      if (cancelled) return
+      if (autosave.dirty()) setLeaveFailed(true)
+      else blocker.proceed()
+    })
+    return () => {
+      cancelled = true
+    }
+    // Chỉ chạy lại khi trạng thái chặn đổi; flush/dirty ổn định qua các lần render
+  }, [blocker.state]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPublish = async () => {
     setPublishing(true)
     try {
       await autosave.flush()
-      if (autosave.dirty()) throw new TypeError('Chưa lưu được bản nháp')
+      if (autosave.dirty()) {
+        toast.error(UNSAVED_MESSAGE)
+        return
+      }
       const published = await publishTest(test.id)
       setDetail(published)
       setIssues([])
@@ -305,6 +331,22 @@ function Editor({
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={blocker.state === 'blocked' && leaveFailed}
+        title="Còn thay đổi chưa lưu"
+        description="Bản nháp chưa lưu được lên máy chủ. Nếu rời trang bây giờ, các thay đổi gần nhất có thể mất."
+        confirmLabel="Rời trang"
+        cancelLabel="Ở lại"
+        destructive
+        onConfirm={() => {
+          setLeaveFailed(false)
+          blocker.proceed?.()
+        }}
+        onCancel={() => {
+          setLeaveFailed(false)
+          blocker.reset?.()
+        }}
+      />
     </IssuesContext.Provider>
   )
 }

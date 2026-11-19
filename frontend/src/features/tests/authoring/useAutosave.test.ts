@@ -98,4 +98,19 @@ describe('useAutosave — debounce 1,5 s (R-15, NFR-UX-01)', () => {
     unmount()
     expect(save).toHaveBeenCalledWith('z')
   })
+
+  it('đóng tab khi còn thay đổi chưa lưu thì trình duyệt hỏi lại; đã lưu thì không (F3)', async () => {
+    const save = vi.fn().mockResolvedValue(undefined)
+    const { rerender, result } = setup(save)
+    const fire = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(fire()).toBe(false)
+    rerender({ value: 'w', revision: 1 })
+    expect(fire()).toBe(true)
+    await act(() => result.current.flush())
+    expect(fire()).toBe(false)
+  })
 })
