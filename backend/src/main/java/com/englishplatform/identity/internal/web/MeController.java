@@ -1,6 +1,7 @@
 package com.englishplatform.identity.internal.web;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserStatus;
 import com.englishplatform.identity.internal.ConsentService;
 import com.englishplatform.identity.internal.UserAccount;
@@ -48,7 +49,8 @@ class MeController {
       UserStatus status,
       String timezone,
       boolean consentRequired,
-      String currentPolicyVersion) {}
+      String currentPolicyVersion,
+      SignupSource signupSource) {}
 
   record UpdateMeRequest(
       @Size(max = 150) String fullName, @Size(max = 20) String phone, String timezone) {}
@@ -98,6 +100,7 @@ class MeController {
         u.getStatus(),
         u.getTimezone(),
         !consentService.hasConsentedCurrent(u.getId()),
-        consentService.currentPolicyVersion());
+        consentService.currentPolicyVersion(),
+        u.getSignupSource());
   }
 }

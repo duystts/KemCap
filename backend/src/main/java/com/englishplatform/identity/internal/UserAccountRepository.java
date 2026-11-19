@@ -1,6 +1,7 @@
 package com.englishplatform.identity.internal;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -35,18 +36,20 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
 
   boolean existsByIdAndStatus(UUID id, UserStatus status);
 
-  /** {@code role}, {@code status}, {@code pattern} đều tùy chọn (null = bỏ qua). */
+  /** {@code role}, {@code status}, {@code source}, {@code pattern} đều tùy chọn (null = bỏ qua). */
   @Query(
       """
       select u from UserAccount u
       where (:role is null or u.role = :role)
         and (:status is null or u.status = :status)
+        and (:source is null or u.signupSource = :source)
         and (:pattern is null or lower(u.fullName) like :pattern or lower(u.email) like :pattern)
       order by u.fullName
       """)
   List<UserAccount> search(
       @Param("role") Role role,
       @Param("status") UserStatus status,
+      @Param("source") SignupSource source,
       @Param("pattern") String pattern);
 
   /** {@code "%q%"} chữ thường, ký tự đại diện trong {@code q} được escape; null nếu q rỗng. */

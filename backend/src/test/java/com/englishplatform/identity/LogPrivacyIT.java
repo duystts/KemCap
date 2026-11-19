@@ -95,4 +95,40 @@ class LogPrivacyIT extends ApiTestSupport {
 
     assertThat(output.getAll()).doesNotContain(PASSWORD, NEW_PASSWORD, inviteToken, resetToken);
   }
+
+  /** 002 NFR-PRIV-03: đăng ký → gửi lại → xác thực không ghi mật khẩu, token thô hay link. */
+  @Test
+  void selfSignupFlowDoesNotLogPasswordsTokensOrLinks(CapturedOutput output) throws Exception {
+    String email = uniqueEmail();
+    String password = "TuDangKy789";
+    postJson(
+        "/api/v1/auth/register",
+        "{\"fullName\":\"Khách\",\"email\":\""
+            + email
+            + "\",\"dateOfBirth\":\"2000-01-01\",\"password\":\""
+            + password
+            + "\",\"acceptedPolicyVersion\":\""
+            + privacy.policyVersion()
+            + "\",\"timezone\":\"Asia/Ho_Chi_Minh\"}",
+        202);
+    awaitEmailTo(email, 1);
+    postJson("/api/v1/auth/resend-verification", "{\"email\":\"" + email + "\"}", 202);
+    awaitEmailTo(email, 2);
+    // sai mật khẩu và chưa xác thực: không log mật khẩu đã nhập
+    postJson(
+        "/api/v1/auth/login",
+        "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}",
+        403);
+    var tokens =
+        events.stream(EmailVerificationRequested.class)
+            .filter(e -> e.email().equals(email))
+            .map(EmailVerificationRequested::rawToken)
+            .toList();
+    assertThat(tokens).hasSize(2);
+    postJson("/api/v1/auth/verify-email", "{\"token\":\"" + tokens.getLast() + "\"}", 200);
+    postJson("/api/v1/auth/verify-email", "{\"token\":\"" + tokens.getFirst() + "\"}", 410);
+
+    assertThat(output.getAll())
+        .doesNotContain(password, tokens.getFirst(), tokens.getLast(), "verify-email?token=");
+  }
 }

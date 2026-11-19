@@ -206,7 +206,21 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   }
 
   /** U2: đăng ký, xác thực, {@code /me/student-status}, lọc nguồn người dùng. */
-  private void rowsIdentity002(Fixture f) {}
+  private void rowsIdentity002(Fixture f) {
+    get("/api/v1/me/student-status").ok(S, OS, P).forbidden(A, T, OT, G);
+    // cùng mapping với dòng 001 GET /users, gọi kèm bộ lọc nguồn mới
+    Row bySource =
+        new Row(
+            HttpMethod.GET,
+            "/api/v1/users",
+            "/api/v1/users?source=SELF&status=PENDING_EMAIL_VERIFICATION",
+            null,
+            EnumSet.noneOf(Actor.class),
+            new EnumMap<>(Actor.class));
+    rows.add(bySource);
+    bySource.ok(A).forbidden(T, S, OT, OS, P, G);
+    // PUT /students/{id}/guardian-consent: giữ dòng 001 (nhánh SELF phủ ở GuardianConsentIT)
+  }
 
   /**
    * U3: soạn bài, phiên bản, âm thanh, cài đặt test đầu vào. Bài riêng và tệp âm thanh của T: giáo

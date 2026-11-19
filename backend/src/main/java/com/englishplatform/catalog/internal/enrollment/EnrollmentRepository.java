@@ -50,6 +50,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, UUID> {
 
   List<Enrollment> findByStudentIdIn(Collection<UUID> studentIds);
 
+  /** 002 R-01, spec M-1: có ghi danh nào từng được kích hoạt (kể cả đã hết hạn/hủy sau đó). */
+  boolean existsByStudentIdAndActivatedAtIsNotNull(UUID studentId);
+
   @Query("select e.id from Enrollment e where e.status in :statuses")
   List<UUID> findIdsByStatusIn(@Param("statuses") Collection<EnrollmentStatus> statuses);
 

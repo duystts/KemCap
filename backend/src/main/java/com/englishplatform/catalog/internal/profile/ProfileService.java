@@ -124,7 +124,7 @@ public class ProfileService {
             ? null
             : new HashSet<>(enrollments.findStudentIdsByTeacher(scopeTeacher, Enrollment.ASSIGNED));
     List<UserView> students =
-        userDirectory.search(Role.STUDENT, status, q).stream()
+        userDirectory.search(Role.STUDENT, status, null, q).stream()
             .filter(u -> allowed == null || (allowed.contains(u.id()) && !u.anonymized()))
             .toList();
     List<UUID> ids = students.stream().map(UserView::id).toList();

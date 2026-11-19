@@ -167,6 +167,8 @@ class SecurityConfig {
     config.setAllowedOrigins(List.of(frontendUrl));
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+    // 429 RATE_LIMITED: frontend khác origin đọc được số giây chờ (002 review U1 F2)
+    config.setExposedHeaders(List.of("Retry-After"));
     config.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", config);

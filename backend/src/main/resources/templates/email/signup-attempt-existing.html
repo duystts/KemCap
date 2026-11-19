@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${subject}">Có người vừa đăng ký bằng email của bạn</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <p>Xin chào,</p>
+  <p>Vừa có người dùng địa chỉ email này để đăng ký tài khoản English 1-1. Email này đã gắn với một
+    tài khoản nên không có tài khoản mới nào được tạo.</p>
+  <p>Nếu đó là bạn, hãy <a th:href="${loginLink}" href="#">đăng nhập</a>. Nếu quên mật khẩu, bạn có thể
+    <a th:href="${forgotLink}" href="#">đặt lại mật khẩu</a>.</p>
+  <p style="font-size: 13px; color: #6b7280;">Nếu không phải bạn, hãy bỏ qua email này. Tài khoản của bạn
+    không thay đổi.</p>
+</body>
+</html>

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { createUser, type CreateUserData } from '@/lib/api/users'
+import { Link } from 'react-router'
+import { createUser, existingUserIdFromError, type CreateUserData } from '@/lib/api/users'
 import type { Role } from '@/lib/api/types'
 import { Button } from '@/components/ui/button'
 import { FieldError, Input } from '@/components/ui/input'
@@ -26,6 +27,8 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
   const [phone, setPhone] = useState('')
   const [dateOfBirth, setDateOfBirth] = useState('')
   const [emailError, setEmailError] = useState('')
+  /** 002 R-10: email đã có tài khoản (vd. học viên tự đăng ký) → mở hồ sơ hiện có. */
+  const [existingUserId, setExistingUserId] = useState<string | null>(null)
   const emailWrapRef = useRef<HTMLDivElement>(null)
 
   // Tính tuổi
@@ -53,6 +56,7 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
       // Email trùng: báo ngay tại ô email và đưa con trỏ về đó thay vì chỉ hiện toast
       if (err instanceof ApiError && err.code === 'EMAIL_TAKEN') {
         setEmailError('Email này đã được sử dụng trong hệ thống.')
+        setExistingUserId(existingUserIdFromError(err))
         emailWrapRef.current?.querySelector('input')?.focus()
         return
       }
@@ -67,6 +71,7 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
     setPhone('')
     setDateOfBirth('')
     setEmailError('')
+    setExistingUserId(null)
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -154,11 +159,21 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
               onChange={(e) => {
                 setEmail(e.target.value)
                 setEmailError('')
+                setExistingUserId(null)
               }}
               aria-invalid={!!emailError}
               required
             />
             <FieldError message={emailError} />
+            {existingUserId && (
+              <Link
+                to={`/admin/students/${existingUserId}`}
+                onClick={onClose}
+                className="mt-1 inline-block text-xs font-semibold text-primary hover:underline"
+              >
+                Mở hồ sơ hiện có
+              </Link>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

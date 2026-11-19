@@ -13,7 +13,11 @@ app:
     enrollment-lifecycle-on-startup: false
     report-overdue-cron: "-"
     attempt-auto-submit-cron: "-"
-  # rate limit giữ ngưỡng mặc định; ApiTestSupport xóa bộ đếm trước mỗi test
+  # rate limit giữ ngưỡng mặc định; ApiTestSupport xóa bộ đếm trước mỗi test. Riêng login theo IP
+  # nới ra: mọi request MockMvc đều từ 127.0.0.1 và một IT có thể đăng nhập hàng chục người dùng
+  # (002 U2; ngưỡng thật kiểm ở AuthServiceLoginRateLimitTest)
+  ratelimit:
+    login-per-ip-15m: 10000
   privacy:
     policy-version: "2026-11"
 

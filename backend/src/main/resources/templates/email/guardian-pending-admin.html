@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${subject}">Học viên chờ đồng ý người giám hộ</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <p>Chào giáo vụ,</p>
+  <p>Học viên <strong th:text="${studentName}">học viên</strong> dưới 16 tuổi vừa tự đăng ký và xác thực
+    email. Tài khoản đang chờ đồng ý của người giám hộ nên chưa đăng nhập được.</p>
+  <p>Vui lòng liên hệ phụ huynh và ghi nhận đồng ý tại
+    <a th:href="${link}" href="#">danh sách tài khoản chờ đồng ý</a>.</p>
+</body>
+</html>
