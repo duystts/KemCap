@@ -24,10 +24,10 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 | Unit | Plan approved | Implemented | Verified | Verdict |
 |------|---------------|-------------|----------|---------|
 | U1 (B1) | [x] | [x] | [x] | PASS_WITH_NOTES |
-| U2 (B2) | [x] | [ ] | [ ] | |
-| U3 (B2) | [x] | [ ] | [ ] | |
+| U2 (B2) | [x] | [x] | [ ] | |
+| U3 (B2) | [x] | [x] | [x] | PASS_WITH_NOTES |
 | U4 (B2) | [x] | [x] | [x] | PASS_WITH_NOTES (T105, T106 mở) |
-| U5 (B3) | [ ] | [ ] | [ ] | |
+| U5 (B3) | [x] | [ ] | [ ] | |
 | U6 (B3) | [x] | [ ] | [ ] | |
 | U7 (B3) | [ ] | [ ] | [ ] | |
 | U8 (B4) | [ ] | [ ] | [ ] | |
