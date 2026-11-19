@@ -126,16 +126,38 @@ export async function uploadTestMedia(file: File): Promise<AudioUpload> {
   return (await response.json()) as AudioUpload
 }
 
-/** URL stream âm thanh (backend kiểm quyền, hỗ trợ Range). */
+/** URL stream âm thanh (backend kiểm quyền, hỗ trợ Range). Không gắn thẳng vào `<audio>`: xem `fetchTestMedia`. */
 export function testMediaUrl(assetId: string): string {
   return `${API_BASE_URL}/test-media/${encodeURIComponent(assetId)}`
+}
+
+/**
+ * Tải âm thanh kèm header Authorization rồi trả blob để tạo object URL cho `<audio>` (R-19);
+ * 401 thì refresh rồi thử lại một lần. Người gọi phải `URL.revokeObjectURL` khi rời trang.
+ */
+export async function fetchTestMedia(assetId: string, signal?: AbortSignal): Promise<Blob> {
+  const send = () => {
+    const token = getAccessToken()
+    return fetch(testMediaUrl(assetId), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+      signal,
+    })
+  }
+  let response = await send()
+  if (response.status === 401 && (await refreshSession())) {
+    response = await send()
+  }
+  if (!response.ok) throw await ApiError.from(response)
+  return response.blob()
 }
 
 export function getPlacementSetting(): Promise<PlacementSetting> {
   return api<PlacementSetting>('/placement/setting')
 }
 
-export function updatePlacementSetting(testId: string): Promise<PlacementSetting> {
+/** `testId: null` bỏ chọn bài test đầu vào công khai. */
+export function updatePlacementSetting(testId: string | null): Promise<PlacementSetting> {
   return api<PlacementSetting>('/placement/setting', { method: 'PUT', body: { testId } })
 }
 
