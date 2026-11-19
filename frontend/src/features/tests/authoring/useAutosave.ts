@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error'
 
@@ -86,7 +86,10 @@ export function useAutosave<T>({
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (latest.current.revision > savedRevision.current) event.preventDefault()
+      if (latest.current.revision <= savedRevision.current) return
+      event.preventDefault()
+      // Trình duyệt cũ chỉ hỏi lại khi có returnValue
+      event.returnValue = ''
     }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => {
@@ -104,5 +107,6 @@ export function useAutosave<T>({
     }
   }, [])
 
-  return { status, flush, dirty: () => latest.current.revision > savedRevision.current }
+  const dirty = useCallback(() => latest.current.revision > savedRevision.current, [])
+  return useMemo(() => ({ status, flush, dirty }), [status, flush, dirty])
 }

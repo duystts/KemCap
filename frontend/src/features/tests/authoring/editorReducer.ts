@@ -31,10 +31,28 @@ export interface EditorDraft extends Omit<TestDraft, 'groups'> {
   groups: EditorGroup[]
 }
 
-export type UndoEntry =
-  | { kind: 'group'; label: string; index: number; group: EditorGroup }
-  | { kind: 'question'; label: string; groupKey: string; index: number; question: EditorQuestion }
-  | { kind: 'option'; label: string; questionKey: string; index: number; option: EditorOption }
+/** `nextKey`: key của mục đứng ngay sau lúc xóa, để khôi phục đúng chỗ kể cả khi hoàn tác không theo thứ tự. */
+type UndoBody =
+  | { kind: 'group'; label: string; index: number; nextKey: string | null; group: EditorGroup }
+  | {
+      kind: 'question'
+      label: string
+      groupKey: string
+      index: number
+      nextKey: string | null
+      question: EditorQuestion
+    }
+  | {
+      kind: 'option'
+      label: string
+      questionKey: string
+      index: number
+      nextKey: string | null
+      option: EditorOption
+    }
+
+/** Mục hoàn tác; `id` để nút Hoàn tác trên từng thông báo khôi phục đúng mục của nó. */
+export type UndoEntry = UndoBody & { id: string }
 
 export interface EditorState {
   draft: EditorDraft | null
@@ -76,7 +94,8 @@ export type EditorAction =
   | { type: 'DUPLICATE_GROUP'; groupKey: string }
   | { type: 'REMOVE_QUESTION'; questionKey: string }
   | { type: 'REMOVE_GROUP'; groupKey: string }
-  | { type: 'UNDO' }
+  /** Không có `id`: hoàn tác mục mới nhất; có `id`: đúng mục đó (nút trên thông báo). */
+  | { type: 'UNDO'; id?: string }
   | { type: 'FOCUS_HANDLED' }
 
 export const CEFR_BAND_LEVELS = ['A2', 'B1', 'B2', 'C1', 'C2'] as const
@@ -334,8 +353,13 @@ function mapQuestion(
   return withGroups(state, groups)
 }
 
-function pushUndo(undo: UndoEntry[], entry: UndoEntry): UndoEntry[] {
-  return [...undo, entry].slice(-UNDO_LIMIT)
+function restoreIndex(items: { key: string }[], entry: { index: number; nextKey: string | null }) {
+  const at = entry.nextKey ? items.findIndex((item) => item.key === entry.nextKey) : -1
+  return at >= 0 ? at : entry.index
+}
+
+function pushUndo(undo: UndoEntry[], entry: UndoBody): UndoEntry[] {
+  return [...undo, { ...entry, id: newKey('u') }].slice(-UNDO_LIMIT)
 }
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
@@ -429,6 +453,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           label: `Lựa chọn ${String.fromCharCode(65 + index)} của câu ${number}`,
           questionKey: q.key,
           index,
+          nextKey: q.options[index + 1]?.key ?? null,
           option: q.options[index],
         }),
       }
@@ -479,10 +504,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'REMOVE_GROUP': {
       const gi = draft.groups.findIndex((g) => g.key === action.groupKey)
       if (gi < 0) return state
-      const entry: UndoEntry = {
+      const entry: UndoBody = {
         kind: 'group',
         label: groupLabel(draft, gi),
         index: gi,
+        nextKey: draft.groups[gi + 1]?.key ?? null,
         group: draft.groups[gi],
       }
       return withGroups(
@@ -499,11 +525,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (group.kind === 'SINGLE') {
         return editorReducer(state, { type: 'REMOVE_GROUP', groupKey: group.key })
       }
-      const entry: UndoEntry = {
+      const entry: UndoBody = {
         kind: 'question',
         label: `Câu ${questionNumbers(draft).get(action.questionKey)}`,
         groupKey: group.key,
         index: qi,
+        nextKey: group.questions[qi + 1]?.key ?? null,
         question: group.questions[qi],
       }
       const groups = draft.groups.slice()
@@ -511,14 +538,22 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return withGroups(state, groups, { undo: pushUndo(state.undo, entry) })
     }
     case 'UNDO': {
-      const entry = state.undo[state.undo.length - 1]
+      const at =
+        action.id === undefined
+          ? state.undo.length - 1
+          : state.undo.findIndex((e) => e.id === action.id)
+      const entry = state.undo[at]
       if (!entry) return state
-      const undo = state.undo.slice(0, -1)
+      const undo = state.undo.filter((_, i) => i !== at)
       if (entry.kind === 'group') {
-        return withGroups(state, insertAt(draft.groups, entry.index, entry.group), {
-          undo,
-          focusKey: entry.group.questions[0]?.key ?? null,
-        })
+        return withGroups(
+          state,
+          insertAt(draft.groups, restoreIndex(draft.groups, entry), entry.group),
+          {
+            undo,
+            focusKey: entry.group.questions[0]?.key ?? null,
+          },
+        )
       }
       if (entry.kind === 'question') {
         const gi = draft.groups.findIndex((g) => g.key === entry.groupKey)
@@ -526,14 +561,21 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         const groups = draft.groups.slice()
         groups[gi] = {
           ...groups[gi],
-          questions: insertAt(groups[gi].questions, entry.index, entry.question),
+          questions: insertAt(
+            groups[gi].questions,
+            restoreIndex(groups[gi].questions, entry),
+            entry.question,
+          ),
         }
         return withGroups(state, groups, { undo, focusKey: entry.question.key })
       }
-      const next = mapQuestion(state, entry.questionKey, (q) => ({
-        ...q,
-        options: insertAt(q.options, entry.index, entry.option),
-      }))
+      const next = mapQuestion(state, entry.questionKey, (q) => {
+        // Câu một đáp án đã có đáp án đúng khác thì lựa chọn khôi phục không còn là đáp án đúng
+        const clash = q.type === 'SINGLE_CHOICE' && q.options.some((o) => o.correct)
+        const option =
+          clash && entry.option.correct ? { ...entry.option, correct: false } : entry.option
+        return { ...q, options: insertAt(q.options, restoreIndex(q.options, entry), option) }
+      })
       return { ...next, undo }
     }
     case 'FOCUS_HANDLED':
