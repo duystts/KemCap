@@ -1,0 +1,10 @@
+import PlaceholderPage from '@/app/PlaceholderPage'
+
+/** Trang giữ chỗ (002 U1); nội dung do unit sở hữu làm. */
+export default function VerifyEmailPage() {
+  return (
+    <div className="mx-auto max-w-xl p-6">
+      <PlaceholderPage title="Xác thực email" />
+    </div>
+  )
+}

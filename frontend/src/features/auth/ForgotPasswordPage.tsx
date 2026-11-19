@@ -3,16 +3,30 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
-import { errorMessage } from '@/components/useApiErrorToast'
+import { ERROR_MESSAGES, errorMessage } from '@/components/useApiErrorToast'
 import { Button } from '@/components/ui/button'
 import { FieldError, Input, Label } from '@/components/ui/input'
 import { authApi } from '@/lib/api/auth'
+import { ApiError } from '@/lib/api/client'
 import { AuthCard } from './AuthCard'
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Nhập email').email('Email không hợp lệ'),
 })
 type FormValues = z.infer<typeof schema>
+
+/** 429 RATE_LIMITED: thông điệp tiếng Việt kèm số phút chờ (từ `Retry-After`) — 002 NFR-SEC-05. */
+function forgotErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'RATE_LIMITED') {
+    const seconds = Number(error.details.retryAfterSeconds)
+    if (Number.isFinite(seconds) && seconds > 0) {
+      const minutes = Math.ceil(seconds / 60)
+      return `Bạn thao tác quá nhiều lần. Vui lòng thử lại sau khoảng ${minutes} phút.`
+    }
+    return ERROR_MESSAGES.RATE_LIMITED
+  }
+  return errorMessage(error)
+}
 
 export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false)
@@ -29,7 +43,7 @@ export default function ForgotPasswordPage() {
       await authApi.forgotPassword(email)
       setSent(true)
     } catch (error) {
-      setServerError(errorMessage(error))
+      setServerError(forgotErrorMessage(error))
     }
   })
 

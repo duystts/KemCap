@@ -1,5 +1,5 @@
 import { api, setAccessToken } from './client'
-import type { Me, TokenResponse } from './types'
+import type { Me, RegisterRequest, TokenResponse, VerifyEmailResponse } from './types'
 
 export const authApi = {
   async login(email: string, password: string) {
@@ -37,6 +37,26 @@ export const authApi = {
   },
   me() {
     return api<Me>('/me')
+  },
+  /** 002: luôn 202 khi dữ liệu hợp lệ (không lộ email đã tồn tại); 429 RATE_LIMITED. */
+  register(data: RegisterRequest) {
+    return api<void>('/auth/register', { method: 'POST', body: data, auth: false })
+  },
+  /** 002: 410 TOKEN_INVALID khi link hết hạn, đã dùng hoặc sai. */
+  verifyEmail(token: string) {
+    return api<VerifyEmailResponse>('/auth/verify-email', {
+      method: 'POST',
+      body: { token },
+      auth: false,
+    })
+  },
+  /** 002: luôn 202; 429 RATE_LIMITED. */
+  resendVerification(email: string) {
+    return api<void>('/auth/resend-verification', {
+      method: 'POST',
+      body: { email },
+      auth: false,
+    })
   },
   acceptPolicy(policyVersion: string) {
     return api<void>('/me/consents', { method: 'POST', body: { policyVersion } })
