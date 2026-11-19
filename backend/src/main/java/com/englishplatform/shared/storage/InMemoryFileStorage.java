@@ -23,7 +23,7 @@ public class InMemoryFileStorage implements FileStorage {
   public StoredFile put(String key, InputStream in, long size, String contentType) {
     FileStorage.requireSafeKey(key);
     try {
-      byte[] bytes = in.readAllBytes();
+      byte[] bytes = FileStorage.limited(in, size).readAllBytes();
       files.put(key, bytes);
       return new StoredFile(key, bytes.length, contentType);
     } catch (IOException e) {

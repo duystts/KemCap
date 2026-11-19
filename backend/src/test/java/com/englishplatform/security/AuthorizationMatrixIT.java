@@ -208,8 +208,62 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   /** U2: đăng ký, xác thực, {@code /me/student-status}, lọc nguồn người dùng. */
   private void rowsIdentity002(Fixture f) {}
 
-  /** U3: soạn bài, phiên bản, âm thanh, cài đặt test đầu vào. */
-  private void rowsAuthoring002(Fixture f) {}
+  /**
+   * U3: soạn bài, phiên bản, âm thanh, cài đặt test đầu vào. Bài riêng và tệp âm thanh của T: giáo
+   * vụ và T được; giáo viên khác (OT, G) 404; học viên (S, OS, PROSPECT) 403 ở endpoint soạn bài,
+   * 404 ở phát âm thanh (mọi người đã đăng nhập gọi được, không có quyền thì 404 — NFR-SEC-09).
+   */
+  private void rowsAuthoring002(Fixture f) throws Exception {
+    TestUser teacher = people.get(T);
+    UUID test =
+        UUID.fromString(
+            read(
+                call(
+                        httpPost("/api/v1/tests"),
+                        teacher,
+                        "{\"title\":\"Bài riêng\",\"purpose\":\"TEACHING\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    byte[] mp3 =
+        java.util.Arrays.copyOf("ID3".getBytes(java.nio.charset.StandardCharsets.UTF_8), 64);
+    UUID asset =
+        UUID.fromString(
+            read(
+                mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/v1/test-media")
+                            .file(
+                                new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "a.mp3", "audio/mpeg", mp3))
+                            .header("Authorization", "Bearer " + login(teacher.email())))
+                    .andExpect(status().isCreated()),
+                "$.assetId"));
+    String draft = "{\"cefrBands\":[20,40,60,75,90],\"groups\":[]}";
+
+    get("/api/v1/tests").ok(A, T, OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests", "{\"title\":\"B\",\"purpose\":\"TEACHING\"}")
+        .ok(A, T, OT, G)
+        .forbidden(S, OS, P);
+    get("/api/v1/tests/{id}", test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    get("/api/v1/tests/{id}/draft", test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    putJson("/api/v1/tests/{id}/draft", draft, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/publish", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/unpublish", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/duplicate", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    row(HttpMethod.DELETE, "/api/v1/tests/{id}", null, test)
+        .ok(A, T)
+        .notFound(OT, G)
+        .forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/preview", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/preview/score", "{\"answers\":[]}", test)
+        .ok(A, T)
+        .notFound(OT, G)
+        .forbidden(S, OS, P);
+    post("/api/v1/test-media", null).ok(A, T, OT, G).forbidden(S, OS, P);
+    get("/api/v1/test-media/{assetId}", asset).ok(A, T).notFound(OT, G, S, OS, P);
+    get("/api/v1/placement/setting").ok(A).forbidden(T, S, OT, OS, P, G);
+    putJson("/api/v1/placement/setting", "{\"testId\":null}").ok(A).forbidden(T, S, OT, OS, P, G);
+  }
 
   /** U5: lượt làm, chấm, test đầu vào. */
   private void rowsAttempt002(Fixture f) {}

@@ -65,6 +65,46 @@ abstract class FileStorageContractTest {
             BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
   }
 
+  /** Review U1 F6: số byte thật vượt kích thước khai báo → từ chối, không để lại tệp. */
+  @Test
+  void putRejectsMoreBytesThanDeclared() {
+    assertThatThrownBy(
+            () ->
+                storage()
+                    .put(
+                        "lon.mp3",
+                        new ByteArrayInputStream(AUDIO),
+                        AUDIO.length - 1L,
+                        "audio/mpeg"))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.FILE_TOO_LARGE));
+    assertThatThrownBy(() -> storage().open("lon.mp3")).isInstanceOf(BusinessException.class);
+  }
+
+  @Test
+  void putAcceptsFewerBytesThanDeclaredAndReportsRealSize() {
+    StoredFile stored =
+        storage().put("nho.mp3", new ByteArrayInputStream(AUDIO), AUDIO.length + 10L, "audio/mpeg");
+    assertThat(stored.size()).isEqualTo(AUDIO.length);
+  }
+
+  /** Trần 20 MB của port, kể cả khi kích thước khai báo lớn hơn hoặc không biết (-1). */
+  @Test
+  void putRejectsMoreThanTwentyMegabytes() {
+    int over = (int) FileStorage.MAX_FILE_BYTES + 1;
+    for (long declared : new long[] {-1L, over + 100L}) {
+      assertThatThrownBy(
+              () ->
+                  storage()
+                      .put(
+                          "qua-20mb.mp3", new ByteArrayInputStream(new byte[over]), declared, null))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.code()).isEqualTo(ErrorCode.FILE_TOO_LARGE));
+    }
+    assertThatThrownBy(() -> storage().open("qua-20mb.mp3")).isInstanceOf(BusinessException.class);
+  }
+
   @Test
   void deleteMissingKeyIsNoOp() {
     assertThatCode(() -> storage().delete("chua-tung-co.mp3")).doesNotThrowAnyException();
