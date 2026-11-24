@@ -85,7 +85,8 @@ export function AppLayout() {
   const nav = isStudent ? visibleNav(NAV.STUDENT, studentStatus?.prospect) : NAV[me.role]
   return (
     <div className="flex min-h-full flex-col md:flex-row">
-      <aside className="border-b border-border bg-muted md:w-60 md:border-b-0 md:border-r print:hidden">
+      {/* Màn rộng: menu đứng yên khi cuộn trang, tự cuộn riêng nếu dài hơn màn hình */}
+      <aside className="border-b border-border bg-muted md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:self-start md:overflow-y-auto md:border-b-0 md:border-r print:hidden">
         <div className="px-4 py-4">
           <p className="text-base font-semibold">English 1-1</p>
           <p className="text-xs text-muted-foreground">{ROLE_LABEL[me.role]}</p>
