@@ -4,6 +4,7 @@ import com.englishplatform.catalog.EnrollmentApi;
 import com.englishplatform.identity.Role;
 import com.englishplatform.identity.UserDirectory;
 import com.englishplatform.learning.LearningEvents.TestAttemptCompleted;
+import com.englishplatform.learning.LearningEvents.TestAttemptResultUpdated;
 import com.englishplatform.learning.internal.test.authoring.QuestionType;
 import com.englishplatform.learning.internal.test.authoring.TestGroup;
 import com.englishplatform.learning.internal.test.authoring.TestQuestion;
@@ -213,12 +214,19 @@ public class AttemptService {
   @Transactional(readOnly = true)
   public Object ownerView(UUID attemptId, CurrentUser caller) {
     TestAttempt attempt = owned(attemptId, caller);
-    return attempt.isOpen() ? attemptView(attempt) : result(attempt);
+    return attempt.isOpen() ? attemptView(attempt) : result(attempt, false);
   }
 
-  /** Kết quả đã lưu của một lượt đã nộp; người gọi đã kiểm quyền (grading). */
+  /**
+   * Kết quả đã lưu của một lượt đã nộp cho nhân sự (màn chấm, hồ sơ): có điểm từng câu trắc nghiệm
+   * (T249); người gọi đã kiểm quyền (grading).
+   */
   @Transactional(readOnly = true)
-  public ResultView result(TestAttempt attempt) {
+  public ResultView staffResult(TestAttempt attempt) {
+    return result(attempt, true);
+  }
+
+  private ResultView result(TestAttempt attempt, boolean staffViewer) {
     TestVersion version = loadVersion(attempt);
     List<TestAnswer> saved = answers.findByAttemptId(attempt.getId());
     Map<UUID, BigDecimal> points = new HashMap<>();
@@ -239,7 +247,8 @@ public class AttemptService {
         topicNames(outcome),
         unknownWords.findByAttemptIdOrderByCreatedAtAscWordAsc(attempt.getId()),
         revealAnswers(attempt, terms),
-        hideObjectivePoints(attempt, terms));
+        hideObjectivePoints(attempt, terms),
+        staffViewer);
   }
 
   @Transactional(readOnly = true)
@@ -331,7 +340,7 @@ public class AttemptService {
             throw notFound();
           }
           if (!attempt.isOpen()) {
-            return result(attempt);
+            return result(attempt, false);
           }
           Instant now = clock.instant();
           return doSubmit(attempt, now, attempt.isExpired(now));
@@ -457,6 +466,10 @@ public class AttemptService {
         answers
             .findByAttemptIdAndQuestionId(attempt.getId(), questionId)
             .orElseGet(() -> answers.save(new TestAnswer(attempt.getId(), questionId)));
+    // chấm lại lượt đã hoàn tất (T255): nhớ điểm cũ để chỉ báo học viên khi điểm thật sự đổi
+    boolean regrading = attempt.getStatus() == AttemptStatus.COMPLETED;
+    BigDecimal oldPoints = answer.getPoints();
+    BigDecimal oldScore10 = attempt.getScore10();
     answer.grade(points, blankToNull(comment), by, now);
 
     List<TestAnswer> saved = answers.findByAttemptId(attempt.getId());
@@ -471,6 +484,11 @@ public class AttemptService {
       events.publishEvent(
           new TestAttemptCompleted(
               attempt.getId(), attempt.getStudentId(), attempt.getSource().name(), true));
+    } else if (regrading
+        && (!sameNumber(oldPoints, points) || !sameNumber(oldScore10, attempt.getScore10()))) {
+      events.publishEvent(
+          new TestAttemptResultUpdated(
+              attempt.getId(), attempt.getStudentId(), attempt.getSource().name(), now));
     }
     Optional<AssignmentTerms.Terms> terms = terms(attempt);
     return new GradeOutcome(
@@ -485,7 +503,8 @@ public class AttemptService {
             names,
             words,
             revealAnswers(attempt, terms),
-            hideObjectivePoints(attempt, terms)));
+            hideObjectivePoints(attempt, terms),
+            true));
   }
 
   // ---------------------------------------------------------------- quyền
@@ -551,7 +570,13 @@ public class AttemptService {
         names,
         words,
         revealAnswers(attempt, terms),
-        hideObjectivePoints(attempt, terms));
+        hideObjectivePoints(attempt, terms),
+        false);
+  }
+
+  /** So sánh theo giá trị ({@code 4} bằng {@code 4.0}); null chỉ bằng null. */
+  private static boolean sameNumber(BigDecimal a, BigDecimal b) {
+    return a == null ? b == null : b != null && a.compareTo(b) == 0;
   }
 
   private Optional<AssignmentTerms.Terms> terms(TestAttempt attempt) {

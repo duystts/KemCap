@@ -163,6 +163,15 @@ class AssignmentAttemptTest {
         boolean reveal,
         boolean hideObjectivePoints,
         Map<UUID, BigDecimal> points) {
+      return result(attempt, reveal, hideObjectivePoints, points, false);
+    }
+
+    private ResultView result(
+        TestAttempt attempt,
+        boolean reveal,
+        boolean hideObjectivePoints,
+        Map<UUID, BigDecimal> points,
+        boolean staffViewer) {
       return ResultAssembler.result(
           attempt,
           "Bài dạy học",
@@ -173,7 +182,8 @@ class AssignmentAttemptTest {
           Map.of(),
           List.of(),
           reveal,
-          hideObjectivePoints);
+          hideObjectivePoints,
+          staffViewer);
     }
 
     /**
@@ -200,6 +210,30 @@ class AssignmentAttemptTest {
           result(attempt(AttemptSource.PLACEMENT, AttemptStatus.COMPLETED), false, false, points);
       assertThat(row(placement, choice).points()).isNull();
       assertThat(row(placement, essay).points()).isEqualByComparingTo("3");
+    }
+
+    /**
+     * T249 (Clarification 2026-11-29, FR-S19): nhân sự (giáo vụ, người chấm, giáo viên phụ trách)
+     * thấy điểm từng câu trắc nghiệm ở màn chấm và hồ sơ; chỉ chủ lượt bị ẩn. Đáp án vẫn không trả.
+     */
+    @Test
+    void staffViewerSeesObjectivePointsOfPlacementAndBothAttempts() {
+      Map<UUID, BigDecimal> points =
+          Map.of(choice.getId(), BigDecimal.ONE, essay.getId(), new BigDecimal("3"));
+      ResultView placement =
+          result(
+              attempt(AttemptSource.PLACEMENT, AttemptStatus.COMPLETED), true, false, points, true);
+      assertThat(row(placement, choice).points()).isEqualByComparingTo("1");
+      assertThat(row(placement, choice).correctOptionIds()).isNull();
+      ResultView both =
+          result(
+              attempt(AttemptSource.ASSIGNMENT, AttemptStatus.AWAITING_GRADING),
+              false,
+              true,
+              points,
+              true);
+      assertThat(row(both, choice).points()).isEqualByComparingTo("1");
+      assertThat(row(both, essay).points()).isEqualByComparingTo("3");
     }
 
     private ResultView.AnswerResult row(ResultView view, TestQuestion q) {

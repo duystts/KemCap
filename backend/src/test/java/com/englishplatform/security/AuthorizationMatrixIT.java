@@ -211,6 +211,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   /** U2: đăng ký, xác thực, {@code /me/student-status}, lọc nguồn người dùng. */
   private void rowsIdentity002(Fixture f) {
     get("/api/v1/me/student-status").ok(S, OS, P).forbidden(A, T, OT, G);
+    // T244: cờ tiềm năng / đang học cho bộ lọc danh sách học viên của giáo vụ
+    get("/api/v1/students/enrollment-flags").ok(A).forbidden(T, S, OT, OS, P, G);
     // cùng mapping với dòng 001 GET /users, gọi kèm bộ lọc nguồn mới
     Row bySource =
         new Row(
@@ -255,7 +257,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
                             .header("Authorization", "Bearer " + login(teacher.email())))
                     .andExpect(status().isCreated()),
                 "$.assetId"));
-    String draft = "{\"cefrBands\":[20,40,60,75,90],\"groups\":[]}";
+    String draft = "{\"title\":\"Bài kiểm tra\",\"cefrBands\":[20,40,60,75,90],\"groups\":[]}";
 
     get("/api/v1/tests").ok(A, T, OT, G).forbidden(S, OS, P);
     post("/api/v1/tests", "{\"title\":\"B\",\"purpose\":\"TEACHING\"}")

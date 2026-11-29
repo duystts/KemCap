@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.englishplatform.identity.Role;
 import com.englishplatform.learning.LearningEvents.EssayGradingRequested;
 import com.englishplatform.learning.LearningEvents.TestAttemptCompleted;
+import com.englishplatform.learning.LearningEvents.TestAttemptResultUpdated;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.Map;
@@ -147,6 +148,80 @@ class GradingIT extends AssignmentTestSupport {
             supportJdbc.queryForObject(
                 "select status from test_attempt where id = ?", String.class, s.attemptId()))
         .isEqualTo("COMPLETED");
+  }
+
+  /**
+   * T249 (Clarification 2026-11-29, FR-S19): giáo vụ và giáo viên được giao chấm thấy điểm từng câu
+   * trắc nghiệm ở màn chấm (kể cả phản hồi chấm); chủ lượt vẫn bị ẩn (AnswerLeakIT).
+   */
+  @Test
+  void staffSeesPerQuestionObjectivePointsButOwnerDoesNot() throws Exception {
+    Setup s = submittedWithEssay();
+    TestUser grader = user(Role.TEACHER);
+    call(
+            put("/api/v1/attempts/" + s.attemptId() + "/grader"),
+            s.p().admin(),
+            "{\"teacherId\":\"" + grader.id() + "\"}")
+        .andExpect(status().isNoContent());
+
+    for (TestUser staff : List.of(s.p().admin(), grader)) {
+      String view = attempt(staff, s.attemptId());
+      List<Object> choicePoints =
+          JsonPath.read(view, "$.result.answers[?(@.yourAnswer.textAnswer == null)].points");
+      assertThat(choicePoints).isNotEmpty().doesNotContainNull();
+      // vẫn không có đáp án đúng trong kết quả test đầu vào
+      assertThat(JsonPath.<List<Object>>read(view, "$.result..correctOptionIds"))
+          .allMatch(v -> v == null);
+    }
+    String graded =
+        grade(grader, s, "4")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(
+            JsonPath.<List<Object>>read(
+                graded, "$.result.answers[?(@.yourAnswer.textAnswer == null)].points"))
+        .isNotEmpty()
+        .doesNotContainNull();
+
+    String own = attempt(s.student(), s.attemptId());
+    assertThat(
+            JsonPath.<List<Object>>read(
+                own, "$.answers[?(@.yourAnswer.textAnswer == null)].points"))
+        .isNotEmpty()
+        .containsOnlyNulls();
+  }
+
+  /**
+   * T255 (Clarification 2026-11-29, FR-S18): giáo vụ/người chấm chấm lại lượt đã hoàn tất; điểm đổi
+   * thì phát {@code TestAttemptResultUpdated} (một lần mỗi lần chấm lại), điểm không đổi thì không.
+   */
+  @Test
+  void regradingCompletedAttemptNotifiesOnlyWhenPointsChange(ApplicationEvents events)
+      throws Exception {
+    Setup s = submittedWithEssay();
+    grade(s.p().admin(), s, "4").andExpect(status().isOk());
+    assertThat(events.stream(TestAttemptCompleted.class)).hasSize(1);
+    // lần chấm đầu (hoàn tất) không phải "cập nhật"
+    assertThat(events.stream(TestAttemptResultUpdated.class)).isEmpty();
+
+    // cùng điểm (chỉ đổi nhận xét): không báo
+    grade(s.p().admin(), s, "4.0").andExpect(status().isOk());
+    assertThat(events.stream(TestAttemptResultUpdated.class)).isEmpty();
+
+    grade(s.p().admin(), s, "2").andExpect(status().isOk());
+    assertThat(events.stream(TestAttemptResultUpdated.class))
+        .singleElement()
+        .satisfies(
+            e -> {
+              assertThat(e.attemptId()).isEqualTo(s.attemptId());
+              assertThat(e.studentId()).isEqualTo(s.student().id());
+              assertThat(e.source()).isEqualTo("PLACEMENT");
+              assertThat(e.updatedAt()).isNotNull();
+            });
+    // không phát lại "hoàn tất"
+    assertThat(events.stream(TestAttemptCompleted.class)).hasSize(1);
   }
 
   @Test

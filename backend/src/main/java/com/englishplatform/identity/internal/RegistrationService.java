@@ -85,6 +85,9 @@ public class RegistrationService {
     rateLimiter.acquireOrThrow(
         "register-ip", ip == null ? "" : ip, limits.registerPerIpHour(), hour);
     rateLimiter.acquireOrThrow("register-email", email, limits.registerPerEmailHour(), hour);
+    // chung bộ đếm với gửi lại link: tổng thư gửi tới một email không vượt resend-per-email-hour
+    rateLimiter.acquireOrThrow(
+        EmailVerificationService.VERIFY_MAIL_BUCKET, email, limits.resendPerEmailHour(), hour);
     validate(command);
     // luôn một lần BCrypt ở mọi nhánh, kể cả khi email đã có (giống dummyHash ở AuthService)
     String passwordHash = passwordEncoder.encode(command.password());
@@ -108,7 +111,8 @@ public class RegistrationService {
               command.dateOfBirth(),
               command.phone(),
               command.timezone(),
-              passwordHash);
+              passwordHash,
+              clock.instant());
       users.saveAndFlush(user);
       recordConsent(user);
       verification.issue(user);
@@ -120,7 +124,11 @@ public class RegistrationService {
       UserAccount locked = users.findForUpdate(existing.getId()).orElseThrow();
       if (locked.getStatus() == UserStatus.PENDING_EMAIL_VERIFICATION) {
         locked.overwritePendingRegistration(
-            command.fullName(), command.dateOfBirth(), command.phone(), passwordHash);
+            command.fullName(),
+            command.dateOfBirth(),
+            command.phone(),
+            passwordHash,
+            clock.instant());
         recordConsent(locked);
         verification.issue(locked);
         return;

@@ -89,7 +89,7 @@ abstract class TestAuthoringSupport extends ApiTestSupport {
   /** Như {@link #validDraft} nhưng chưa gán nhãn (chỉ xuất bản được bài Dạy học). */
   static String unlabelledDraft(UUID audioAssetId) {
     return """
-        {"description":"Hướng dẫn","durationMinutes":30,"cefrBands":[20,40,60,75,90],
+        {"title":"Bài kiểm tra","description":"Hướng dẫn","durationMinutes":30,"cefrBands":[20,40,60,75,90],
          "shuffleOptions":false,"groups":[
           {"kind":"SINGLE","questions":[{"type":"SINGLE_CHOICE","prompt":"She ___ a teacher.",
             "skill":"GRAMMAR_VOCAB","points":1,"explanation":"Động từ to be","options":[

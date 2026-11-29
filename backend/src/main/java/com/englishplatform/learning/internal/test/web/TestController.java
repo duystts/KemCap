@@ -12,10 +12,10 @@ import com.englishplatform.learning.internal.test.authoring.TestPurpose;
 import com.englishplatform.learning.internal.test.authoring.TestScope;
 import com.englishplatform.learning.internal.test.authoring.TestStatus;
 import com.englishplatform.learning.internal.test.authoring.ValidationIssue;
+import com.englishplatform.learning.internal.test.delivery.AttemptEvaluator;
 import com.englishplatform.learning.internal.test.delivery.PaperView;
-import com.englishplatform.learning.internal.test.scoring.CefrLevel;
+import com.englishplatform.learning.internal.test.scoring.Diagnosis;
 import com.englishplatform.learning.internal.test.scoring.ScoringResult;
-import com.englishplatform.learning.internal.test.scoring.SkillResult;
 import com.englishplatform.shared.security.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -119,18 +119,22 @@ class TestController {
 
   record AnswerPoints(UUID questionId, BigDecimal points) {}
 
-  /** Kết quả chấm thử: điểm, không có đáp án đúng (NFR-SEC-03). */
+  /**
+   * Kết quả chấm thử: điểm, không có đáp án đúng (NFR-SEC-03). Mức CEFR (kỹ năng và chung) theo
+   * {@code Diagnosis} như kết quả thật: {@code A1}…{@code C2} hoặc {@code BELOW_A1} (T248).
+   */
   record PreviewScoreResponse(
-      List<SkillResult> skills,
-      CefrLevel overallCefr,
+      List<Diagnosis.SkillLevel> skills,
+      String overallCefr,
       BigDecimal score,
       BigDecimal maxScore,
       List<AnswerPoints> answers) {
 
-    static PreviewScoreResponse of(ScoringResult r) {
+    static PreviewScoreResponse of(AttemptEvaluator.Evaluation ev) {
+      ScoringResult r = ev.scoring();
       return new PreviewScoreResponse(
-          r.skills(),
-          r.overallCefr(),
+          ev.diagnosis().skills(),
+          ev.diagnosis().overallCefr(),
           r.score(),
           r.maxScore(),
           r.perQuestionPoints().entrySet().stream()

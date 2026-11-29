@@ -387,4 +387,39 @@ describe('TestEditorPage (S-US2.7, S-US2.9, NFR-UX-01)', () => {
     await user.click(screen.getByRole('link', { name: 'Thư viện bài kiểm tra' }))
     expect(await screen.findByText('Trang thư viện')).toBeInTheDocument()
   })
+
+  it('sửa tên bài: tự lưu gửi title mới; tên rỗng thì báo lỗi và không gửi (T246)', async () => {
+    const saves: TestDraft[] = []
+    server.use(
+      http.put('*/api/v1/tests/t1/draft', async ({ request }) => {
+        saves.push((await request.json()) as TestDraft)
+        return HttpResponse.json({ savedAt: '2026-11-19T00:00:02Z', issues: [] })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    const title = await screen.findByLabelText('Tên bài')
+    expect(title).toHaveValue('Bài thử')
+
+    await user.clear(title)
+    expect(screen.getByText('Chưa nhập tên bài')).toBeInTheDocument()
+    await user.type(title, 'Bài mới')
+    await waitFor(() => expect(saves.at(-1)?.title).toBe('Bài mới'), { timeout: 4000 })
+    expect(saves.every((d) => d.title && d.title.trim() !== '')).toBe(true)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bài mới')
+  }, 10_000)
+
+  it('bài Test đầu vào không hiện bảng ngưỡng CEFR; bài Dạy học thì có (T247)', async () => {
+    renderPage()
+    await screen.findByRole('textbox', { name: 'Nội dung câu 1' })
+    expect(screen.queryByRole('group', { name: /Ngưỡng quy đổi CEFR/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/không dùng bảng ngưỡng quy đổi/)).toBeInTheDocument()
+    cleanup()
+
+    server.use(
+      http.get('*/api/v1/tests/t1', () => HttpResponse.json({ ...DETAIL, purpose: 'TEACHING' })),
+    )
+    renderPage()
+    expect(await screen.findByRole('group', { name: /Ngưỡng quy đổi CEFR/ })).toBeInTheDocument()
+  })
 })

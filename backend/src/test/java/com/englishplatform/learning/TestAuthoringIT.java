@@ -61,6 +61,32 @@ class TestAuthoringIT extends TestAuthoringSupport {
         .andExpect(status().isBadRequest());
   }
 
+  /** T246 (FR-S07, FR-S08): đổi tên bài qua {@code title} của PUT draft; bắt buộc, tối đa 200. */
+  @Test
+  void saveDraftRenamesTheTestAndRequiresATitle() throws Exception {
+    UUID id = createTest(admin, "TEACHING");
+    String renamed =
+        validDraft(uploadAudio(admin))
+            .replaceFirst("\"title\":\"Bài kiểm tra\"", "\"title\":\"  Tên mới  \"");
+    call(put("/api/v1/tests/" + id + "/draft"), admin, renamed).andExpect(status().isOk());
+    call(get("/api/v1/tests/" + id), admin)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("Tên mới"));
+
+    for (String bad : new String[] {"\"title\":\" \"", "\"title\":\"" + "a".repeat(201) + "\""}) {
+      call(
+              put("/api/v1/tests/" + id + "/draft"),
+              admin,
+              renamed.replaceFirst("\"title\":\"  Tên mới  \"", bad))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.errors[0].field").value("title"));
+    }
+    call(put("/api/v1/tests/" + id + "/draft"), admin, "{\"groups\":[]}")
+        .andExpect(status().isBadRequest());
+    call(get("/api/v1/tests/" + id), admin).andExpect(jsonPath("$.title").value("Tên mới"));
+  }
+
   @Test
   void saveDraftKeepsArrayOrderAndReturnsIssues() throws Exception {
     UUID id = createTest(admin, "BOTH");
@@ -87,7 +113,7 @@ class TestAuthoringIT extends TestAuthoringSupport {
     // nháp còn dở vẫn lưu được, kèm danh sách lỗi
     String incomplete =
         """
-        {"durationMinutes":null,"cefrBands":[20,40,60,75,90],"groups":[
+        {"title":"Bài kiểm tra","durationMinutes":null,"cefrBands":[20,40,60,75,90],"groups":[
           {"kind":"SINGLE","questions":[{"type":"SINGLE_CHOICE","prompt":"","options":[
             {"text":"a","correct":false},{"text":"b","correct":false}]}]}]}
         """;
@@ -248,6 +274,28 @@ class TestAuthoringIT extends TestAuthoringSupport {
         .andExpect(status().isNotFound());
   }
 
+  /**
+   * T252 (contracts POST /tests, M-15): giáo viên không có bài Test đầu vào riêng (không tạo được,
+   * không dùng được) nên bản sao của giáo viên từ bài PLACEMENT thành bài Cả hai; giáo vụ giữ
+   * nguyên.
+   */
+  @Test
+  void teacherCopyOfPlacementTestBecomesBothButAdminCopyKeepsPurpose() throws Exception {
+    UUID placement = publishedTest(admin, "PLACEMENT");
+    call(post("/api/v1/tests/" + placement + "/duplicate"), teacher)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.purpose").value("BOTH"))
+        .andExpect(jsonPath("$.scope").value("PRIVATE"));
+    call(post("/api/v1/tests/" + placement + "/duplicate"), admin)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.purpose").value("PLACEMENT"));
+
+    UUID both = publishedTest(admin, "BOTH");
+    call(post("/api/v1/tests/" + both + "/duplicate"), teacher)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.purpose").value("BOTH"));
+  }
+
   @Test
   void deleteOnlyNeverPublished() throws Exception {
     UUID draft = createTest(teacher, "TEACHING");
@@ -338,7 +386,7 @@ class TestAuthoringIT extends TestAuthoringSupport {
 
   private static String draftWithQuestion(String type, String options) {
     return """
-        {"groups":[{"kind":"SINGLE","questions":[{"type":"%s","prompt":"Q","skill":"READING",
+        {"title":"Bài kiểm tra","groups":[{"kind":"SINGLE","questions":[{"type":"%s","prompt":"Q","skill":"READING",
           "points":1,"options":[%s]}]}]}
         """
         .formatted(type, options);

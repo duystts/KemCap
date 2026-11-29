@@ -27,6 +27,14 @@ public final class LearningEvents {
       UUID attemptId, UUID studentId, String source, boolean hadEssay) {}
 
   /**
+   * Chấm lại một lượt đã {@code COMPLETED} làm điểm đổi (điểm câu tự luận hoặc điểm thang 0–10; 002
+   * T255, Clarification 2026-11-29). {@code updatedAt}: lúc chấm lại, dùng làm mốc chống trùng để
+   * mỗi lần cập nhật là một thông báo riêng, không gộp với thông báo hoàn tất lần đầu.
+   */
+  public record TestAttemptResultUpdated(
+      UUID attemptId, UUID studentId, String source, Instant updatedAt) {}
+
+  /**
    * Giáo viên/giáo vụ giao một bài kiểm tra cho học viên (002 FR-S25, U8). {@code dueAt} null khi
    * không có hạn làm.
    */

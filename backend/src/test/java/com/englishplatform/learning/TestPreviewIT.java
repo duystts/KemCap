@@ -94,9 +94,13 @@ class TestPreviewIT extends TestAuthoringSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.score").value(3))
             .andExpect(jsonPath("$.maxScore").value(10))
-            .andExpect(jsonPath("$.skills[?(@.skill=='GRAMMAR_VOCAB')].cefr").value("C2"))
+            // T248: cùng Diagnosis như chấm thật — mọi câu gán A2 nên mức theo nhãn câu (kỹ năng
+            // đạt ≥ 70 % ở A2 thì A2), không theo bảng ngưỡng (bảng ngưỡng sẽ cho C2 / A1)
+            .andExpect(jsonPath("$.skills[?(@.skill=='GRAMMAR_VOCAB')].cefr").value("A2"))
             .andExpect(jsonPath("$.skills[?(@.skill=='WRITING')].pending").value(true))
-            .andExpect(jsonPath("$.skills[?(@.skill=='LISTENING')].cefr").value("A1"))
+            .andExpect(jsonPath("$.skills[?(@.skill=='LISTENING')].cefr").value("BELOW_A1"))
+            // chung: câu A2 đã chấm được 3/5 = 60 % < 70 % → dưới A1
+            .andExpect(jsonPath("$.overallCefr").value("BELOW_A1"))
             .andReturn()
             .getResponse()
             .getContentAsString();

@@ -99,18 +99,26 @@ public class EmailVerificationService {
   }
 
   /**
-   * Gửi lại link: giới hạn theo email (khoảng cách tối thiểu + số lần/giờ) trước khi tra DB; chỉ
-   * cấp lại khi tài khoản còn chờ xác thực. Không lộ email có tồn tại hay không (NFR-SEC-04).
+   * Bộ đếm theo email dùng chung cho đăng ký và gửi lại link (T250): một email nhận tối đa {@code
+   * resend-per-email-hour} thư mỗi giờ dù đến từ đường nào.
+   */
+  public static final String VERIFY_MAIL_BUCKET = "verify-mail-email";
+
+  /**
+   * Gửi lại link: giới hạn theo IP, rồi theo email (khoảng cách tối thiểu + số lần/giờ, bộ đếm
+   * chung với đăng ký) trước khi tra DB; chỉ cấp lại khi tài khoản còn chờ xác thực. Không lộ email
+   * có tồn tại hay không (NFR-SEC-04).
    */
   @Transactional
-  public void resend(String email) {
+  public void resend(String email, String ip) {
+    Duration hour = Duration.ofHours(1);
+    rateLimiter.acquireOrThrow("resend-ip", ip == null ? "" : ip, limits.resendPerIpHour(), hour);
     String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     if (normalized.isEmpty()) {
       return;
     }
     rateLimiter.acquireOrThrow("resend-interval", normalized, 1, limits.resendMinInterval());
-    rateLimiter.acquireOrThrow(
-        "resend-email", normalized, limits.resendPerEmailHour(), Duration.ofHours(1));
+    rateLimiter.acquireOrThrow(VERIFY_MAIL_BUCKET, normalized, limits.resendPerEmailHour(), hour);
     users
         .findByEmailIgnoreCase(normalized)
         .filter(u -> u.getStatus() == UserStatus.PENDING_EMAIL_VERIFICATION)

@@ -5,6 +5,7 @@ import com.englishplatform.catalog.internal.enrollment.Enrollment;
 import com.englishplatform.catalog.internal.enrollment.EnrollmentRepository;
 import com.englishplatform.catalog.internal.enrollment.SelfEnrollmentService;
 import com.englishplatform.shared.security.CurrentUser;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -38,6 +39,22 @@ class StudentStatusController {
    * F11), hoặc null.
    */
   record StudentStatus(boolean prospect, UUID pendingSelfEnrollmentId, String pendingPackageName) {}
+
+  /**
+   * Cờ cho danh sách học viên của giáo vụ (002 T244, FR-S06): chỉ gồm học viên từng có ghi danh
+   * được kích hoạt ({@code prospect = false}); học viên không có trong danh sách là học viên tiềm
+   * năng. {@code learning}: đang có ghi danh {@code ACTIVE}.
+   */
+  record StudentEnrollmentFlags(UUID studentId, boolean prospect, boolean learning) {}
+
+  @GetMapping("/api/v1/students/enrollment-flags")
+  @PreAuthorize("hasRole('ADMIN')")
+  @Transactional(readOnly = true)
+  List<StudentEnrollmentFlags> enrollmentFlags() {
+    return enrollments.findActivatedStudentFlags().stream()
+        .map(f -> new StudentEnrollmentFlags(f.getStudentId(), false, f.getLearning() == 1))
+        .toList();
+  }
 
   @GetMapping("/api/v1/me/student-status")
   @PreAuthorize("hasRole('STUDENT')")

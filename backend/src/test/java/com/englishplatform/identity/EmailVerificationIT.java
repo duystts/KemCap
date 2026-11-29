@@ -2,6 +2,7 @@ package com.englishplatform.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -185,13 +186,61 @@ class EmailVerificationIT extends ApiTestSupport {
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
 
+    // đăng ký và gửi lại dùng chung bộ đếm theo email (T250): đăng ký đã tính một lần
     String email = uniqueEmail();
     registerAndGetToken(email, adult());
-    for (int i = 0; i < 3; i++) {
+    clock.advance(Duration.ofSeconds(61));
+    for (int i = 0; i < 2; i++) {
       resend(email).andExpect(status().isAccepted());
       clock.advance(Duration.ofSeconds(61));
     }
     resend(email).andExpect(status().isTooManyRequests());
+  }
+
+  @Test
+  void registerAndResendShareThePerEmailLimit() throws Exception {
+    String email = uniqueEmail();
+    registerAndGetToken(email, adult());
+    clock.advance(Duration.ofSeconds(61));
+    resend(email).andExpect(status().isAccepted());
+    clock.advance(Duration.ofSeconds(61));
+    // lần đăng ký lại cùng email (IP khác) cũng tính vào bộ đếm chung
+    registerAndGetToken(email, adult());
+    clock.advance(Duration.ofSeconds(61));
+    resend(email)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    long sent =
+        events.stream(EmailVerificationRequested.class)
+            .filter(e -> e.email().equalsIgnoreCase(email))
+            .count();
+    assertThat(sent).isEqualTo(3);
+  }
+
+  @Test
+  void resendIsRateLimitedPerIpAcrossEmails() throws Exception {
+    // mặc định 10 lần/giờ mỗi IP, mỗi lần một email khác nên giới hạn theo email không chạm
+    for (int i = 0; i < 10; i++) {
+      resendFrom("10.77.0.1", uniqueEmail()).andExpect(status().isAccepted());
+    }
+    resendFrom("10.77.0.1", uniqueEmail())
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"))
+        .andExpect(header().exists("Retry-After"));
+    // IP khác không bị ảnh hưởng
+    resendFrom("10.77.0.2", uniqueEmail()).andExpect(status().isAccepted());
+  }
+
+  private ResultActions resendFrom(String ip, String email) throws Exception {
+    return mvc.perform(
+        post("/api/v1/auth/resend-verification")
+            .with(
+                r -> {
+                  r.setRemoteAddr(ip);
+                  return r;
+                })
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"" + email + "\"}"));
   }
 
   @Test

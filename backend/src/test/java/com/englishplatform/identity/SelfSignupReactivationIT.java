@@ -26,7 +26,8 @@ class SelfSignupReactivationIT extends ApiTestSupport {
             dob,
             null,
             "Asia/Ho_Chi_Minh",
-            passwordEncoder.encode(PASSWORD)));
+            passwordEncoder.encode(PASSWORD),
+            clock.instant()));
   }
 
   private void changeStatus(TestUser admin, UserAccount user, String target, int expected)

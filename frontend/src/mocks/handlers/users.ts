@@ -131,6 +131,11 @@ export const usersHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
+  // T244: catalog trả cờ cho học viên từng được kích hoạt ghi danh
+  http.get('*/api/v1/students/enrollment-flags', () =>
+    HttpResponse.json([{ studentId: 'user-student-1', prospect: false, learning: true }]),
+  ),
+
   http.get('*/api/v1/students/:id/guardian-consent', ({ params }) => {
     const consent = guardianConsents[params.id as string]
     if (!consent) return new HttpResponse(null, { status: 404 })

@@ -130,9 +130,9 @@ describe('GradeAttemptPage — xem bài làm đầy đủ (review B3b F3)', () =
     const q1 = within(work).getByRole('radiogroup', { name: /^Câu 1[.]/ })
     expect(within(q1).getByRole('radio', { name: 'at' })).toBeChecked()
     expect(within(q1).getByRole('radio', { name: 'at' })).toBeDisabled()
-    // Không lộ đúng/sai của câu trắc nghiệm test đầu vào
+    // Không lộ đáp án đúng; nhân sự thấy điểm từng câu trắc nghiệm (T249, Clarification 2026-11-29)
     expect(screen.queryByText(/Đáp án đúng/)).toBeNull()
-    expect(within(q1).queryByText(/Điểm:/)).toBeNull()
+    expect(within(q1).getByText(/Điểm: \d/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lưu điểm' })).toBeInTheDocument()
   })
 

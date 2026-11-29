@@ -64,7 +64,7 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
   - Khóa đếm theo IP và theo email đã chuẩn hóa. Mặc định:
     - đăng ký: 5 lần mỗi IP mỗi giờ **và** 3 lần mỗi email mỗi giờ (chống dội email xác thực vào hộp thư người khác, FR-S03; nfr P-1);
     - đăng nhập: 10 lần sai mỗi email mỗi 15 phút và 30 lần mỗi IP mỗi 15 phút (NFR-SEC-06 của 001 làm luôn);
-    - gửi lại email xác thực: 3 lần mỗi email mỗi giờ và tối thiểu 60 giây giữa hai lần;
+    - gửi lại email xác thực: 10 lần mỗi IP mỗi giờ (`resend-ip`, kiểm trước khi tra DB), 3 lần mỗi email mỗi giờ và tối thiểu 60 giây giữa hai lần. Bộ đếm theo email (`verify-mail-email`) **dùng chung** với đăng ký, nên một email nhận tối đa 3 thư xác thực mỗi giờ dù gửi từ đăng ký hay gửi lại (T245, T250);
     - quên mật khẩu: cùng mức.
   - Vượt ngưỡng trả 429 `RATE_LIMITED` với `Retry-After`. Mức ngưỡng chỉnh qua cấu hình.
   - IP lấy từ `request.getRemoteAddr()`. Khi chạy sau proxy thì bật `server.forward-headers-strategy=framework` (ghi trong quickstart). Demo trên laptop không có proxy.

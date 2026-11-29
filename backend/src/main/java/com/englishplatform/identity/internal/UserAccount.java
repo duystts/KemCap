@@ -58,6 +58,13 @@ public class UserAccount extends BaseEntity {
   @Column(name = "signup_source", nullable = false)
   private SignupSource signupSource = SignupSource.ADMIN;
 
+  /**
+   * 002: lúc tự đăng ký (lần gần nhất khi đăng ký lại lúc chưa xác thực). Mốc tính tuổi dưới 16 cho
+   * tài khoản tự đăng ký (FR-S04, T251); {@code null} với tài khoản do giáo vụ tạo.
+   */
+  @Column(name = "registered_at")
+  private Instant registeredAt;
+
   /** Request đọc hồ sơ trước lúc ẩn danh hóa không được ghi đè định danh trở lại (FR-031). */
   @Version private long version;
 
@@ -82,20 +89,27 @@ public class UserAccount extends BaseEntity {
       LocalDate dateOfBirth,
       String phone,
       String timezone,
-      String passwordHash) {
+      String passwordHash,
+      Instant registeredAt) {
     UserAccount user =
         new UserAccount(
             email, fullName, Role.STUDENT, dateOfBirth, UserStatus.PENDING_EMAIL_VERIFICATION);
     user.signupSource = SignupSource.SELF;
     user.passwordHash = passwordHash;
+    user.registeredAt = registeredAt;
     user.updateProfile(null, phone == null ? "" : phone, timezone);
     return user;
   }
 
   /** Đăng ký lại khi chưa xác thực: dữ liệu mới thay dữ liệu cũ (002 spec M-5). */
   public void overwritePendingRegistration(
-      String fullName, LocalDate dateOfBirth, String phone, String passwordHash) {
+      String fullName,
+      LocalDate dateOfBirth,
+      String phone,
+      String passwordHash,
+      Instant registeredAt) {
     requireStatus(UserStatus.PENDING_EMAIL_VERIFICATION);
+    this.registeredAt = registeredAt;
     this.fullName = fullName.trim();
     this.dateOfBirth = dateOfBirth;
     this.phone = phone == null || phone.isBlank() ? null : phone.trim();
@@ -126,6 +140,10 @@ public class UserAccount extends BaseEntity {
   public UserView toView() {
     return new UserView(
         getId(), email, fullName, role, status, timezone, isAnonymized(), signupSource);
+  }
+
+  public Instant getRegisteredAt() {
+    return registeredAt;
   }
 
   /** Tuổi tròn tại ngày {@code now} theo múi giờ Việt Nam; rỗng nếu không có ngày sinh. */

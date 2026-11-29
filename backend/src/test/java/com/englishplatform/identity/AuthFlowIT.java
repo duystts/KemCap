@@ -89,7 +89,13 @@ class AuthFlowIT {
   private UserAccount selfAccount(LocalDate dob, boolean verified) {
     UserAccount user =
         UserAccount.selfRegistered(
-            email(), "Tự đăng ký", dob, null, "Asia/Ho_Chi_Minh", passwordEncoder.encode(PASSWORD));
+            email(),
+            "Tự đăng ký",
+            dob,
+            null,
+            "Asia/Ho_Chi_Minh",
+            passwordEncoder.encode(PASSWORD),
+            clock.instant());
     if (verified) {
       user.verifyEmail(dob.isAfter(LocalDate.now().minusYears(16)));
     }

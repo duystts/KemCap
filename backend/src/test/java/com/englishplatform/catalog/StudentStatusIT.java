@@ -100,6 +100,32 @@ class StudentStatusIT extends ApiTestSupport {
         .andExpect(jsonPath("$.code").value("ENROLLMENT_NOT_ACTIVE"));
   }
 
+  /**
+   * T244 (FR-S06): giáo vụ lọc "Tiềm năng" / "Đang học" ở danh sách học viên. Catalog trả cờ cho
+   * học viên đã từng được kích hoạt ghi danh; vắng mặt = tiềm năng.
+   */
+  @Test
+  void adminGetsEnrollmentFlagsForStudentList() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser teacher = user(Role.TEACHER);
+    TestUser prospect = createProspect();
+    TestUser learner = createProspect();
+    UUID id = enrollment(learner, teacher, admin);
+    enrollment(prospect, teacher, admin); // chờ thanh toán: vẫn tiềm năng
+    new TransactionTemplate(txManager)
+        .executeWithoutResult(s -> enrollmentApi.activateOnFirstPayment(id));
+
+    call(get("/api/v1/students/enrollment-flags"), admin)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.studentId == '" + learner.id() + "')].learning").value(true))
+        .andExpect(jsonPath("$[?(@.studentId == '" + learner.id() + "')].prospect").value(false))
+        .andExpect(jsonPath("$[?(@.studentId == '" + prospect.id() + "')]").isEmpty());
+
+    for (Role role : new Role[] {Role.TEACHER, Role.STUDENT}) {
+      call(get("/api/v1/students/enrollment-flags"), user(role)).andExpect(status().isForbidden());
+    }
+  }
+
   @Test
   void onlyStudentsHaveAStudentStatus() throws Exception {
     for (Role role : new Role[] {Role.ADMIN, Role.TEACHER}) {

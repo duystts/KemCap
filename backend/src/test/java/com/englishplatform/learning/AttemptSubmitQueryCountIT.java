@@ -44,7 +44,7 @@ class AttemptSubmitQueryCountIT extends AttemptTestSupport {
         .collect(
             Collectors.joining(
                 ",",
-                "{\"description\":\"60 câu\",\"durationMinutes\":60,"
+                "{\"title\":\"Bài kiểm tra\",\"description\":\"60 câu\",\"durationMinutes\":60,"
                     + "\"cefrBands\":[20,40,60,75,90],\"shuffleOptions\":false,\"groups\":[",
                 "]}"));
   }

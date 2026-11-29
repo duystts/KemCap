@@ -87,7 +87,8 @@ class RegistrationIT extends ApiTestSupport {
             LocalDate.of(1999, 1, 1),
             null,
             "Asia/Ho_Chi_Minh",
-            passwordEncoder.encode(PASSWORD));
+            passwordEncoder.encode(PASSWORD),
+            clock.instant());
     account.verifyEmail(false);
     return users.save(account);
   }

@@ -41,6 +41,9 @@ const ADD_BUTTONS: [AddKind, string][] = [
   ['READING', 'Nhóm đọc'],
 ]
 
+/** Như `POST /tests` và `PUT /tests/{id}/draft` (T246). */
+const TITLE_MAX = 200
+
 const UNSAVED_MESSAGE = 'Chưa lưu được bản nháp. Kiểm tra kết nối mạng rồi thử lại.'
 
 const SAVE_TEXT: Record<AutosaveStatus, string> = {
@@ -96,7 +99,10 @@ function Editor({
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
   const [state, dispatch] = useReducer(editorReducer, initialEditorState, (s) =>
-    editorReducer(s, { type: 'LOAD', draft: initialDraft }),
+    editorReducer(s, {
+      type: 'LOAD',
+      draft: { ...initialDraft, title: initialDraft.title ?? test.title },
+    }),
   )
   const draft = state.draft as EditorDraft
   const [issues, setIssues] = useState<ValidationIssue[]>([])
@@ -136,7 +142,10 @@ function Editor({
   const topics = useMemo(() => topicsQuery.data ?? [], [topicsQuery.data])
   const questionCount = draft.groups.reduce((n, g) => n + g.questions.length, 0)
   const lastUndo = state.undo[state.undo.length - 1]
-  const showsCefr = detail.purpose !== 'TEACHING'
+  // Bài Test đầu vào / Cả hai: bắt buộc thời gian; mức CEFR theo nhãn từng câu (Clarification
+  // 2026-11-25) nên bảng ngưỡng chỉ dùng cho bài Dạy học (FR-S17, T247)
+  const durationRequired = detail.purpose !== 'TEACHING'
+  const usesCefrBands = detail.purpose === 'TEACHING'
 
   const onPreview = async () => {
     await autosave.flush()
@@ -207,7 +216,7 @@ function Editor({
               <Link to={`${base}/tests`} className="text-sm text-muted-foreground hover:underline">
                 Thư viện bài kiểm tra
               </Link>
-              <h1 className="font-serif text-2xl font-semibold">{detail.title}</h1>
+              <h1 className="font-serif text-2xl font-semibold">{draft.title ?? detail.title}</h1>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span
                   className={cn(
@@ -288,7 +297,8 @@ function Editor({
 
           <TestInfoCard
             draft={draft}
-            showsCefr={showsCefr}
+            durationRequired={durationRequired}
+            usesCefrBands={usesCefrBands}
             onChange={(patch) => dispatch({ type: 'UPDATE_META', patch })}
           />
 
@@ -364,21 +374,50 @@ function Editor({
 
 function TestInfoCard({
   draft,
-  showsCefr,
+  durationRequired,
+  usesCefrBands,
   onChange,
 }: {
   draft: EditorDraft
-  showsCefr: boolean
+  durationRequired: boolean
+  usesCefrBands: boolean
   onChange: (patch: MetaPatch) => void
 }) {
+  const titleId = useId()
   const descId = useId()
   const durationId = useId()
   const durationIssue = useFieldIssue('durationMinutes')
   const descriptionIssue = useFieldIssue('description')
+  // Ô tên giữ chữ đang gõ; chỉ đưa vào bản nháp (và tự lưu) khi hợp lệ, để máy chủ không trả 400
+  const [titleText, setTitleText] = useState(draft.title ?? '')
+  const titleProblem = titleText.trim()
+    ? titleText.trim().length > TITLE_MAX
+      ? `Tên bài tối đa ${TITLE_MAX} ký tự`
+      : null
+    : 'Chưa nhập tên bài'
 
   return (
     <section className="space-y-4 rounded-xl border border-border bg-white p-5 shadow-sm">
       <h2 className="font-serif text-lg font-semibold">Thông tin bài</h2>
+      <div className="space-y-1">
+        <label htmlFor={titleId} className="text-sm font-medium">
+          Tên bài
+        </label>
+        <Input
+          id={titleId}
+          data-path="title"
+          maxLength={TITLE_MAX + 50}
+          aria-invalid={titleProblem ? true : undefined}
+          value={titleText}
+          onChange={(e) => {
+            const text = e.target.value
+            setTitleText(text)
+            const t = text.trim()
+            if (t && t.length <= TITLE_MAX) onChange({ title: t })
+          }}
+        />
+        {titleProblem && <p className="text-xs text-destructive">{titleProblem}</p>}
+      </div>
       <div className="space-y-1">
         <label htmlFor={descId} className="text-sm font-medium">
           Mô tả và hướng dẫn cho người làm
@@ -405,7 +444,7 @@ function TestInfoCard({
             step={1}
             data-path="durationMinutes"
             className="w-32"
-            placeholder={showsCefr ? 'Bắt buộc' : 'Không giới hạn'}
+            placeholder={durationRequired ? 'Bắt buộc' : 'Không giới hạn'}
             aria-invalid={durationIssue ? true : undefined}
             value={draft.durationMinutes ?? ''}
             onChange={(e) => {
@@ -425,11 +464,15 @@ function TestInfoCard({
           Xáo trộn thứ tự lựa chọn khi làm bài
         </label>
       </div>
-      {showsCefr && (
+      {usesCefrBands ? (
         <CefrBandsEditor
           bands={draft.cefrBands}
           onChange={(cefrBands) => onChange({ cefrBands })}
         />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Mức CEFR của bài này tính theo mức đã gán cho từng câu, không dùng bảng ngưỡng quy đổi.
+        </p>
       )}
     </section>
   )

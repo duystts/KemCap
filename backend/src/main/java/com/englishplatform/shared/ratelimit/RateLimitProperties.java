@@ -12,6 +12,7 @@ public record RateLimitProperties(
     int registerPerIpHour,
     int registerPerEmailHour,
     int resendPerEmailHour,
+    int resendPerIpHour,
     Duration resendMinInterval,
     int forgotPerEmailHour,
     Duration forgotMinInterval,
@@ -23,6 +24,7 @@ public record RateLimitProperties(
     registerPerIpHour = positiveOr(registerPerIpHour, 5);
     registerPerEmailHour = positiveOr(registerPerEmailHour, 3);
     resendPerEmailHour = positiveOr(resendPerEmailHour, 3);
+    resendPerIpHour = positiveOr(resendPerIpHour, 10);
     resendMinInterval = positiveOr(resendMinInterval, Duration.ofSeconds(60));
     forgotPerEmailHour = positiveOr(forgotPerEmailHour, 3);
     forgotMinInterval = positiveOr(forgotMinInterval, Duration.ofSeconds(60));

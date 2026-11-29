@@ -83,6 +83,24 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, UUID> {
   /** 002 R-01, spec M-1: có ghi danh nào từng được kích hoạt (kể cả đã hết hạn/hủy sau đó). */
   boolean existsByStudentIdAndActivatedAtIsNotNull(UUID studentId);
 
+  /**
+   * 002 T244 (FR-S06): mỗi học viên từng có ghi danh được kích hoạt (không còn tiềm năng) kèm cờ
+   * đang có ghi danh {@code ACTIVE}.
+   */
+  @Query(
+      "select e.studentId as studentId,"
+          + " max(case when e.status = com.englishplatform.catalog.EnrollmentStatus.ACTIVE"
+          + " then 1 else 0 end) as learning"
+          + " from Enrollment e where e.activatedAt is not null group by e.studentId")
+  List<StudentEnrollmentFlag> findActivatedStudentFlags();
+
+  /** Dòng của {@link #findActivatedStudentFlags()}; {@code learning} là 1 hoặc 0. */
+  interface StudentEnrollmentFlag {
+    UUID getStudentId();
+
+    int getLearning();
+  }
+
   @Query("select e.id from Enrollment e where e.status in :statuses")
   List<UUID> findIdsByStatusIn(@Param("statuses") Collection<EnrollmentStatus> statuses);
 

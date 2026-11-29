@@ -212,6 +212,27 @@ describe('ResultPage', () => {
     expect(within(words).getByRole('list', { name: 'B2' })).toHaveTextContent('harbour')
   })
 
+  it('lượt ASSIGNMENT cũng đánh dấu được từ chưa hiểu ở trang kết quả (FR-S30, T253)', async () => {
+    const saved: unknown[] = []
+    server.use(
+      http.get('*/api/v1/attempts/:id', () => HttpResponse.json(leakyResult('ASSIGNMENT'))),
+      http.put('*/api/v1/attempts/:id/questions/:questionId/unknown-words', async ({ request }) => {
+        const body = (await request.json()) as { words: string[] }
+        saved.push(body)
+        return HttpResponse.json({
+          words: body.words.map((word) => ({ word, cefr: 'A1' })),
+          vocabLevel: null,
+        })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    const work = await screen.findByRole('region', { name: 'Bài làm của bạn' })
+    expect(within(work).getByText(/Chạm vào từ bạn chưa hiểu/)).toBeInTheDocument()
+    await user.click(within(work).getAllByRole('button', { name: 'good' })[0])
+    await waitFor(() => expect(saved).toEqual([{ words: ['good'] }]))
+  })
+
   it('bài không có câu Từ vựng (vocabCorrect null) vẫn hiện chẩn đoán, không vỡ trang', async () => {
     const result: AttemptResult = {
       ...leakyResult('PLACEMENT'),

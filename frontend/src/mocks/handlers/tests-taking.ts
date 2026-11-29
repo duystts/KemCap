@@ -578,14 +578,17 @@ function score(a: MockAttempt) {
   }
 }
 
-function resultOf(a: MockAttempt): AttemptResult {
+/** `staff`: màn chấm/hồ sơ của nhân sự thấy điểm từng câu (T249); chủ lượt thì ẩn. */
+function resultOf(a: MockAttempt, staff = false): AttemptResult {
   const s = score(a)
   const answers: AttemptAnswerResult[] = ALL_QUESTIONS.map((question) => ({
     questionId: question.id,
     yourAnswer: a.answers[question.id] ?? { selectedOptionIds: null, textAnswer: null },
-    // như backend: test đầu vào không trả điểm từng câu trắc nghiệm (FR-S20)
+    // như backend: test đầu vào không trả điểm từng câu trắc nghiệm cho chủ lượt (FR-S20)
     points:
-      a.source === 'PLACEMENT' && question.type !== 'ESSAY' ? null : questionPoints(a, question),
+      !staff && a.source === 'PLACEMENT' && question.type !== 'ESSAY'
+        ? null
+        : questionPoints(a, question),
     graderComment: a.grades[question.id]?.comment ?? null,
   }))
   const late = !!(a.deadlineAt && a.submittedAt && a.submittedAt > a.deadlineAt)
@@ -699,7 +702,7 @@ function gradingView(a: MockAttempt, me: string): GradingView {
       points: a.grades[x.id]?.points ?? null,
       comment: a.grades[x.id]?.comment ?? null,
     })),
-    result: isClosed(a) ? resultOf(a) : null,
+    result: isClosed(a) ? resultOf(a, true) : null,
   }
 }
 

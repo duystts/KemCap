@@ -113,7 +113,9 @@ app:
     # cửa sổ trượt trong bộ nhớ, một instance (002 R-05, nfr P-7)
     register-per-ip-hour: 5
     register-per-email-hour: 3
+    # bộ đếm theo email dùng chung cho đăng ký và gửi lại link (T250): mỗi email tối đa ngần này thư/giờ
     resend-per-email-hour: 3
+    resend-per-ip-hour: 10
     resend-min-interval: PT60S
     forgot-per-email-hour: 3
     forgot-min-interval: PT60S

@@ -76,7 +76,8 @@ class GuardianConsentIT extends ApiTestSupport {
             LocalDate.now().minusYears(13),
             null,
             "Asia/Ho_Chi_Minh",
-            passwordEncoder.encode(PASSWORD));
+            passwordEncoder.encode(PASSWORD),
+            clock.instant());
     account.verifyEmail(true);
     return users.save(account);
   }

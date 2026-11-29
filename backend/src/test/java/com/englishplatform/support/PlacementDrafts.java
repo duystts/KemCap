@@ -78,7 +78,7 @@ public final class PlacementDrafts {
             + "\"type\":\"SINGLE_CHOICE\",\"prompt\":\"Where does Tom live?\",\"skill\":\"READING\","
             + "\"points\":1,\"options\":[{\"text\":\"Hanoi\",\"correct\":true},"
             + "{\"text\":\"Hue\",\"correct\":false}]}]}");
-    return "{\"description\":\"Hướng dẫn\",\"durationMinutes\":"
+    return "{\"title\":\"Bài kiểm tra\",\"description\":\"Hướng dẫn\",\"durationMinutes\":"
         + durationMinutes
         + ",\"cefrBands\":[20,40,60,75,90],\"shuffleOptions\":false,\"groups\":["
         + String.join(",", groups)

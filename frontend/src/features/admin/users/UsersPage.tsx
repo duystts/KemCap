@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -12,6 +12,7 @@ import {
 } from '@/lib/api/users'
 import type { Role } from '@/lib/api/types'
 import { grantPlacementRetake } from '@/lib/api/tests'
+import { listStudentEnrollmentFlags } from '@/lib/api/catalog'
 import { StatusBadge } from '@/components/StatusBadge'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import CreateUserDialog from './CreateUserDialog'
@@ -27,6 +28,9 @@ const ROLE_LABELS: Record<Role, { label: string; color: string }> = {
   STUDENT: { label: 'Học viên', color: 'bg-teal-100 text-teal-800' },
 }
 
+/** T244 (FR-S06): lọc học viên theo quá trình học, cờ lấy từ catalog. */
+type LearningFilter = '' | 'PROSPECT' | 'LEARNING'
+
 export default function UsersPage() {
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
@@ -40,12 +44,13 @@ export default function UsersPage() {
     () => (searchParams.get('status') as UserStatus | null) ?? '',
   )
   const [selectedSource, setSelectedSource] = useState<SignupSource | ''>('')
+  const [selectedLearning, setSelectedLearning] = useState<LearningFilter>('')
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [consentStudent, setConsentStudent] = useState<{ id: string; name: string } | null>(null)
   const [retakeStudent, setRetakeStudent] = useState<{ id: string; name: string } | null>(null)
 
-  const { data: users = [], isLoading } = useQuery({
+  const { data: allUsers = [], isLoading: usersLoading } = useQuery({
     queryKey: ['users', selectedRole, selectedStatus, selectedSource, debouncedSearch],
     queryFn: () =>
       fetchUsers({
@@ -55,6 +60,26 @@ export default function UsersPage() {
         q: debouncedSearch || undefined,
       }),
   })
+
+  // chỉ tải cờ ghi danh khi giáo vụ chọn bộ lọc Tiềm năng / Đang học
+  const { data: flags, isLoading: flagsLoading } = useQuery({
+    queryKey: ['student-enrollment-flags'],
+    queryFn: listStudentEnrollmentFlags,
+    enabled: selectedLearning !== '',
+  })
+
+  const isLoading = usersLoading || (selectedLearning !== '' && flagsLoading)
+  const users = useMemo(() => {
+    if (selectedLearning === '') return allUsers
+    const byStudent = new Map((flags ?? []).map((f) => [f.studentId, f]))
+    return allUsers.filter((u) => {
+      if (u.role !== 'STUDENT') return false
+      const flag = byStudent.get(u.id)
+      // tiềm năng: học viên đang hoạt động, chưa từng có ghi danh được kích hoạt (R-01, M-1)
+      if (selectedLearning === 'PROSPECT') return u.status === 'ACTIVE' && !flag
+      return flag?.learning === true
+    })
+  }, [allUsers, flags, selectedLearning])
 
   // Mutation đổi trạng thái Active / Inactive
   const statusMutation = useMutation({
@@ -156,6 +181,17 @@ export default function UsersPage() {
             <option value="">Tất cả nguồn</option>
             <option value="SELF">Tự đăng ký</option>
             <option value="ADMIN">Giáo vụ tạo</option>
+          </select>
+
+          <select
+            aria-label="Quá trình học"
+            value={selectedLearning}
+            onChange={(e) => setSelectedLearning(e.target.value as LearningFilter)}
+            className="px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"
+          >
+            <option value="">Tất cả học viên</option>
+            <option value="PROSPECT">Tiềm năng</option>
+            <option value="LEARNING">Đang học</option>
           </select>
         </div>
       </div>

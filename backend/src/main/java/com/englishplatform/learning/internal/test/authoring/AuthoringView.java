@@ -13,6 +13,7 @@ import java.util.UUID;
 public record AuthoringView(
     UUID versionId,
     int number,
+    String title,
     String description,
     Integer durationMinutes,
     int[] cefrBands,
@@ -43,10 +44,12 @@ public record AuthoringView(
 
   public record Option(UUID id, String text, boolean correct) {}
 
-  public static AuthoringView of(TestVersion v) {
+  /** {@code title}: tên bài (thuộc bài, không theo phiên bản), gửi lại trong PUT draft (T246). */
+  public static AuthoringView of(String title, TestVersion v) {
     return new AuthoringView(
         v.getId(),
         v.getNumber(),
+        title,
         v.getDescription(),
         v.getDurationMinutes(),
         v.getCefrBands(),

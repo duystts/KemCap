@@ -67,9 +67,15 @@ export default function RegisterSentPage() {
           </Link>
         </p>
       )}
-      <p className="text-center text-sm">
+      <p className="text-center text-sm text-muted-foreground">
+        Email này đã có tài khoản? Đăng nhập hoặc đặt lại mật khẩu.
+      </p>
+      <p className="flex justify-center gap-4 text-sm">
         <Link to="/login" className="text-primary hover:underline">
           Quay lại đăng nhập
+        </Link>
+        <Link to="/forgot-password" className="text-primary hover:underline">
+          Quên mật khẩu?
         </Link>
       </p>
     </AuthCard>

@@ -16,6 +16,7 @@ Bổ sung cho `specs/001-personalized-english-tutoring/contracts/events-and-port
 | learning | `TestAssigned` | `assignmentId, studentId, testTitle, dueAt` (null khi không có hạn) | notification | Báo học viên: email `test-assigned` + trong hệ thống `TEST_ASSIGNED`, link `/student/tests`, hạn làm theo múi giờ học viên; `dedupe_key = assignment:{assignmentId}` |
 | learning | `EssayGradingRequested` | `attemptId, graderId` | notification | Báo giáo viên được giao chấm |
 | learning | `TestAttemptCompleted` | `attemptId, studentId, source, hadEssay` | notification | Khi `hadEssay=true`: báo người làm "kết quả đã hoàn tất" (FR-S18) |
+| learning | `TestAttemptResultUpdated` | `attemptId, studentId, source, updatedAt` | notification | Chấm lại lượt đã `COMPLETED` làm đổi điểm câu tự luận hoặc điểm thang 0–10 (không phát khi điểm không đổi). Báo người làm "kết quả đã được cập nhật" (email `test-result-updated` + trong hệ thống `TEST_RESULT_UPDATED`); khóa chống trùng `attempt:{id}:updated:{updatedAt epoch ms}` để không gộp với thông báo hoàn tất; bỏ qua học viên đã ẩn danh (T255, Clarification 2026-11-29) |
 
 Event có sẵn mà listener phải chịu được giá trị mới:
 - `catalog.CatalogEvents.TeacherReassigned`: `fromTeacherId` có thể null (lần phân công đầu cho ghi danh tự đăng ký). Kiểm tra các listener ở scheduling và notification.

@@ -11,7 +11,7 @@ Quy ước giống `specs/001-personalized-english-tutoring/contracts/rest-api.m
 |---|---|---|---|---|
 | POST | `/auth/register` | public | Body `{fullName, email, dateOfBirth, password, phone?, acceptedPolicyVersion, timezone}`. **Luôn 202** khi định dạng hợp lệ (email mới, email đang chờ xác thực, hay email đã tồn tại đều cùng phản hồi). 400 khi dữ liệu sai, 429 `RATE_LIMITED`. | FR-S01–S03 |
 | POST | `/auth/verify-email` | public | Body `{token}` → `{status: "ACTIVE" \| "AWAITING_GUARDIAN_CONSENT"}`. Lỗi 410 `TOKEN_INVALID` khi hết hạn, đã dùng hoặc sai. | FR-S02, FR-S04 |
-| POST | `/auth/resend-verification` | public | Body `{email}` → luôn 202; 429 `RATE_LIMITED` | FR-S02, FR-S03 |
+| POST | `/auth/resend-verification` | public | Body `{email}` → luôn 202; 429 `RATE_LIMITED` khi vượt giới hạn theo IP (`resend-per-ip-hour`, kiểm trước khi tra DB) hoặc theo email (bộ đếm chung với `/auth/register`, `resend-per-email-hour`) | FR-S02, FR-S03 |
 | POST | `/auth/login` | public | **Sửa**: mật khẩu đúng nhưng tài khoản chưa `ACTIVE` thì trả 403 `EMAIL_NOT_VERIFIED` hoặc `GUARDIAN_CONSENT_PENDING`; mật khẩu sai trả lỗi chung như cũ. | FR-S04 |
 | POST | `/auth/forgot-password` | public | **Sửa**: thêm rate limit (R-05) | FR-S03 |
 | POST | `/auth/login` (rate limit) | public | Vượt ngưỡng (R-05) → 429 `RATE_LIMITED` | NFR-SEC-06 (001) |
@@ -25,6 +25,7 @@ Quy ước giống `specs/001-personalized-english-tutoring/contracts/rest-api.m
 | Method | Path | Quyền | Mô tả | FR |
 |---|---|---|---|---|
 | GET | `/me/student-status` | S\* | `{prospect, pendingSelfEnrollmentId, pendingPackageName}`: `prospect` = chưa có ghi danh nào từng được kích hoạt (R-01, M-1); `pendingPackageName` = tên gói của ghi danh tự đăng ký đang chờ (vẫn có khi gói đã thôi mở bán; review U7 F11), null khi không có | FR-S05 |
+| GET | `/students/enrollment-flags` | A | `[{studentId, prospect, learning}]` cho bộ lọc "Tiềm năng" / "Đang học" ở danh sách học viên. Chỉ gồm học viên từng có ghi danh được kích hoạt (`prospect: false`); học viên không có trong danh sách là tiềm năng. `learning` = đang có ghi danh `ACTIVE`. Catalog tính, FE ghép với `GET /users` (identity không gọi catalog, T244) | FR-S06 |
 | GET | `/offerings` | S\* | Các gói đang `ACTIVE` và mở bán (khóa học cũng `ACTIVE`): `{packageId, courseId, courseName, packageName, sessions, sessionMinutes, validityDays, priceVnd}` | FR-S24 |
 | GET | `/offerings/payment-instructions` | S\* | `{text}` lấy từ cấu hình | FR-S22 |
 | POST | `/me/enrollments` | S\* | Body `{packageId}` → 201 `EnrollmentDto` (`PENDING_PAYMENT`, `teacherId: null`, `source: SELF`). Lỗi: 409 `SELF_ENROLLMENT_PENDING_EXISTS`, 422 `PACKAGE_NOT_OPEN` | FR-S22 |
@@ -54,10 +55,10 @@ Lỗi kích hoạt: `POST /payments` cho ghi danh chưa có giáo viên hoặc g
 | PUT | `/tests/{id}/draft` | A, T (chủ) | Lưu cả bản nháp: `{description, durationMinutes, cefrBands, shuffleOptions, groups:[{kind, passage, audioAssetId, maxPlays, questions:[{type, prompt, skill, points, explanation, rubric, wordLimit, options:[{text, correct}]}]}]}`. Thứ tự lấy theo vị trí trong mảng. Có kiểm tối thiểu (kiểu dữ liệu, giới hạn số lựa chọn). Trả `{savedAt, issues:[…]}`. | FR-S09, FR-S11 |
 | POST | `/tests/{id}/publish` | A, T (chủ) | 422 `TEST_INVALID` kèm `issues:[{path, code, message}]` khi có lỗi | FR-S12 |
 | POST | `/tests/{id}/unpublish` | A, T (chủ) | | FR-S07 |
-| POST | `/tests/{id}/duplicate` | A, T | Bài nháp mới. T nhân bản được bài thư viện thành bài riêng. | FR-S07 |
+| POST | `/tests/{id}/duplicate` | A, T | Bài nháp mới. T nhân bản được bài thư viện thành bài riêng. T nhân bản bài mục đích `PLACEMENT` thì bản sao có mục đích `BOTH` (giáo viên không có bài Test đầu vào riêng, T252); A giữ nguyên mục đích. | FR-S07, M-15 |
 | DELETE | `/tests/{id}` | A, T (chủ) | Chỉ khi chưa từng xuất bản | |
 | POST | `/tests/{id}/preview` | A, T (chủ) | Trả đề cho người làm (không có đáp án) của bản nháp; chấm thử trên client bằng `POST /tests/{id}/preview/score` mà không lưu gì | FR-S11 |
-| POST | `/tests/{id}/preview/score` | A, T (chủ) | Body `{answers:[{questionId, selectedOptionIds?, textAnswer?}]}` → kết quả chấm thử (trắc nghiệm), không lưu (nfr P-5) | FR-S11 |
+| POST | `/tests/{id}/preview/score` | A, T (chủ) | Body `{answers:[{questionId, selectedOptionIds?, textAnswer?}]}` → kết quả chấm thử (trắc nghiệm), không lưu (nfr P-5). `skills[].cefr` và `overallCefr` tính bằng cùng `Diagnosis` như chấm thật (bài đủ nhãn: theo mức của câu; có thể là `BELOW_A1`) (T248) | FR-S11, FR-S17 |
 | POST | `/test-media` | A, T | multipart `file` (mp3/m4a/wav/webm ≤ 20 MB) → `{assetId, contentType, sizeBytes}`; 422 `FILE_TYPE_NOT_ALLOWED`, 413 `FILE_TOO_LARGE` | FR-S13 |
 | GET | `/test-media/{assetId}` | Any có quyền | Stream âm thanh, hỗ trợ Range; header `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`, `Cache-Control: private, no-store` (research R-18 P-10). Quyền: người soạn hoặc A, hoặc người có lượt làm thuộc phiên bản dùng asset này (lần giao chưa bắt đầu không cấp quyền, review U8 F5). | FR-S13 |
 | GET | `/placement/setting` | A | `{testId, testTitle}` | FR-S15 |
@@ -78,7 +79,7 @@ Lỗi kích hoạt: `POST /payments` cho ghi danh chưa có giáo viên hoặc g
 | GET | `/me/attempts?source=` | S | Lịch sử lượt làm của mình | |
 | GET | `/me/test-assignments` | S | Bài được giao chưa hủy, mới nhất trước; mỗi phần tử như `TestAssignment` (xem dưới bảng "chấm và giao bài") | FR-S25 |
 
-Kết quả cho người làm: `{status, submittedAt, late, skills:[{skill, earned, max, pending, cefr}], overallCefr, score, maxScore, score10, answers:[{questionId, yourAnswer, points, graderComment, correctOptionIds?, explanation?}]}`. `correctOptionIds` và `explanation` **chỉ** có khi `source=ASSIGNMENT` và lần giao có `revealAnswers=true` và lượt làm đã `COMPLETED`. `points` của câu trắc nghiệm là `null` với lượt `PLACEMENT` và lượt `ASSIGNMENT` của bài có mục đích khác `TEACHING` (bài Cả hai; M-2, review U8 F1); câu tự luận luôn có `points` khi đã chấm. `late` của lượt tự nộp tính theo `min(lúc ghi nhận, deadlineAt)` (review U8 F2).
+Kết quả cho người làm: `{status, submittedAt, late, skills:[{skill, earned, max, pending, cefr}], overallCefr, score, maxScore, score10, answers:[{questionId, yourAnswer, points, graderComment, correctOptionIds?, explanation?}]}`. `correctOptionIds` và `explanation` **chỉ** có khi `source=ASSIGNMENT` và lần giao có `revealAnswers=true` và lượt làm đã `COMPLETED`. `points` của câu trắc nghiệm là `null` với lượt `PLACEMENT` và lượt `ASSIGNMENT` của bài có mục đích khác `TEACHING` (bài Cả hai; M-2, review U8 F1); câu tự luận luôn có `points` khi đã chấm. Quy tắc ẩn `points` này **chỉ áp cho chủ lượt**: `result` trong `GradingView` của nhân sự (`GET /attempts/{id}` với A/T, phản hồi `PUT …/grade`) luôn có `points` của mọi câu đã chấm, vẫn không có `correctOptionIds`/`explanation` của test đầu vào (Clarification 2026-11-29, FR-S19, T249). `late` của lượt tự nộp tính theo `min(lúc ghi nhận, deadlineAt)` (review U8 F2).
 
 ## learning — chấm và giao bài
 
@@ -86,7 +87,7 @@ Kết quả cho người làm: `{status, submittedAt, late, skills:[{skill, earn
 |---|---|---|---|---|
 | GET | `/grading/attempts?status=AWAITING_GRADING&source=` | A, T | A thấy tất cả. T thấy lượt mình được giao chấm và lượt `ASSIGNMENT` của học viên mình đang phụ trách (U8: theo FR-S26/S32, người chấm là giáo vụ hoặc giáo viên đang phụ trách; người giao là giáo viên thì cũng là giáo viên phụ trách lúc giao; đổi giáo viên thì giáo viên mới tiếp quản — Clarifications 2026-11-29). | FR-S18 |
 | PUT | `/attempts/{id}/grader` | A | Body `{teacherId}` giao chấm lượt làm test đầu vào | FR-S18 (R-16) |
-| PUT | `/attempts/{id}/answers/{questionId}/grade` | A, T (grader; với lượt `ASSIGNMENT`: giáo viên đang phụ trách học viên) | Body `{points, comment?}`; `0 ≤ points ≤ điểm của câu`. Chấm xong câu cuối thì lượt làm chuyển `COMPLETED` và phát event. | FR-S18, FR-S26 |
+| PUT | `/attempts/{id}/answers/{questionId}/grade` | A, T (grader; với lượt `ASSIGNMENT`: giáo viên đang phụ trách học viên) | Body `{points, comment?}`; `0 ≤ points ≤ điểm của câu`. Chấm xong câu cuối thì lượt làm chuyển `COMPLETED` và phát event. Lượt đã `COMPLETED` vẫn chấm lại được; điểm đổi thì phát `TestAttemptResultUpdated` (T255). | FR-S18, FR-S26 |
 | POST | `/test-assignments` | A, T | Body `{testId, studentId, dueAt?, revealAnswers?}` (`revealAnswers` mặc định false) → 201 `TestAssignment`. T chỉ giao cho học viên mình phụ trách và chỉ dùng bài thư viện hoặc bài riêng của mình; trái quyền 404. Bài chưa xuất bản/đã gỡ hoặc purpose `PLACEMENT`, `dueAt` không ở tương lai → 400 `VALIDATION_FAILED`; 422 `REVEAL_NOT_ALLOWED` khi `revealAnswers=true` mà purpose khác TEACHING; học viên đã ẩn danh hóa → 409 `ANONYMIZED`. Ghi phiên bản hiện hành, phát `TestAssigned`. | FR-S25 |
 | GET | `/test-assignments?studentId=` | A, T (phụ trách) | Mọi lần giao của học viên, kể cả đã hủy (`cancelledAt`), mới nhất trước | FR-S25 |
 | DELETE | `/test-assignments/{id}` | A, người giao khi còn phụ trách | 204; giáo viên không còn phụ trách học viên (đã đổi giáo viên) → 404 (review U8 F3); hủy khi chưa có lượt làm, đã có lượt → 409 `INVALID_STATE_TRANSITION`; hủy lại không đổi gì | |
@@ -110,6 +111,8 @@ Kết quả cho người làm: `{status, submittedAt, late, skills:[{skill, earn
 |---|---|---|---|---|
 | PUT | `/tests/{id}/draft` | A, T (chủ) | **Sửa**: mỗi câu thêm `level` (`A1`…`C2` hoặc null), `knowledge` (`GRAMMAR`\|`VOCAB`\|`COMPREHENSION` hoặc null), `topicIds: UUID[]`. `issues` thêm mã `QUESTION_LEVEL_MISSING`, `QUESTION_KNOWLEDGE_MISSING`, `QUESTION_TOPIC_MISSING` (chỉ bài PLACEMENT/BOTH), `TOPIC_INACTIVE` | FR-S29, FR-S12 |
 | GET | `/tests/{id}/draft` | A, T (chủ) | **Sửa**: trả thêm các trường trên | FR-S29 |
+| PUT | `/tests/{id}/draft` | A, T (chủ) | **Sửa (T246)**: thêm `title` bắt buộc (cắt khoảng trắng, không rỗng, tối đa 200 ký tự như `POST /tests`; sai → 400 `VALIDATION_FAILED` trường `title`). Lưu là đổi tên bài ngay (tên thuộc bài, không theo phiên bản) | FR-S07, FR-S08 |
+| GET | `/tests/{id}/draft` | A, T (chủ) | **Sửa (T246)**: trả thêm `title` (tên hiện tại của bài) | FR-S07 |
 | GET | `/test-topics?active=` | A, T | Danh mục chủ đề `{id, name, active}` | FR-S29 |
 | POST | `/test-topics` | A | Body `{name}` → 201; trùng tên (không phân biệt hoa thường) → 409 `TOPIC_NAME_TAKEN` | FR-S29 |
 | PATCH | `/test-topics/{id}` | A | Body `{name?, active?}`; không có xóa | FR-S29 |

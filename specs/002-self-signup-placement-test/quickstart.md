@@ -13,7 +13,8 @@ Dựa trên `specs/001-personalized-english-tutoring/quickstart.md` (chạy loca
 | `app.placement.retake-days` | `30` | |
 | `app.enrollment.payment-instructions` | văn bản mẫu | hướng dẫn chuyển khoản |
 | `app.ratelimit.register-per-ip-hour` | `5` | |
-| `app.ratelimit.resend-per-email-hour` | `3` (cách nhau ≥ 60 giây) | |
+| `app.ratelimit.resend-per-email-hour` | `3` (cách nhau ≥ 60 giây) | dùng chung cho đăng ký và gửi lại link |
+| `app.ratelimit.resend-per-ip-hour` | `10` | gửi lại link xác thực theo IP |
 | `server.forward-headers-strategy` | (không đặt) | đặt `framework` khi chạy sau reverse proxy |
 
 ## 2. Dữ liệu demo (profile `demo-seed`)

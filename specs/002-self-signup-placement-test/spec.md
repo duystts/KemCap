@@ -61,6 +61,8 @@ Lead chốt theo review U8; làm rõ, không đổi phạm vi.
 
 - U8 (review F1): FR-S26 "điểm từng câu" với bài mục đích **Cả hai** được giao chỉ áp dụng cho **câu tự luận**. Câu trắc nghiệm của bài Cả hai không trả điểm từng câu cho học viên (như test đầu vào), vì biết câu nào đúng là suy ra được đáp án, trái M-2. Điểm theo kỹ năng và điểm thang 0–10 vẫn trả. Bài Dạy học giữ điểm từng câu.
 - U8 (review F4): người chấm câu tự luận của bài được giao là **giáo vụ hoặc giáo viên đang phụ trách học viên** (theo FR-S32, một giáo viên phụ trách), thay cho "người giao" ở M-3 và FR-S25. Đổi giáo viên thì giáo viên mới tiếp quản việc chấm. Hủy lần giao: giáo vụ, hoặc người giao khi còn phụ trách học viên.
+- Convergence (T255, FR-S18): giáo vụ và người chấm (giáo viên được giao chấm; với bài được giao: giáo viên đang phụ trách) **được chấm lại câu tự luận của lượt đã hoàn tất**. Nếu lần chấm lại làm **điểm thay đổi** (điểm câu đó hoặc điểm thang 0–10), học viên được báo "kết quả đã được cập nhật" qua email và trong hệ thống, mỗi lần chấm lại đổi điểm là một thông báo riêng; điểm không đổi (ví dụ chỉ sửa nhận xét) thì không báo; học viên đã ẩn danh thì không báo.
+- Convergence (T254, FR-S10, FR-S18): câu **tự luận bỏ trống** (không có câu trả lời hoặc chỉ có khoảng trắng) được **0 điểm ngay khi nộp** và **không vào hàng đợi chấm**: không có gì để chấm, nên lượt chỉ có tự luận bỏ trống được hoàn tất ngay như lượt chỉ có trắc nghiệm. Người chấm vẫn thấy câu đó (điểm 0, "Không trả lời") ở màn chấm.
 
 ## User Scenarios & Testing *(mandatory)*
 

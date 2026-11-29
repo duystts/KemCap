@@ -215,6 +215,8 @@ export interface TestDraftGroup {
 
 /** Thân `PUT /tests/{id}/draft` và kết quả `GET /tests/{id}/draft`; thứ tự theo vị trí trong mảng. */
 export interface TestDraft {
+  /** T246: tên bài. GET luôn trả; PUT bắt buộc (không rỗng, tối đa 200 ký tự), lưu là đổi tên. */
+  title?: string
   description: string | null
   durationMinutes: number | null
   /** Cận dưới (%) của A2, B1, B2, C1, C2; tăng dần. */
@@ -280,9 +282,10 @@ export interface SkillResult {
   cefr: CefrResult | null
 }
 
+/** Mức CEFR theo cùng Diagnosis như kết quả thật (T248): có thể là `BELOW_A1`. */
 export interface PreviewScoreResult {
   skills: SkillResult[]
-  overallCefr: Cefr | null
+  overallCefr: CefrResult | null
   score: number
   maxScore: number
   answers: { questionId: string; points: number | null }[]

@@ -65,7 +65,7 @@ export interface EditorState {
 }
 
 export type MetaPatch = Partial<
-  Pick<EditorDraft, 'description' | 'durationMinutes' | 'cefrBands' | 'shuffleOptions'>
+  Pick<EditorDraft, 'title' | 'description' | 'durationMinutes' | 'cefrBands' | 'shuffleOptions'>
 >
 export type GroupPatch = Partial<Pick<EditorGroup, 'passage' | 'audioAssetId' | 'maxPlays'>>
 export type QuestionPatch = Partial<
@@ -168,6 +168,7 @@ export function fromDraft(draft: TestDraft): EditorDraft {
 /** Bỏ key nội bộ; thứ tự trong mảng là thứ tự lưu (contract PUT /tests/{id}/draft). */
 export function toDraft(draft: EditorDraft): TestDraft {
   return {
+    title: draft.title,
     description: draft.description,
     durationMinutes: draft.durationMinutes,
     cefrBands: draft.cefrBands,

@@ -148,11 +148,12 @@ class AuthController {
     return new VerifyEmailResponse(emailVerificationService.verify(request.token()));
   }
 
-  /** 002: luôn 202; giới hạn tần suất theo email. */
+  /** 002: luôn 202; giới hạn tần suất theo IP và theo email. */
   @PostMapping("/resend-verification")
   @ResponseStatus(HttpStatus.ACCEPTED)
-  void resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
-    emailVerificationService.resend(request.email());
+  void resendVerification(
+      @Valid @RequestBody ResendVerificationRequest request, HttpServletRequest http) {
+    emailVerificationService.resend(request.email(), http.getRemoteAddr());
   }
 
   @PostMapping("/refresh")

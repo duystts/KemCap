@@ -185,7 +185,7 @@ public class GradingService {
         attempt.isAudioIssueReported(),
         pending,
         essays,
-        attempt.isOpen() ? null : attemptService.result(attempt));
+        attempt.isOpen() ? null : attemptService.staffResult(attempt));
   }
 
   /**

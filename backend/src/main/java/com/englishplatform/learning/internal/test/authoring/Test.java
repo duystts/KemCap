@@ -89,6 +89,11 @@ public class Test extends BaseEntity {
     return currentVersionId != null;
   }
 
+  /** Đổi tên bài (T246); tên đã kiểm ở service. */
+  public void rename(String title) {
+    this.title = title;
+  }
+
   public String getTitle() {
     return title;
   }

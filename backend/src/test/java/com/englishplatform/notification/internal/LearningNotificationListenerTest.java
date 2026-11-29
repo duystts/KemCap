@@ -156,6 +156,58 @@ class LearningNotificationListenerTest {
   }
 
   /**
+   * T255: chấm lại làm đổi điểm → báo "kết quả đã cập nhật" (email + trong hệ thống); khóa chống
+   * trùng có mốc chấm lại nên không gộp với thông báo hoàn tất lần đầu hay lần cập nhật trước.
+   */
+  @Test
+  void onTestAttemptResultUpdated_notifiesStudentWithDistinctDedupeKey() {
+    UUID attemptId = UUID.randomUUID();
+    Instant first = Instant.parse("2026-11-29T10:00:00Z");
+    Instant second = Instant.parse("2026-11-29T11:00:00Z");
+    listener.on(
+        new LearningEvents.TestAttemptResultUpdated(attemptId, studentId, "ASSIGNMENT", first));
+    listener.on(
+        new LearningEvents.TestAttemptResultUpdated(attemptId, studentId, "ASSIGNMENT", second));
+
+    for (Instant at : new Instant[] {first, second}) {
+      verify(dispatchService)
+          .notify(
+              eq("attempt:" + attemptId + ":updated:" + at.toEpochMilli()),
+              eq(studentId),
+              eq("student@test.local"),
+              eq("Kết quả bài kiểm tra của bạn đã được cập nhật"),
+              eq("test-result-updated"),
+              anyMap(),
+              org.mockito.ArgumentMatchers.argThat(
+                  inApp ->
+                      "TEST_RESULT_UPDATED".equals(inApp.type())
+                          && inApp.link().endsWith("/student/attempts/" + attemptId + "/result")
+                          && studentId.equals(inApp.aboutStudentId())));
+    }
+  }
+
+  @Test
+  void onTestAttemptResultUpdated_skipsAnonymizedStudent() {
+    UUID anonymized = UUID.randomUUID();
+    when(userDirectory.find(anonymized))
+        .thenReturn(
+            Optional.of(
+                new UserView(
+                    anonymized,
+                    "anon@test.local",
+                    "Ẩn danh",
+                    Role.STUDENT,
+                    UserStatus.INACTIVE,
+                    "Asia/Ho_Chi_Minh",
+                    true)));
+    listener.on(
+        new LearningEvents.TestAttemptResultUpdated(
+            UUID.randomUUID(), anonymized, "PLACEMENT", Instant.now()));
+
+    org.mockito.Mockito.verifyNoInteractions(dispatchService);
+  }
+
+  /**
    * Review B3b F10: câu "test thử" chỉ có với lượt PLACEMENT; bài được giao dùng câu trung tính.
    */
   @Test

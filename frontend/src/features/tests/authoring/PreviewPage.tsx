@@ -6,7 +6,7 @@ import { previewTest, scorePreview } from '@/lib/api/tests'
 import type { AnswerInput, PreviewScoreResult } from '@/lib/api/types'
 import { Button } from '@/components/ui/button'
 import { errorMessage, useApiErrorToast } from '@/components/useApiErrorToast'
-import { formatPoints, SKILL_LABEL } from '../shared/labels'
+import { cefrLabel, formatPoints, SKILL_LABEL } from '../shared/labels'
 import { QuestionRenderer, type AnswerValue } from '../shared/QuestionRenderer'
 
 /**
@@ -118,7 +118,7 @@ function ScoreSummary({ result, onReset }: { result: PreviewScoreResult; onReset
         {result.overallCefr && (
           <>
             {' '}
-            · Mức chung <strong>{result.overallCefr}</strong>
+            · Mức chung <strong>{cefrLabel(result.overallCefr)}</strong>
           </>
         )}
       </p>
@@ -127,7 +127,7 @@ function ScoreSummary({ result, onReset }: { result: PreviewScoreResult; onReset
           <li key={s.skill} className="rounded-lg bg-slate-50 px-3 py-2">
             <span className="font-medium">{SKILL_LABEL[s.skill]}</span>: {formatPoints(s.earned)}/
             {formatPoints(s.max)}
-            {s.pending ? ' · có câu tự luận chờ chấm tay' : s.cefr ? ` · ${s.cefr}` : ''}
+            {s.pending ? ' · có câu tự luận chờ chấm tay' : s.cefr ? ` · ${cefrLabel(s.cefr)}` : ''}
           </li>
         ))}
       </ul>

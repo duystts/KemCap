@@ -642,3 +642,18 @@ Không cắt test trọng yếu (constitution IV).
   giáo viên — task U7 dùng `status IN ('PENDING_PAYMENT','CANCELLED') OR teacher_id IS NOT NULL`; (2) `FILE_NOT_FOUND`
   ở data-model không có trong 19 mã — dùng `NOT_FOUND`; (3) rate limiter đầy: nfr SEC-12 nói trả 429, research R-18 P-7
   (mới hơn) nói xóa khóa cũ nhất — task theo R-18.
+
+## Phase 11: Convergence
+
+- [x] T244 Thêm bộ lọc học viên "Tiềm năng" / "Đang học" cho giáo vụ ở danh sách học viên: catalog trả cờ `prospect` cho danh sách (không gọi identity → catalog), FE `UsersPage` thêm lựa chọn lọc; cập nhật contracts, AuthorizationMatrixIT per FR-S06 (partial)
+- [x] T245 Thêm rate limit gửi lại link xác thực theo IP (`resend-ip`, khóa `app.ratelimit.resend-per-ip-hour`, kiểm trước truy vấn DB) bên cạnh giới hạn theo email; IT 429 per FR-S03 (partial)
+- [x] T246 Cho đổi tên bài kiểm tra: trường `title` trong PUT draft (hoặc PATCH `/tests/{id}`), ô sửa tên trong `TestInfoCard`; cập nhật contracts per FR-S07, FR-S08 (missing)
+- [x] T247 Hiện trình sửa bảng ngưỡng CEFR cho bài Dạy học (loại duy nhất dùng bảng ngưỡng), ẩn hoặc ghi "không dùng" cho bài Test đầu vào/Cả hai (`TestEditorPage.tsx` `showsCefr`) per FR-S17, Clarification 2026-11-25 (contradicts)
+- [x] T248 Cho chấm thử khi xem trước dùng cùng `Diagnosis` như chấm thật (mức theo nhãn câu với bài PLACEMENT/BOTH), hoặc bỏ hiện CEFR khi xem trước bài đã gán mức per US2/AC7, FR-S17 (partial)
+- [x] T249 Cho nhân sự (giáo vụ, giáo viên chấm) thấy điểm từng câu trắc nghiệm ở màn chấm và hồ sơ; chỉ ẩn với chủ lượt (cờ người xem trong `ResultAssembler`, `GradingService`) per Clarification 2026-11-29, FR-S19 (partial)
+- [x] T250 Thêm link "Quên mật khẩu?" vào `RegisterSentPage`; dùng chung bucket theo email cho đăng ký và gửi lại (hoặc ghi quyết định tách vào research) per US1/AC4, NFR P-1 (partial)
+- [x] T251 Tính tuổi dưới 16 theo thời điểm đăng ký thay vì lúc xác thực (lưu mốc đăng ký); unit test Clock giả qua sinh nhật per FR-S04 (contradicts)
+- [x] T252 Chặn giáo viên nhân bản bài thư viện mục đích Test đầu vào thành bài riêng "chết": đổi purpose sang BOTH/TEACHING hoặc từ chối per contracts POST /tests, M-15 (unrequested)
+- [x] T253 Cho đánh dấu từ không hiểu ở trang kết quả với cả bài được giao (bỏ điều kiện `isPlacement`), hoặc ghi Clarification giới hạn FR-S30 sau khi nộp cho test đầu vào per FR-S30 (partial)
+- [x] T254 Ghi quyết định "câu tự luận bỏ trống được 0 điểm ngay khi nộp, không vào hàng đợi chấm" vào spec Clarifications/research, hoặc đưa câu trống vào hàng đợi per FR-S10, FR-S18 (unrequested)
+- [x] T255 Chặn chấm lại lượt đã hoàn tất, hoặc cho chấm lại có chủ đích kèm thông báo cập nhật kết quả cho học viên per FR-S18 (unrequested)

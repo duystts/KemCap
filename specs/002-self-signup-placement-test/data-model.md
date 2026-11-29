@@ -15,6 +15,7 @@ Migration mới đặt tên `V2026111912xx__<mô_tả>.sql`, không sửa migrat
 | `status` | CHECK thêm `PENDING_EMAIL_VERIFICATION` |
 | `signup_source` | **mới** `VARCHAR(10) NOT NULL DEFAULT 'ADMIN'`, CHECK IN (`ADMIN`,`SELF`) |
 | `password_hash` | đã có; với `SELF` thì có ngay lúc đăng ký |
+| `registered_at` | **mới** `TIMESTAMPTZ NULL`: lúc tự đăng ký (cập nhật khi đăng ký lại lúc còn chờ xác thực); mốc tính tuổi dưới 16 (FR-S04). `NULL` với `ADMIN`; dữ liệu cũ lấy `created_at` (T251) |
 
 Chuyển trạng thái của tài khoản `SELF`:
 

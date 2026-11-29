@@ -297,6 +297,18 @@ export function getStudentStatus(): Promise<StudentStatus> {
   return api<StudentStatus>('/me/student-status')
 }
 
+/** T244 (FR-S06): học viên từng có ghi danh được kích hoạt; vắng mặt = học viên tiềm năng. */
+export interface StudentEnrollmentFlag {
+  studentId: string
+  prospect: boolean
+  /** đang có ghi danh ACTIVE */
+  learning: boolean
+}
+
+export function listStudentEnrollmentFlags(): Promise<StudentEnrollmentFlag[]> {
+  return api<StudentEnrollmentFlag[]>('/students/enrollment-flags')
+}
+
 export function listOfferings(): Promise<Offering[]> {
   return api<Offering[]>('/offerings')
 }

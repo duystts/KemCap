@@ -36,7 +36,7 @@ class AuthServiceLoginRateLimitTest {
     users = mock(UserAccountRepository.class);
     // acquireOrThrow là default method: chạy thật trên tryAcquire/retryAfter đã stub
     rateLimiter = mock(RateLimiter.class, org.mockito.Mockito.CALLS_REAL_METHODS);
-    RateLimitProperties limits = new RateLimitProperties(0, 0, 0, null, 0, null, 0, 0, 0);
+    RateLimitProperties limits = new RateLimitProperties(0, 0, 0, 0, null, 0, null, 0, 0, 0);
     service =
         new AuthService(
             users,

@@ -132,6 +132,8 @@ public final class ResultAssembler {
    * @param revealAnswers lần giao của lượt có cho xem đáp án (false với test đầu vào)
    * @param hideObjectivePoints lượt bài được giao có mục đích khác Dạy học: ẩn điểm từng câu trắc
    *     nghiệm như test đầu vào (M-2, review U8 F1)
+   * @param staffViewer người xem là nhân sự (giáo vụ, người chấm, giáo viên phụ trách): luôn thấy
+   *     điểm từng câu; chỉ chủ lượt bị ẩn (Clarification 2026-11-29, FR-S19, T249)
    */
   public static ResultView result(
       TestAttempt attempt,
@@ -143,9 +145,11 @@ public final class ResultAssembler {
       Map<UUID, String> topicNames,
       List<AttemptUnknownWord> words,
       boolean revealAnswers,
-      boolean hideObjectivePoints) {
+      boolean hideObjectivePoints,
+      boolean staffViewer) {
     boolean reveal = revealsAnswers(attempt.getSource(), attempt.getStatus(), revealAnswers);
-    boolean hidePoints = hideObjectivePoints || attempt.getSource() == AttemptSource.PLACEMENT;
+    boolean hidePoints =
+        !staffViewer && (hideObjectivePoints || attempt.getSource() == AttemptSource.PLACEMENT);
     Map<UUID, TestAnswer> byQuestion =
         answers.stream().collect(Collectors.toMap(TestAnswer::getQuestionId, a -> a, (x, y) -> x));
     List<ResultView.AnswerResult> answerRows =

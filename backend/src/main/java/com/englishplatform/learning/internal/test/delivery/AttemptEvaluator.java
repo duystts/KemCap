@@ -79,7 +79,36 @@ public class AttemptEvaluator {
         selections.put(q.getId(), new HashSet<>(a.getSelectedOptionIds()));
       }
     }
-    CefrBands bands = CefrBands.of(version.getCefrBands());
+    return score(
+        questions,
+        selections,
+        essayPoints,
+        CefrBands.of(version.getCefrBands()),
+        vocabLevel(version, unknownWords));
+  }
+
+  /**
+   * Chấm thử khi xem trước (T248): cùng {@link TestScoring} và {@link Diagnosis} như chấm thật để
+   * mức CEFR khớp (bài đủ nhãn tính theo mức câu). Bỏ câu nháp chưa đủ kỹ năng/điểm; tự luận để chờ
+   * chấm; không tính mức từ vựng.
+   */
+  public Evaluation preview(TestVersion version, Map<UUID, Set<UUID>> selections) {
+    List<TestQuestion> questions =
+        version.allQuestions().stream()
+            .filter(
+                q -> q.getSkill() != null && q.getPoints() != null && q.getPoints().signum() > 0)
+            .toList();
+    int[] raw = version.getCefrBands();
+    CefrBands bands = CefrBands.isValid(raw) ? CefrBands.of(raw) : CefrBands.DEFAULT;
+    return score(questions, selections, Map.of(), bands, null);
+  }
+
+  private Evaluation score(
+      List<TestQuestion> questions,
+      Map<UUID, Set<UUID>> selections,
+      Map<UUID, BigDecimal> essayPoints,
+      CefrBands bands,
+      String vocabLevel) {
     ScoringResult scoring =
         TestScoring.score(
             questions.stream()
@@ -108,8 +137,7 @@ public class AttemptEvaluator {
                         q.getPoints(),
                         scoring.perQuestionPoints().get(q.getId())))
             .toList();
-    return new Evaluation(
-        scoring, Diagnosis.evaluate(items, bands, props), vocabLevel(version, unknownWords));
+    return new Evaluation(scoring, Diagnosis.evaluate(items, bands, props), vocabLevel);
   }
 
   /** Mức từ vựng từ các từ đã hiển thị trong phiên bản và các từ bị đánh dấu (R-21). */

@@ -160,10 +160,11 @@ function ResultView({ attemptId, result }: { attemptId: string; result: AttemptR
         <h2 id="result-work" className="font-serif text-xl font-semibold">
           Bài làm của bạn
         </h2>
-        {isPlacement && result.paper && (
+        {/* FR-S30: đánh dấu từ chưa hiểu sau khi nộp với mọi lượt, kể cả bài được giao (T253) */}
+        {result.paper && (
           <p className="text-sm text-muted-foreground">
-            Chạm vào từ bạn chưa hiểu để đánh dấu (chạm lại để bỏ). Mức từ vựng ở phần chẩn đoán sẽ
-            được tính lại.
+            Chạm vào từ bạn chưa hiểu để đánh dấu (chạm lại để bỏ).
+            {isPlacement && ' Mức từ vựng ở phần chẩn đoán sẽ được tính lại.'}
           </p>
         )}
         {result.paper ? (
@@ -176,8 +177,8 @@ function ResultView({ attemptId, result }: { attemptId: string; result: AttemptR
                 Âm thanh không phát lại ở trang kết quả.
               </p>
             )}
-            renderText={isPlacement ? markerRenderText(marker, true) : undefined}
-            textInteractive={isPlacement}
+            renderText={markerRenderText(marker, true)}
+            textInteractive
             renderQuestionFooter={(question) => (
               <AnswerFooter
                 question={question}

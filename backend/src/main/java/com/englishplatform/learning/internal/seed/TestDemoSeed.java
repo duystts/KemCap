@@ -247,6 +247,7 @@ class TestDemoSeed implements ApplicationRunner {
                             .toList()))
             .toList();
     return new DraftInput(
+        draft.title(),
         draft.description(),
         draft.durationMinutes(),
         draft.cefrBands(),
@@ -279,13 +280,14 @@ class TestDemoSeed implements ApplicationRunner {
       return;
     }
     AuthoringView current = authoring.getDraft(testId, admin);
-    authoring.saveDraft(testId, labelled(toInput(current), topicIds), admin);
+    authoring.saveDraft(testId, labelled(toInput(current, summary.title()), topicIds), admin);
     authoring.publish(testId, admin);
     log.info("Seed: gắn nhãn chẩn đoán cho bài test đầu vào demo đã có");
   }
 
-  private static DraftInput toInput(AuthoringView v) {
+  private static DraftInput toInput(AuthoringView v, String title) {
     return new DraftInput(
+        title,
         v.description(),
         v.durationMinutes(),
         java.util.Arrays.stream(v.cefrBands()).boxed().toList(),
@@ -403,6 +405,7 @@ class TestDemoSeed implements ApplicationRunner {
                 100,
                 List.of())));
     return new DraftInput(
+        PLACEMENT_TITLE,
         "Bài test thử trình độ: 20 câu, 30 phút. Câu tự luận sẽ được giáo vụ chấm sau.",
         30,
         List.of(20, 40, 60, 75, 90),
@@ -412,6 +415,7 @@ class TestDemoSeed implements ApplicationRunner {
 
   private DraftInput teachingDraft() {
     return new DraftInput(
+        TEACHING_TITLE,
         "Ôn tập nhanh thì hiện tại đơn và hiện tại tiếp diễn.",
         null,
         List.of(20, 40, 60, 75, 90),

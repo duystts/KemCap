@@ -3,11 +3,9 @@ package com.englishplatform.learning.internal.test.authoring;
 import com.englishplatform.identity.Role;
 import com.englishplatform.identity.UserDirectory;
 import com.englishplatform.identity.UserView;
+import com.englishplatform.learning.internal.test.delivery.AttemptEvaluator;
 import com.englishplatform.learning.internal.test.delivery.PaperView;
 import com.englishplatform.learning.internal.test.placement.PlacementSettingService;
-import com.englishplatform.learning.internal.test.scoring.CefrBands;
-import com.englishplatform.learning.internal.test.scoring.ScoringResult;
-import com.englishplatform.learning.internal.test.scoring.TestScoring;
 import com.englishplatform.learning.internal.test.topic.TopicService;
 import com.englishplatform.shared.security.CurrentUser;
 import com.englishplatform.shared.web.BusinessException;
@@ -46,6 +44,7 @@ public class TestAuthoringService {
   private final PlacementSettingService placement;
   private final UserDirectory userDirectory;
   private final TopicService topics;
+  private final AttemptEvaluator evaluator;
   private final Clock clock;
 
   TestAuthoringService(
@@ -55,6 +54,7 @@ public class TestAuthoringService {
       PlacementSettingService placement,
       UserDirectory userDirectory,
       TopicService topics,
+      AttemptEvaluator evaluator,
       Clock clock) {
     this.tests = tests;
     this.versions = versions;
@@ -62,6 +62,7 @@ public class TestAuthoringService {
     this.placement = placement;
     this.userDirectory = userDirectory;
     this.topics = topics;
+    this.evaluator = evaluator;
     this.clock = clock;
   }
 
@@ -108,20 +109,15 @@ public class TestAuthoringService {
         test.getTitle(), previewVersion(test), ThreadLocalRandom.current().nextLong());
   }
 
-  /** Chấm thử trắc nghiệm, không ghi gì (FR-S11, nfr P-5). Tự luận để chờ chấm (null). */
+  /**
+   * Chấm thử trắc nghiệm, không ghi gì (FR-S11, nfr P-5). Tự luận để chờ chấm (null). Mức CEFR theo
+   * cùng {@code Diagnosis} như chấm thật (T248).
+   */
   @Transactional(readOnly = true)
-  public ScoringResult previewScore(UUID id, List<AnswerInput> answers, CurrentUser caller) {
+  public AttemptEvaluator.Evaluation previewScore(
+      UUID id, List<AnswerInput> answers, CurrentUser caller) {
     Test test = requireManageable(id, caller);
     TestVersion version = previewVersion(test);
-    List<TestScoring.Question> questions =
-        version.allQuestions().stream()
-            .filter(
-                q -> q.getSkill() != null && q.getPoints() != null && q.getPoints().signum() > 0)
-            .map(
-                q ->
-                    new TestScoring.Question(
-                        q.getId(), q.getType(), q.getSkill(), q.getPoints(), q.correctOptionIds()))
-            .toList();
     Map<UUID, Set<UUID>> selections = new HashMap<>();
     if (answers != null) {
       for (AnswerInput a : answers) {
@@ -130,9 +126,7 @@ public class TestAuthoringService {
         }
       }
     }
-    int[] bands = version.getCefrBands();
-    CefrBands cefr = CefrBands.isValid(bands) ? CefrBands.of(bands) : CefrBands.DEFAULT;
-    return TestScoring.score(questions, selections, Map.of(), cefr);
+    return evaluator.preview(version, selections);
   }
 
   // ---------------------------------------------------------------- ghi
@@ -161,15 +155,17 @@ public class TestAuthoringService {
   @Transactional
   public AuthoringView getDraft(UUID id, CurrentUser caller) {
     Test test = lockManageable(id, caller);
-    return AuthoringView.of(ensureDraft(test));
+    return AuthoringView.of(test.getTitle(), ensureDraft(test));
   }
 
   /** Thay toàn bộ cây của bản nháp; kiểm tối thiểu, trả {@code issues} của FR-S12. */
   @Transactional
   public SaveResult saveDraft(UUID id, DraftInput input, CurrentUser caller) {
     Test test = lockManageable(id, caller);
+    String title = requireTitle(input.title());
     TestVersion draft = ensureDraft(test);
     checkInput(input, draft, caller);
+    test.rename(title);
     draft.setContent(
         blankToNull(input.description()),
         input.durationMinutes(),
@@ -265,10 +261,16 @@ public class TestAuthoringService {
     }
     TestVersion from = versions.findWithContent(sourceVersionId).orElseThrow();
     boolean admin = isAdmin(caller);
+    // giáo viên không có bài Test đầu vào riêng (không tạo được, không dùng được): bản sao của giáo
+    // viên thành bài Cả hai để vẫn giao được, giữ nhãn chẩn đoán (T252, M-15)
+    TestPurpose purpose =
+        !admin && source.getPurpose() == TestPurpose.PLACEMENT
+            ? TestPurpose.BOTH
+            : source.getPurpose();
     Test copy =
         new Test(
             truncate(source.getTitle() + " (bản sao)", 200),
-            source.getPurpose(),
+            purpose,
             admin ? TestScope.LIBRARY : TestScope.PRIVATE,
             caller.id());
     TestVersion draft = from.copyTo(copy.getId(), 1);

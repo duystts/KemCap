@@ -175,6 +175,43 @@ class LearningNotificationListener {
   }
 
   /**
+   * Kết quả đã cập nhật sau khi chấm lại lượt đã hoàn tất mà điểm đổi (002 T255, Clarification
+   * 2026-11-29): email + trong hệ thống cho người làm. Khóa chống trùng có mốc chấm lại nên không
+   * gộp với thông báo hoàn tất hay lần cập nhật trước. Học viên đã ẩn danh thì không gửi.
+   */
+  @ApplicationModuleListener
+  void on(LearningEvents.TestAttemptResultUpdated event) {
+    userDirectory
+        .find(event.studentId())
+        .filter(student -> !student.anonymized())
+        .ifPresent(
+            student -> {
+              String link = frontendUrl + "/student/attempts/" + event.attemptId() + "/result";
+              boolean placement = "PLACEMENT".equals(event.source());
+              Map<String, Object> model = new HashMap<>();
+              model.put("fullName", student.fullName());
+              model.put("link", link);
+              model.put("placement", placement);
+
+              dispatchService.notify(
+                  "attempt:" + event.attemptId() + ":updated:" + event.updatedAt().toEpochMilli(),
+                  student.id(),
+                  student.email(),
+                  placement
+                      ? "Kết quả test thử trình độ của bạn đã được cập nhật"
+                      : "Kết quả bài kiểm tra của bạn đã được cập nhật",
+                  "test-result-updated",
+                  model,
+                  new DispatchService.InApp(
+                      "TEST_RESULT_UPDATED",
+                      "Kết quả bài kiểm tra đã được cập nhật",
+                      "Phần tự luận vừa được chấm lại và điểm đã thay đổi. Bấm để xem kết quả mới.",
+                      link,
+                      student.id()));
+            });
+  }
+
+  /**
    * Bài kiểm tra được giao (002 FR-S25, S-US5.2 AC1): email + trong hệ thống cho học viên, kèm hạn
    * làm theo múi giờ của học viên nếu có. Một thông báo mỗi lần giao.
    */

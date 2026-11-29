@@ -129,7 +129,7 @@ class TestTopicIT extends TestAuthoringSupport {
     UUID id = createTest(teacher, "TEACHING");
     String draft =
         """
-        {"cefrBands":[20,40,60,75,90],"groups":[
+        {"title":"Bài kiểm tra","cefrBands":[20,40,60,75,90],"groups":[
           {"kind":"SINGLE","questions":[{"type":"SINGLE_CHOICE","prompt":"He is ___ than me.",
             "skill":"GRAMMAR_VOCAB","points":1,"level":"B1","knowledge":"GRAMMAR",
             "topicIds":["%s","%s"],
@@ -163,7 +163,7 @@ class TestTopicIT extends TestAuthoringSupport {
     UUID id = createTest(admin, "TEACHING");
     String unknownTopic =
         """
-        {"cefrBands":[20,40,60,75,90],"groups":[{"kind":"SINGLE","questions":[
+        {"title":"Bài kiểm tra","cefrBands":[20,40,60,75,90],"groups":[{"kind":"SINGLE","questions":[
           {"type":"ESSAY","prompt":"Viết","skill":"WRITING","points":1,"topicIds":["%s"]}]}]}
         """
             .formatted(UUID.randomUUID());
@@ -172,7 +172,7 @@ class TestTopicIT extends TestAuthoringSupport {
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     String badKnowledge =
         """
-        {"cefrBands":[20,40,60,75,90],"groups":[{"kind":"SINGLE","questions":[
+        {"title":"Bài kiểm tra","cefrBands":[20,40,60,75,90],"groups":[{"kind":"SINGLE","questions":[
           {"type":"ESSAY","prompt":"Viết","skill":"WRITING","points":1,"knowledge":"SPELLING"}]}]}
         """;
     int code =

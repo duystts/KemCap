@@ -7,9 +7,11 @@ import java.util.UUID;
 
 /**
  * Thân {@code PUT /tests/{id}/draft}: cả bản nháp, thứ tự theo vị trí trong mảng. Các trường {@code
- * id} do client gửi lại bị bỏ qua (mỗi lần lưu sinh cây mới).
+ * id} do client gửi lại bị bỏ qua (mỗi lần lưu sinh cây mới). {@code title} bắt buộc, đổi tên bài
+ * ngay (tên thuộc bài, không theo phiên bản; T246).
  */
 public record DraftInput(
+    String title,
     String description,
     Integer durationMinutes,
     List<Integer> cefrBands,

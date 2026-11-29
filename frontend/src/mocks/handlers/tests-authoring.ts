@@ -520,7 +520,7 @@ export const testsAuthoringHandlers: RequestHandler[] = [
         versions: [...test.detail.versions, { id: newId('ver'), number: next, publishedAt: null }],
       }
     }
-    return HttpResponse.json(test.draft)
+    return HttpResponse.json({ ...test.draft, title: test.detail.title })
   }),
 
   http.put(`${API}/tests/:id/draft`, async ({ params, request }) => {
@@ -528,8 +528,11 @@ export const testsAuthoringHandlers: RequestHandler[] = [
     if (!test || !editable(test, caller(request)))
       return problem(404, 'NOT_FOUND', 'Không tìm thấy')
     const body = (await request.json()) as TestDraft
-    test.draft = withIds(body)
-    test.detail = { ...test.detail, hasDraft: true }
+    const title = body.title?.trim()
+    if (!title || title.length > 200)
+      return problem(400, 'VALIDATION_FAILED', 'Tên bài không hợp lệ')
+    test.draft = withIds({ ...body, title: undefined })
+    test.detail = { ...test.detail, title, hasDraft: true }
     touch(test)
     return HttpResponse.json({
       savedAt: new Date().toISOString(),
