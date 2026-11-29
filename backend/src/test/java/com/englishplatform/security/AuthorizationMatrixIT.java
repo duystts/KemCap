@@ -187,6 +187,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     rowsCatalog002(f);
     rowsAssignment002(f);
     rowsSingleTeacher002(f);
+    rowsAudit002(f);
   }
 
   /** Dòng 001: actor mới kỳ vọng như actor "người ngoài" cùng vai trò. */
@@ -545,6 +546,85 @@ class AuthorizationMatrixIT extends ApiTestSupport {
             f.s())
         .ok(A)
         .forbidden(T, S, OT, OS, P, G);
+  }
+
+  /**
+   * T209 (rà soát Polish): nhánh quyền chưa có dòng riêng ở các unit. (1) Bài thư viện đã xuất bản
+   * của giáo vụ: mọi giáo viên xem và nhân bản được, chỉ giáo vụ soạn (review U3 F2). (2) Lượt làm
+   * bài được giao ({@code ASSIGNMENT}): giáo viên đang phụ trách xem và chấm được, giáo viên khác
+   * và người chấm test đầu vào 404 (FR-S26, Clarifications 2026-11-29); đã bắt đầu lượt thì người
+   * làm tải được âm thanh (review U8 F5).
+   */
+  private void rowsAudit002(Fixture f) throws Exception {
+    TestUser admin = people.get(A);
+    TestUser teacher = people.get(T);
+    TestUser student = people.get(S);
+    UUID library =
+        UUID.fromString(
+            read(
+                call(
+                        httpPost("/api/v1/tests"),
+                        admin,
+                        "{\"title\":\"Thư viện ma trận\",\"purpose\":\"TEACHING\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    byte[] mp3 =
+        java.util.Arrays.copyOf("ID3".getBytes(java.nio.charset.StandardCharsets.UTF_8), 64);
+    UUID asset =
+        UUID.fromString(
+            read(
+                mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/v1/test-media")
+                            .file(
+                                new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "l.mp3", "audio/mpeg", mp3))
+                            .header("Authorization", "Bearer " + login(admin.email())))
+                    .andExpect(status().isCreated()),
+                "$.assetId"));
+    String draft =
+        com.englishplatform.support.PlacementDrafts.draft(
+            com.englishplatform.support.PlacementDrafts.ensureTopic(jdbc), asset, true, 30);
+    call(httpPut("/api/v1/tests/" + library + "/draft"), admin, draft).andExpect(status().isOk());
+    call(httpPost("/api/v1/tests/" + library + "/publish"), admin).andExpect(status().isOk());
+
+    get("/api/v1/tests/{id}", library).ok(A, T, OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/duplicate", null, library).ok(A, T, OT, G).forbidden(S, OS, P);
+    putJson("/api/v1/tests/{id}/draft", draft, library)
+        .ok(A)
+        .notFound(T, OT, G)
+        .forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/publish", null, library).ok(A).notFound(T, OT, G).forbidden(S, OS, P);
+
+    UUID assignment =
+        id(
+            call(
+                    httpPost("/api/v1/test-assignments"),
+                    teacher,
+                    "{\"testId\":\"" + library + "\",\"studentId\":\"" + f.s() + "\"}")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    String opened =
+        call(httpPost("/api/v1/test-assignments/" + assignment + "/attempts"), student)
+            .andExpect(status().is2xxSuccessful())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID attempt = UUID.fromString(JsonPath.read(opened, "$.id"));
+    UUID essay =
+        UUID.fromString(
+            JsonPath.<List<String>>read(
+                    opened, "$.paper.groups[*].questions[?(@.type == 'ESSAY')].id")
+                .getFirst());
+
+    get("/api/v1/attempts/{id}", attempt).ok(S, A, T).notFound(OT, OS, P, G);
+    putJson("/api/v1/attempts/{id}/answers/{questionId}/grade", "{\"points\":1}", attempt, essay)
+        .ok(A, T)
+        .notFound(OT, G)
+        .forbidden(S, OS, P);
+    get("/api/v1/test-media/{assetId}", asset).ok(A, S).notFound(T, OT, OS, P, G);
   }
 
   private Fixture buildFixture() throws Exception {

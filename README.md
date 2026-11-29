@@ -65,6 +65,42 @@ Swagger và `/v3/api-docs` chỉ mở ở profile `local`. Kịch bản kiểm c
 Hướng dẫn chi tiết từng phần (biến môi trường, làm mới dữ liệu demo, chạy e2e, lỗi thường gặp):
 [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md).
 
+### Cấu hình thêm từ feature 002 (tự đăng ký, test đầu vào)
+
+Đặt qua `application.yml` hoặc biến môi trường (Spring đổi `app.ratelimit.register-per-ip-hour` thành
+`APP_RATELIMIT_REGISTERPERIPHOUR`). Chi tiết ở [quickstart 002](specs/002-self-signup-placement-test/quickstart.md).
+
+| Khóa | Mặc định | Ghi chú |
+|---|---|---|
+| `app.providers.storage` | `local` | `fake` trong profile test |
+| `app.storage.local-dir` (`STORAGE_LOCAL_DIR`) | `./data/files` | tệp âm thanh của bài test; sao lưu cùng DB (`deploy/backup.sh`) |
+| `spring.servlet.multipart.max-file-size` / `max-request-size` | `20MB` / `21MB` | |
+| `app.auth.email-verify-ttl` | `PT24H` | hạn link xác thực email |
+| `app.placement.retake-days` | `30` | số ngày trước khi được làm lại test đầu vào |
+| `app.placement.diagnosis.*` | `0.70` / `0.50` / `2` / `0.90` | ngưỡng chẩn đoán: đạt mức, chủ đề yếu, số câu tối thiểu, mức từ vựng |
+| `app.enrollment.payment-instructions` | văn bản mẫu | hướng dẫn chuyển khoản hiện cho học viên tự ghi danh |
+| `app.ratelimit.register-per-ip-hour` / `register-per-email-hour` | `5` / `3` | |
+| `app.ratelimit.resend-per-email-hour` / `resend-min-interval` | `3` / `PT60S` | gửi lại email xác thực |
+| `app.ratelimit.login-per-ip-15m` / `login-failed-per-email-15m` | `30` / `10` | |
+| `app.providers.video` (`VIDEO_PROVIDER`) | `livekit` | `external-link`: giáo viên dùng link phòng họp cố định; `fake` khi không có LiveKit |
+| `app.privacy.policy-version` (`POLICY_VERSION`) | `2026-12` | đổi giá trị thì mọi người phải đồng ý lại chính sách |
+| `server.forward-headers-strategy` | (không đặt) | đặt `framework` khi chạy sau Caddy để rate limit theo IP thật (đã đặt trong `deploy/`) |
+
+### Kiểm thử đầu-cuối và thử tải
+
+```bash
+# Playwright, cần backend local,demo-seed + Mailpit + frontend dev đang chạy (frontend/README.md)
+cd frontend && npx playwright test                                      # mọi smoke
+cd frontend && npx playwright test e2e/self-signup-placement.spec.ts    # luồng tự đăng ký (002)
+
+# k6 trong Docker, stack riêng không đụng DB dev (perf/README.md)
+cd perf && docker compose -f docker-compose.perf.yml up -d --build --wait postgres mailpit backend
+cd perf && docker compose -f docker-compose.perf.yml exec -T postgres \
+  psql -U app -d english -v ON_ERROR_STOP=1 -v policy_version=2026-12 < seed-placement.sql
+cd perf && docker compose -f docker-compose.perf.yml --profile run run --rm k6 \
+  run --summary-export=/perf/results/placement-summary.json /perf/placement-attempt.js
+```
+
 ## Kiểm thử
 
 ```bash

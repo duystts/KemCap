@@ -67,8 +67,11 @@ người khác** (R18).
 
 ## 5. Sao lưu và khôi phục (T138)
 
-- Mỗi đêm lúc **02:00 giờ Việt Nam**, hệ thống chạy `pg_dump` và đẩy lên R2. R2 giữ 7 bản mới nhất,
-  VPS giữ 2 bản. Nếu thiếu cấu hình R2, job sẽ báo lỗi. RPO ≤ 24 h.
+- Mỗi đêm lúc **02:00 giờ Việt Nam**, hệ thống chạy `pg_dump`, đóng gói thư mục tệp tải lên `data/files`
+  (âm thanh của bài test, volume `files`) và đẩy cả hai lên R2 thành một cặp cùng mốc thời gian:
+  `english_<mốc>.dump` + `files_<mốc>.tar.gz` (002 NFR-REL-10). Gói tệp tạo sau bản dump nên chứa mọi tệp
+  mà bản dump tham chiếu. R2 giữ 7 cặp mới nhất, VPS giữ 2. Nếu thiếu cấu hình R2 hoặc không thấy
+  `/data/files`, job báo lỗi. RPO ≤ 24 h.
 - Sao lưu ngay: `docker compose -f docker-compose.prod.yml exec backup backup.sh`
 - Khôi phục đè dữ liệu thật (RTO ≤ 4 h, thực tế chỉ vài phút):
   ```bash
@@ -76,7 +79,10 @@ người khác** (R18).
   docker compose -f docker-compose.prod.yml exec backup restore.sh latest --db english --yes
   docker compose -f docker-compose.prod.yml start backend
   ```
-  Thay `latest` bằng tên file (ví dụ `english_20261105_020000.dump`) để chọn một bản cụ thể.
+  Thay `latest` bằng tên file (ví dụ `english_20261105_020000.dump`) để chọn một bản cụ thể. Khi khôi
+  phục đè (`--db english --yes`), thư mục `/data/files` cũng được thay bằng `files_<cùng mốc>.tar.gz`;
+  khôi phục vào CSDL khác thì tệp chỉ được giải nén ra `/tmp/restore_files_<tên-csdl>` trong container
+  `backup` để kiểm.
 - **Khôi phục làm dữ liệu đã xóa xuất hiện lại (FR-031):** bản sao lưu giữ dữ liệu của học viên đã ẩn
   danh hóa tối đa **7 ngày** (R2 giữ 7 bản), cần nêu thời hạn này trong thông báo xử lý dữ liệu.
   Yêu cầu xóa đến sau thời điểm dump cũng mất khỏi DB vừa khôi phục, nên không tra lại được từ DB.
@@ -96,12 +102,14 @@ người khác** (R18).
 
 ## 6. Diễn tập khôi phục (T144)
 
-`./drill.sh` làm lần lượt: sao lưu, tải lại bản mới nhất từ R2, khôi phục vào CSDL tạm, so số dòng các
-bảng chính với CSDL thật, rồi xóa CSDL tạm. Script **không đụng** dữ liệu đang chạy.
+`./drill.sh` làm lần lượt: sao lưu (CSDL + `data/files`), tải lại bản mới nhất từ R2, khôi phục vào CSDL
+tạm và thư mục tạm, so số dòng các bảng chính và số tệp với bản thật, rồi xóa CSDL tạm và thư mục tạm.
+Script **không đụng** dữ liệu đang chạy.
 
 | Ngày | Môi trường | Kết quả |
 |---|---|---|
 | 2026-10-21 | Docker local, S3 giả lập thay R2, dữ liệu `demo-seed` | **ĐẠT**: 13 giây, 6/6 bảng khớp số dòng |
+| 2026-11-29 | Docker local (`docker-compose.prod.yml` + override: `adobe/s3mock` thay R2, không chạy `web`), dữ liệu `demo-seed` có 1 tệp âm thanh | **ĐẠT**: `./drill.sh` 12 giây, 6/6 bảng khớp số dòng, `data/files` 1/1 tệp. Thêm: xóa sạch `/data/files`, `restore.sh latest --db english --yes`, khởi động lại backend → `GET /test-media/{id}` 200, SHA-256 trùng bản gốc (0 asset mất, NFR-REL-10) |
 | _(sau khi deploy)_ | VPS + R2 thật | _chạy `./drill.sh` trước 11/11 rồi ghi kết quả vào đây_ |
 
 ## 7. Khi lên startup

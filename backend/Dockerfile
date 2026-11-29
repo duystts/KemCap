@@ -11,6 +11,8 @@ FROM eclipse-temurin:21-jre
 # curl cho healthcheck của docker compose
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 app
+# thư mục tệp tải lên thuộc user app: volume trống được Docker khởi tạo theo quyền này
+RUN mkdir -p /data/files && chown app /data/files
 USER app
 COPY --from=build /app.jar /app/app.jar
 EXPOSE 8080

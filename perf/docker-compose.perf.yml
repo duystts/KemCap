@@ -26,6 +26,8 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       VIDEO_PROVIDER: fake
+      # k6 đăng nhập hàng trăm học viên từ một IP; giới hạn thật 30 lần/IP/15 phút (002 R-05) sẽ chặn setup
+      APP_RATELIMIT_LOGINPERIP15M: "100000"
     depends_on:
       postgres:
         condition: service_healthy

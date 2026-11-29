@@ -64,20 +64,32 @@ export async function mailsTo(address: string): Promise<MailSummary[]> {
   return (await (await fetch(url)).json()).messages ?? []
 }
 
-/** Lấy link kích hoạt trong email mời. Email gửi bất đồng bộ nên chờ tới khi có. */
-export async function inviteLink(address: string): Promise<string> {
+/**
+ * Lấy link có đường dẫn `path` trong email mới nhất gửi tới `address` (Mailpit). Email gửi bất đồng
+ * bộ nên chờ tới khi có.
+ */
+export async function mailLink(address: string, path: string): Promise<string> {
   let link = ''
+  const pattern = new RegExp(String.raw`https?://[^\s"'<>]+${path}\?token=[^\s"'<>]+`)
   await expect(async () => {
     const [message] = await mailsTo(address)
-    expect(message, `email mời tới ${address}`).toBeTruthy()
+    expect(message, `email tới ${address}`).toBeTruthy()
     const detail = await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}`)).json()
-    const match = `${detail.Text ?? ''} ${detail.HTML ?? ''}`.match(
-      /https?:\/\/[^\s"'<>]+\/accept-invite\?token=[^\s"'<>]+/,
-    )
-    expect(match, 'link kích hoạt trong email').toBeTruthy()
+    const match = `${detail.Text ?? ''} ${detail.HTML ?? ''}`.match(pattern)
+    expect(match, `link ${path} trong email`).toBeTruthy()
     link = match![0].replace(/&amp;/g, '&')
   }).toPass({ timeout: 20_000 })
   return link
+}
+
+/** Lấy link kích hoạt trong email mời. */
+export async function inviteLink(address: string): Promise<string> {
+  return mailLink(address, '/accept-invite')
+}
+
+/** Lấy link xác thực trong email đăng ký (002 FR-S02). */
+export async function verifyEmailLink(address: string): Promise<string> {
+  return mailLink(address, '/verify-email')
 }
 
 export async function acceptInvite(browser: Browser, address: string): Promise<Page> {
