@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { createEnrollment, fetchPackages, type PackageItem } from '@/lib/api/catalog'
+import {
+  createEnrollment,
+  currentTeacherId,
+  fetchEnrollments,
+  fetchPackages,
+  type PackageItem,
+} from '@/lib/api/catalog'
 import { fetchUsers, type UserItem } from '@/lib/api/users'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,6 +53,16 @@ export default function CreateEnrollmentDialog({
     enabled: open,
   })
 
+  // FR-S32: học viên đã có giáo viên thì gói mới dùng chung giáo viên đó, không chọn khác được
+  const targetStudentId = defaultStudentId || studentId
+  const { data: studentEnrollments, isFetching: loadingStudentEnrollments } = useQuery({
+    queryKey: ['enrollments', 'student', targetStudentId],
+    queryFn: () => fetchEnrollments({ studentId: targetStudentId }),
+    enabled: open && !!targetStudentId,
+  })
+  const lockedTeacherId = studentEnrollments ? currentTeacherId(studentEnrollments) : null
+  const effectiveTeacherId = lockedTeacherId ?? teacherId
+
   const activePackages = packages.filter((p: PackageItem) => p.status === 'ACTIVE')
 
   // Khi chọn gói học, tự động điền học phí mặc định từ gói (T055)
@@ -61,9 +77,9 @@ export default function CreateEnrollmentDialog({
   const createMutation = useMutation({
     mutationFn: () =>
       createEnrollment({
-        studentId: defaultStudentId || studentId,
+        studentId: targetStudentId,
         packageId,
-        teacherId,
+        teacherId: effectiveTeacherId,
         priceVnd: priceVnd !== '' ? Number(priceVnd) : undefined,
       }),
     onSuccess: () => {
@@ -82,8 +98,7 @@ export default function CreateEnrollmentDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const targetStudentId = defaultStudentId || studentId
-    if (!targetStudentId || !packageId || !teacherId) {
+    if (!targetStudentId || !packageId || !effectiveTeacherId) {
       toast.error('Vui lòng chọn đầy đủ Học viên, Gói học và Giáo viên phụ trách!')
       return
     }
@@ -129,10 +144,14 @@ export default function CreateEnrollmentDialog({
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="enrollment-package"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
               Gói học đăng ký <span className="text-red-500">*</span>
             </label>
             <select
+              id="enrollment-package"
               value={packageId}
               onChange={(e) => handleSelectPackage(e.target.value)}
               className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"
@@ -149,22 +168,37 @@ export default function CreateEnrollmentDialog({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="enrollment-teacher"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
               Giáo viên 1 kèm 1 phụ trách <span className="text-red-500">*</span>
             </label>
             <select
-              value={teacherId}
+              id="enrollment-teacher"
+              value={effectiveTeacherId}
               onChange={(e) => setTeacherId(e.target.value)}
-              className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"
+              disabled={!!lockedTeacherId || loadingStudentEnrollments}
+              aria-describedby={lockedTeacherId ? 'enrollment-teacher-locked' : undefined}
+              className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-slate-50 disabled:text-slate-600"
               required
             >
               <option value="">-- Phân công giáo viên --</option>
+              {lockedTeacherId && !teachers.some((t: UserItem) => t.id === lockedTeacherId) && (
+                <option value={lockedTeacherId}>Giáo viên hiện tại của học viên</option>
+              )}
               {teachers.map((t: UserItem) => (
                 <option key={t.id} value={t.id}>
                   {t.fullName} ({t.email})
                 </option>
               ))}
             </select>
+            {lockedTeacherId && (
+              <p id="enrollment-teacher-locked" className="text-xs text-slate-500 mt-1">
+                Học viên đã có giáo viên phụ trách nên mọi gói học dùng chung giáo viên này. Muốn
+                đổi, hãy dùng nút "Đổi giáo viên" ở trang học viên.
+              </p>
+            )}
           </div>
 
           <div>

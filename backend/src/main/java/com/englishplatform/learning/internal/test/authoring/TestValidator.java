@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Lỗi chặn xuất bản (FR-S12 kể cả M-9); {@code path} trỏ tới đúng trường của bản nháp (vd. {@code
@@ -19,6 +20,17 @@ public final class TestValidator {
   private TestValidator() {}
 
   public static List<ValidationIssue> validate(TestVersion version, TestPurpose purpose) {
+    return validate(version, purpose, Set.of());
+  }
+
+  /**
+   * Như {@link #validate(TestVersion, TestPurpose)} và báo {@code TOPIC_INACTIVE} cho câu gắn chủ
+   * đề thuộc {@code inactiveTopicIds} (mọi mục đích). Bài PLACEMENT/BOTH bắt buộc đủ nhãn chẩn đoán
+   * (FR-S29): mức, loại kiến thức, ít nhất một chủ đề.
+   */
+  public static List<ValidationIssue> validate(
+      TestVersion version, TestPurpose purpose, Set<UUID> inactiveTopicIds) {
+    Rules rules = new Rules(purpose.includesPlacement(), inactiveTopicIds);
     List<ValidationIssue> issues = new ArrayList<>();
     if (version.allQuestions().isEmpty()) {
       issues.add(issue("groups", "TEST_EMPTY", "Bài chưa có câu hỏi nào"));
@@ -40,12 +52,15 @@ public final class TestValidator {
     }
     List<TestGroup> groups = version.getGroups();
     for (int i = 0; i < groups.size(); i++) {
-      validateGroup(groups.get(i), "groups[" + i + "]", issues);
+      validateGroup(groups.get(i), "groups[" + i + "]", rules, issues);
     }
     return issues;
   }
 
-  private static void validateGroup(TestGroup group, String path, List<ValidationIssue> issues) {
+  private record Rules(boolean labelsRequired, Set<UUID> inactiveTopicIds) {}
+
+  private static void validateGroup(
+      TestGroup group, String path, Rules rules, List<ValidationIssue> issues) {
     List<TestQuestion> questions = group.getQuestions();
     switch (group.getKind()) {
       case LISTENING -> {
@@ -74,7 +89,36 @@ public final class TestValidator {
       }
     }
     for (int j = 0; j < questions.size(); j++) {
-      validateQuestion(questions.get(j), path + ".questions[" + j + "]", issues);
+      String qp = path + ".questions[" + j + "]";
+      validateQuestion(questions.get(j), qp, issues);
+      validateLabels(questions.get(j), qp, rules, issues);
+    }
+  }
+
+  private static void validateLabels(
+      TestQuestion q, String path, Rules rules, List<ValidationIssue> issues) {
+    if (rules.labelsRequired()) {
+      if (q.getLevel() == null) {
+        issues.add(issue(path + ".level", "QUESTION_LEVEL_MISSING", "Câu hỏi chưa gán mức CEFR"));
+      }
+      if (q.getKnowledge() == null) {
+        issues.add(
+            issue(
+                path + ".knowledge",
+                "QUESTION_KNOWLEDGE_MISSING",
+                "Câu hỏi chưa chọn loại kiến thức"));
+      }
+      if (q.getTopicIds().isEmpty()) {
+        issues.add(
+            issue(path + ".topicIds", "QUESTION_TOPIC_MISSING", "Câu hỏi chưa gắn chủ đề nào"));
+      }
+    }
+    if (q.getTopicIds().stream().anyMatch(rules.inactiveTopicIds()::contains)) {
+      issues.add(
+          issue(
+              path + ".topicIds",
+              "TOPIC_INACTIVE",
+              "Câu hỏi gắn chủ đề đã ngừng dùng, hãy chọn chủ đề khác"));
     }
   }
 

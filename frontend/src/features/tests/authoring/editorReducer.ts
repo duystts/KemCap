@@ -1,4 +1,5 @@
 import type {
+  Cefr,
   TestDraft,
   TestDraftGroup,
   TestDraftOption,
@@ -68,7 +69,18 @@ export type MetaPatch = Partial<
 >
 export type GroupPatch = Partial<Pick<EditorGroup, 'passage' | 'audioAssetId' | 'maxPlays'>>
 export type QuestionPatch = Partial<
-  Pick<EditorQuestion, 'prompt' | 'skill' | 'points' | 'explanation' | 'rubric' | 'wordLimit'>
+  Pick<
+    EditorQuestion,
+    | 'prompt'
+    | 'skill'
+    | 'points'
+    | 'explanation'
+    | 'rubric'
+    | 'wordLimit'
+    | 'level'
+    | 'knowledge'
+    | 'topicIds'
+  >
 >
 
 export type EditorAction =
@@ -189,6 +201,9 @@ function blankQuestion(type: TestQuestionType, skill: TestSkill): EditorQuestion
     rubric: null,
     wordLimit: null,
     options: type === 'ESSAY' ? [] : [blankOption(), blankOption()],
+    level: null,
+    knowledge: null,
+    topicIds: [],
   }
 }
 
@@ -306,6 +321,36 @@ export function skillTotals(draft: EditorDraft): Record<TestSkill, number> {
     }
   }
   return totals
+}
+
+export const CEFR_LEVELS: Cefr[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+
+/** Số câu theo mức CEFR (S-US2.15); `none` = câu chưa gán mức. */
+export function levelCounts(draft: EditorDraft): Record<Cefr | 'none', number> {
+  const counts: Record<Cefr | 'none', number> = {
+    A1: 0,
+    A2: 0,
+    B1: 0,
+    B2: 0,
+    C1: 0,
+    C2: 0,
+    none: 0,
+  }
+  for (const g of draft.groups) {
+    for (const q of g.questions) counts[q.level ?? 'none'] += 1
+  }
+  return counts
+}
+
+/** Số câu theo chủ đề (câu nhiều chủ đề tính cho mọi chủ đề), giữ thứ tự gặp lần đầu. */
+export function topicCounts(draft: EditorDraft): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const g of draft.groups) {
+    for (const q of g.questions) {
+      for (const id of new Set(q.topicIds ?? [])) counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+  }
+  return counts
 }
 
 // ---------------------------------------------------------------------------

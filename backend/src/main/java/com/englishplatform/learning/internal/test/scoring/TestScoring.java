@@ -2,6 +2,8 @@ package com.englishplatform.learning.internal.test.scoring;
 
 import com.englishplatform.learning.internal.test.authoring.QuestionType;
 import com.englishplatform.learning.internal.test.authoring.Skill;
+import com.englishplatform.shared.web.BusinessException;
+import com.englishplatform.shared.web.ErrorCode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -97,6 +99,16 @@ public final class TestScoring {
           case ESSAY -> false;
         };
     return full ? q.points() : BigDecimal.ZERO;
+  }
+
+  /**
+   * Điểm chấm tay phải trong {@code 0..max} (FR-S18); ngoài khoảng (hoặc thiếu) → 422 {@code
+   * POINTS_OUT_OF_RANGE}.
+   */
+  public static void requirePointsInRange(BigDecimal points, BigDecimal max) {
+    if (points == null || max == null || points.signum() < 0 || points.compareTo(max) > 0) {
+      throw new BusinessException(ErrorCode.POINTS_OUT_OF_RANGE);
+    }
   }
 
   /** {@code round(earned / max × 100, 2)} HALF_UP. */

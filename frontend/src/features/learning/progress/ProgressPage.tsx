@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/app/AuthProvider'
 import { fetchProficiency, fetchProgress } from '@/lib/api/learning'
 import { DateTimeText } from '@/components/DateTimeText'
+import { formatScore10 } from '@/features/tests/assignment/assignmentStatus'
 import { SKILL_SERIES, shortDate } from './skills'
 
 // Recharts nặng nên chỉ tải khi có biểu đồ (NFR-PERF-07)
@@ -33,6 +34,7 @@ export default function ProgressPage({ studentId }: { studentId?: string }) {
   const points = progress?.skillSeries ?? []
   const reports = progress?.recentReports ?? []
   const completion = progress?.pathCompletion
+  const testResults = progress?.testResults ?? []
 
   return (
     <div className={studentId ? 'space-y-6' : 'space-y-6 max-w-5xl mx-auto p-4 sm:p-6'}>
@@ -139,6 +141,47 @@ export default function ProgressPage({ studentId }: { studentId?: string }) {
                   </div>
                 </details>
               </>
+            )}
+          </section>
+
+          <section className="bg-white rounded-xl border p-5 space-y-3">
+            <div>
+              <h2 className="text-base text-slate-900">Bài kiểm tra</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Bài được giao đã chấm xong, quy về thang 0–10.
+              </p>
+            </div>
+            {testResults.length === 0 ? (
+              <p className="text-sm text-slate-500">Chưa có bài kiểm tra nào được chấm xong.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table aria-label="Bài kiểm tra" className="w-full text-left text-sm">
+                  <thead className="text-xs text-slate-500 border-b">
+                    <tr>
+                      <th className="py-2 pr-4 font-medium">Tên bài</th>
+                      <th className="py-2 pr-4 font-medium">Ngày nộp</th>
+                      <th className="py-2 pr-4 font-medium">Điểm</th>
+                      <th className="py-2 font-medium">Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {testResults.map((t) => (
+                      <tr key={t.assignmentId} className="border-b last:border-0">
+                        <td className="py-2 pr-4">{t.title}</td>
+                        <td className="py-2 pr-4">
+                          <DateTimeText value={t.submittedAt} mode="date" />
+                        </td>
+                        <td className="py-2 pr-4 font-semibold tabular-nums">
+                          {t.score10 == null ? '—' : `${formatScore10(t.score10)}/10`}
+                        </td>
+                        <td className="py-2">
+                          {t.late && <span className="text-rose-700 font-medium">Nộp trễ</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 

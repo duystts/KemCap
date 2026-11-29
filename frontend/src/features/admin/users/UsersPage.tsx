@@ -11,7 +11,9 @@ import {
   type UserStatus,
 } from '@/lib/api/users'
 import type { Role } from '@/lib/api/types'
+import { grantPlacementRetake } from '@/lib/api/tests'
 import { StatusBadge } from '@/components/StatusBadge'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import CreateUserDialog from './CreateUserDialog'
 import GuardianConsentDialog from './GuardianConsentDialog'
 import { Button } from '@/components/ui/button'
@@ -41,6 +43,7 @@ export default function UsersPage() {
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [consentStudent, setConsentStudent] = useState<{ id: string; name: string } | null>(null)
+  const [retakeStudent, setRetakeStudent] = useState<{ id: string; name: string } | null>(null)
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['users', selectedRole, selectedStatus, selectedSource, debouncedSearch],
@@ -72,6 +75,16 @@ export default function UsersPage() {
         showError(err)
       }
     },
+  })
+
+  // 002 S-US3.8: cho học viên làm lại test thử trình độ sớm (dùng cho một lượt)
+  const retakeMutation = useMutation({
+    mutationFn: (id: string) => grantPlacementRetake(id),
+    onSuccess: () => {
+      toast.success('Đã cho phép làm lại test thử trình độ một lần.')
+      setRetakeStudent(null)
+    },
+    onError: (err) => showError(err),
   })
 
   // Mutation gửi lại lời mời
@@ -240,6 +253,18 @@ export default function UsersPage() {
                             </Link>
                           )}
 
+                          {/* Cho làm lại test thử sớm (002 S-US3.8) */}
+                          {u.role === 'STUDENT' && u.status === 'ACTIVE' && !u.anonymized && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setRetakeStudent({ id: u.id, name: u.fullName })}
+                              className="h-8 text-xs text-slate-600 hover:text-indigo-600"
+                            >
+                              Cho làm lại test sớm
+                            </Button>
+                          )}
+
                           {/* Nhập đồng ý phụ huynh nếu < 16 tuổi */}
                           {u.status === 'AWAITING_GUARDIAN_CONSENT' && (
                             <Button
@@ -301,6 +326,18 @@ export default function UsersPage() {
 
       {/* Dialogs */}
       <CreateUserDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} />
+      <ConfirmDialog
+        open={!!retakeStudent}
+        title="Cho làm lại test sớm?"
+        description={
+          retakeStudent &&
+          `${retakeStudent.name} được bắt đầu một lượt test thử trình độ mới ngay, không chờ hết thời hạn làm lại. Quyền này dùng cho một lượt.`
+        }
+        confirmLabel="Cho phép"
+        busy={retakeMutation.isPending}
+        onCancel={() => setRetakeStudent(null)}
+        onConfirm={() => retakeStudent && retakeMutation.mutate(retakeStudent.id)}
+      />
       <GuardianConsentDialog
         studentId={consentStudent?.id || null}
         studentName={consentStudent?.name}

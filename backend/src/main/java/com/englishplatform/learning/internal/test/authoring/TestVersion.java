@@ -108,7 +108,10 @@ public class TestVersion extends BaseEntity {
     return copyTo(testId, number + 1);
   }
 
-  /** Sao chép sâu sang bài khác (nhân bản bài, M-15) hoặc cùng bài; luôn là bản nháp. */
+  /**
+   * Sao chép sâu sang bài khác (nhân bản bài, M-15) hoặc cùng bài; luôn là bản nháp. Nhãn chẩn đoán
+   * (mức, loại kiến thức, chủ đề) đi theo câu (FR-S29).
+   */
   public TestVersion copyTo(UUID targetTestId, int targetNumber) {
     TestVersion copy = new TestVersion(targetTestId, targetNumber);
     copy.description = description;
@@ -128,6 +131,7 @@ public class TestVersion extends BaseEntity {
                 q.getExplanation(),
                 q.getRubric(),
                 q.getWordLimit());
+        cq.setLabels(q.getLevel(), q.getKnowledge(), q.getTopicIds());
         for (TestOption o : q.getOptions()) {
           cq.addOption(o.getText(), o.isCorrect());
         }

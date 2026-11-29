@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef } from 'react'
 import type { Dispatch, ReactNode, TextareaHTMLAttributes } from 'react'
-import type { TestQuestionType, TestSkill } from '@/lib/api/types'
+import type { Cefr, TestKnowledge, TestQuestionType, TestSkill } from '@/lib/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { SKILL_LABEL } from '../shared/labels'
+import { KNOWLEDGE_LABEL, SKILL_LABEL } from '../shared/labels'
 import { AudioUploader } from './AudioUploader'
 import { useFieldIssue } from './editorIssues'
+import { useTopics } from './topicsContext'
 import {
+  CEFR_LEVELS,
   MAX_OPTIONS,
   SKILLS,
   type EditorAction,
@@ -132,6 +134,160 @@ function SkillSelect({
     </div>
   )
 }
+
+const selectClass =
+  'h-9 rounded-[var(--radius)] border border-border bg-white px-2 text-sm aria-invalid:border-destructive'
+
+/**
+ * Nhãn chẩn đoán của câu (FR-S29, S-US2.15): mức CEFR, loại kiến thức, một hoặc nhiều chủ đề.
+ * Chủ đề đã chọn hiện thành danh sách có nút Bỏ; ô "Thêm chủ đề" chỉ có chủ đề đang dùng.
+ */
+function LabelFields({
+  path,
+  number,
+  question,
+  onChange,
+}: {
+  path: string
+  number: number
+  question: EditorQuestion
+  onChange: (patch: Pick<EditorQuestion, 'level' | 'knowledge' | 'topicIds'>) => void
+}) {
+  const levelId = useId()
+  const knowledgeId = useId()
+  const topicId = useId()
+  const levelIssue = useFieldIssue(`${path}.level`)
+  const knowledgeIssue = useFieldIssue(`${path}.knowledge`)
+  const topicIssue = useFieldIssue(`${path}.topicIds`)
+  const topics = useTopics()
+  const selected = question.topicIds ?? []
+  const byId = new Map(topics.map((t) => [t.id, t]))
+  const addable = topics.filter((t) => t.active && !selected.includes(t.id))
+  const labels = {
+    level: question.level ?? null,
+    knowledge: question.knowledge ?? null,
+    topicIds: selected,
+  }
+
+  return (
+    <fieldset className="space-y-2 rounded-[var(--radius)] border border-dashed border-border px-3 pt-1 pb-3">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">Nhãn chẩn đoán</legend>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="space-y-1">
+          <label htmlFor={levelId} className="block text-xs font-medium text-muted-foreground">
+            Mức CEFR
+          </label>
+          <select
+            id={levelId}
+            data-path={`${path}.level`}
+            aria-invalid={levelIssue ? true : undefined}
+            className={selectClass}
+            value={labels.level ?? ''}
+            onChange={(e) =>
+              onChange({ ...labels, level: e.target.value ? (e.target.value as Cefr) : null })
+            }
+          >
+            <option value="">Chưa chọn</option>
+            {CEFR_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {level}
+              </option>
+            ))}
+          </select>
+          <FieldIssue message={levelIssue} />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor={knowledgeId} className="block text-xs font-medium text-muted-foreground">
+            Loại kiến thức
+          </label>
+          <select
+            id={knowledgeId}
+            data-path={`${path}.knowledge`}
+            aria-invalid={knowledgeIssue ? true : undefined}
+            className={selectClass}
+            value={labels.knowledge ?? ''}
+            onChange={(e) =>
+              onChange({
+                ...labels,
+                knowledge: e.target.value ? (e.target.value as TestKnowledge) : null,
+              })
+            }
+          >
+            <option value="">Chưa chọn</option>
+            {KNOWLEDGES.map((k) => (
+              <option key={k} value={k}>
+                {KNOWLEDGE_LABEL[k]}
+              </option>
+            ))}
+          </select>
+          <FieldIssue message={knowledgeIssue} />
+        </div>
+        <div className="min-w-56 flex-1 space-y-1">
+          <label htmlFor={topicId} className="block text-xs font-medium text-muted-foreground">
+            Chủ đề
+          </label>
+          <select
+            id={topicId}
+            data-path={`${path}.topicIds`}
+            aria-invalid={topicIssue ? true : undefined}
+            className={cn(selectClass, 'w-full')}
+            value=""
+            disabled={addable.length === 0}
+            onChange={(e) => {
+              if (e.target.value) onChange({ ...labels, topicIds: [...selected, e.target.value] })
+            }}
+          >
+            <option value="">
+              {addable.length === 0 ? 'Không còn chủ đề để thêm' : 'Thêm chủ đề…'}
+            </option>
+            {addable.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          {selected.length > 0 && (
+            <ul aria-label={`Chủ đề của câu ${number}`} className="flex flex-wrap gap-1.5 pt-1">
+              {selected.map((id) => {
+                const topic = byId.get(id)
+                const name = topic?.name ?? 'Chủ đề không xác định'
+                return (
+                  <li
+                    key={id}
+                    className={cn(
+                      'flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs',
+                      topic && !topic.active
+                        ? 'border-destructive/40 text-destructive'
+                        : 'border-primary/30 bg-primary/5',
+                    )}
+                  >
+                    <span>
+                      {name}
+                      {topic && !topic.active ? ' (ngừng dùng)' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="rounded px-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      aria-label={`Bỏ chủ đề ${name} khỏi câu ${number}`}
+                      onClick={() =>
+                        onChange({ ...labels, topicIds: selected.filter((s) => s !== id) })
+                      }
+                    >
+                      Bỏ
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <FieldIssue message={topicIssue} />
+        </div>
+      </div>
+    </fieldset>
+  )
+}
+
+const KNOWLEDGES: TestKnowledge[] = ['GRAMMAR', 'VOCAB', 'COMPREHENSION']
 
 interface QuestionEditorProps {
   question: EditorQuestion
@@ -274,6 +430,8 @@ function QuestionShell({
           />
         )}
       </div>
+
+      <LabelFields path={path} number={number} question={question} onChange={update} />
 
       {children}
     </article>

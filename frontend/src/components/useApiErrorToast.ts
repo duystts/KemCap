@@ -23,6 +23,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   EXCEPTION_OVERLAPS_SESSIONS: 'Ngày nghỉ trùng buổi học đã đặt — hãy hủy các buổi đó trước.',
   FEEDBACK_EXISTS: 'Bạn đã đánh giá buổi học này.',
   FEEDBACK_WINDOW_CLOSED: 'Đã quá 7 ngày nên không đánh giá được nữa.',
+  MEETING_URL_MISSING: 'Giáo viên chưa cài link phòng học. Hãy báo giáo viên hoặc giáo vụ.',
   CONCURRENT_MODIFICATION: 'Dữ liệu vừa được người khác thay đổi, vui lòng tải lại.',
   INTERNAL_ERROR: 'Lỗi hệ thống, vui lòng thử lại sau.',
   // 002 — tự đăng ký, test thử trình độ, bài kiểm tra
@@ -34,7 +35,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SELF_ENROLLMENT_PENDING_EXISTS:
     'Bạn đã có một gói đang chờ thanh toán. Hãy thanh toán hoặc hủy gói đó trước.',
   PACKAGE_NOT_OPEN: 'Gói học này hiện không mở cho tự đăng ký.',
-  ENROLLMENT_NOT_CANCELLABLE: 'Không thể hủy ghi danh này.',
+  ENROLLMENT_NOT_CANCELLABLE:
+    'Gói đã có thanh toán hoặc không phải gói bạn tự đăng ký; vui lòng liên hệ giáo vụ để hủy.',
   ENROLLMENT_TEACHER_REQUIRED: 'Cần phân công giáo viên trước khi ghi nhận thanh toán.',
   CONSULTATION_OPEN_EXISTS: 'Bạn đã có một yêu cầu tư vấn đang được xử lý.',
   TEST_INVALID: 'Bài kiểm tra còn lỗi nên chưa xuất bản được. Hãy xem danh sách lỗi.',
@@ -47,6 +49,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   POINTS_OUT_OF_RANGE: 'Điểm nằm ngoài khoảng cho phép của câu hỏi.',
   PLAY_LIMIT_REACHED: 'Bạn đã nghe hết số lần cho phép.',
   REVEAL_NOT_ALLOWED: 'Chỉ bài mục đích Dạy học mới được cho xem đáp án.',
+  // Bổ sung 2026-11-25
+  TOPIC_NAME_TAKEN: 'Đã có chủ đề cùng tên (không phân biệt chữ hoa, chữ thường).',
+  TEACHER_MISMATCH:
+    'Học viên đã có giáo viên phụ trách. Mọi gói học dùng chung một giáo viên; muốn đổi, hãy đổi giáo viên ở trang học viên.',
 }
 
 export function errorMessage(error: unknown): string {

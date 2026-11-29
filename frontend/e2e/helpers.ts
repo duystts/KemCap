@@ -88,6 +88,61 @@ export async function acceptInvite(browser: Browser, address: string): Promise<P
   return page
 }
 
+/**
+ * Đồng ý chính sách hiện hành cho tài khoản nếu còn thiếu (database dev cũ có thể chưa đồng ý bản
+ * mới, khi đó mọi API trả 403 CONSENT_REQUIRED). Trả về phiên bản chính sách hiện hành.
+ */
+export async function ensureConsent(token: string): Promise<string> {
+  const me = await apiCall(token, '/me')
+  expect(me.status, 'GET /me').toBe(200)
+  if (me.body.consentRequired) {
+    const consent = await apiCall(token, '/me/consents', 'POST', {
+      policyVersion: me.body.currentPolicyVersion,
+    })
+    expect(consent.status, 'đồng ý chính sách').toBe(204)
+  }
+  return me.body.currentPolicyVersion
+}
+
+/**
+ * Tạo học viên mới qua API (giáo vụ mời) rồi kích hoạt bằng token trong email mời, không qua giao
+ * diện. Học viên chưa có ghi danh nên là học viên tiềm năng, làm được test thử trình độ ngay; mỗi
+ * lần chạy một người mới nên không vướng hạn làm lại 30 ngày, cũng không tốn hạn mức đăng ký/IP.
+ */
+export async function createActiveStudent(
+  adminToken: string,
+  email: string,
+  fullName: string,
+): Promise<void> {
+  const policyVersion = await ensureConsent(adminToken)
+  const created = await apiCall(adminToken, '/users', 'POST', {
+    email,
+    fullName,
+    role: 'STUDENT',
+    dateOfBirth: birthDateYearsAgo(25),
+  })
+  expect(created.status, `tạo học viên ${email}`).toBe(201)
+  const token = new URL(await inviteLink(email)).searchParams.get('token')
+  const accepted = await fetch(`${API}/auth/accept-invite`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, password: PASSWORD, acceptedPolicyVersion: policyVersion }),
+  })
+  expect(accepted.status, `kích hoạt ${email}`).toBe(204)
+}
+
+/** Trang không cuộn ngang được (NFR-UX-04): bề rộng nội dung không vượt khung nhìn. */
+export async function expectNoHorizontalScroll(page: Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }))
+  expect(
+    scrollWidth,
+    `scrollWidth ${scrollWidth} > clientWidth ${clientWidth}`,
+  ).toBeLessThanOrEqual(clientWidth)
+}
+
 /** Ngày dạng YYYY-MM-DD theo giờ máy, cách hôm nay `years` năm. */
 export function birthDateYearsAgo(years: number) {
   const d = new Date()

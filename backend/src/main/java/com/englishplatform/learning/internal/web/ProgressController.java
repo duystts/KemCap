@@ -3,6 +3,7 @@ package com.englishplatform.learning.internal.web;
 import com.englishplatform.learning.internal.progress.ProgressService;
 import com.englishplatform.learning.internal.report.SessionReport;
 import com.englishplatform.shared.security.CurrentUser;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -54,8 +55,15 @@ class ProgressController {
       SessionReport.Scores scores,
       String comment) {}
 
+  /** Bài kiểm tra được giao đã chấm xong (002 FR-S26), mới nộp trước. */
+  record TestResult(
+      UUID assignmentId, String title, Instant submittedAt, BigDecimal score10, boolean late) {}
+
   record ProgressDto(
-      List<SkillPoint> skillSeries, Integer pathCompletion, List<RecentReport> recentReports) {}
+      List<SkillPoint> skillSeries,
+      Integer pathCompletion,
+      List<RecentReport> recentReports,
+      List<TestResult> testResults) {}
 
   @GetMapping("/api/v1/students/{studentId}/progress")
   @PreAuthorize("isAuthenticated()")
@@ -73,6 +81,12 @@ class ProgressController {
                         r.getSubmittedAt(),
                         r.getScores(),
                         r.getComment()))
+            .toList(),
+        p.testResults().stream()
+            .map(
+                t ->
+                    new TestResult(
+                        t.assignmentId(), t.title(), t.submittedAt(), t.score10(), t.late()))
             .toList());
   }
 }

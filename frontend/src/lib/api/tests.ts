@@ -26,6 +26,8 @@ import type {
   TestScope,
   TestStatus,
   TestSummary,
+  TestTopic,
+  UnknownWordsResult,
 } from './types'
 
 // Client cho nhóm "learning — soạn bài", "làm bài", "chấm và giao bài" (contracts/rest-api.md của 002).
@@ -85,6 +87,29 @@ export function duplicateTest(id: string): Promise<TestDetail> {
 
 export function deleteTest(id: string): Promise<void> {
   return api<void>(`/tests/${id}`, { method: 'DELETE' })
+}
+
+// ---------------------------------------------------------------------------
+// Danh mục chủ đề câu hỏi (FR-S29): A, T đọc; chỉ A thêm/sửa; không có xóa
+// ---------------------------------------------------------------------------
+
+/** `active` bỏ trống → mọi chủ đề, kể cả đã ngừng dùng. */
+export function listTestTopics(active?: boolean): Promise<TestTopic[]> {
+  return api<TestTopic[]>(
+    withQuery('/test-topics', { active: active === undefined ? undefined : String(active) }),
+  )
+}
+
+/** 409 TOPIC_NAME_TAKEN khi trùng tên (không phân biệt hoa thường). */
+export function createTestTopic(name: string): Promise<TestTopic> {
+  return api<TestTopic>('/test-topics', { method: 'POST', body: { name } })
+}
+
+export function updateTestTopic(
+  id: string,
+  patch: { name?: string; active?: boolean },
+): Promise<TestTopic> {
+  return api<TestTopic>(`/test-topics/${id}`, { method: 'PATCH', body: patch })
 }
 
 /** Đề của bản nháp như người làm thấy (không có đáp án). */
@@ -211,6 +236,21 @@ export function recordPlay(attemptId: string, groupId: string): Promise<PlayResu
 
 export function reportAudioIssue(attemptId: string): Promise<void> {
   return api<void>(`/attempts/${attemptId}/audio-issue`, { method: 'POST' })
+}
+
+/**
+ * Thay cả danh sách từ đánh dấu của một câu (tối đa 50 từ, mỗi từ ≤ 64 ký tự). Dùng được khi lượt
+ * đang mở và sau khi nộp (FR-S30); kết quả chỉ có mức của từ và mức từ vựng, không có đúng/sai.
+ */
+export function saveUnknownWords(
+  attemptId: string,
+  questionId: string,
+  words: string[],
+): Promise<UnknownWordsResult> {
+  return api<UnknownWordsResult>(`/attempts/${attemptId}/questions/${questionId}/unknown-words`, {
+    method: 'PUT',
+    body: { words },
+  })
 }
 
 export function listMyAttempts(source?: AttemptSource): Promise<MyAttempt[]> {

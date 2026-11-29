@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchProficiency, type AssessmentItem } from '@/lib/api/learning'
+import type { AssessmentItem } from '@/lib/api/learning'
+import { getProficiency } from '@/lib/api/tests'
+import { PreliminaryBlock } from './PreliminaryBlock'
 import AssessmentFormDialog from './AssessmentFormDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -8,6 +10,8 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 interface ProficiencyPanelProps {
   studentId: string
   canEdit?: boolean
+  /** Đường tới bài làm test thử theo vai trò người xem (review B3b F3); không có thì ẩn link. */
+  attemptHref?: (attemptId: string) => string
 }
 
 const CEFR_COLORS: Record<string, string> = {
@@ -19,12 +23,17 @@ const CEFR_COLORS: Record<string, string> = {
   C2: 'bg-rose-50 text-rose-800 border-rose-200',
 }
 
-export default function ProficiencyPanel({ studentId, canEdit = true }: ProficiencyPanelProps) {
+export default function ProficiencyPanel({
+  studentId,
+  canEdit = true,
+  attemptHref,
+}: ProficiencyPanelProps) {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const { data: prof, isLoading } = useQuery({
     queryKey: ['proficiency', studentId],
-    queryFn: () => fetchProficiency(studentId),
+    // Cùng endpoint của 001, kèm khối `preliminary` của 002 (FR-S19)
+    queryFn: () => getProficiency(studentId),
   })
 
   const current = prof?.current
@@ -105,6 +114,14 @@ export default function ProficiencyPanel({ studentId, canEdit = true }: Proficie
           )}
         </CardContent>
       </Card>
+
+      {prof?.preliminary && (
+        <PreliminaryBlock
+          preliminary={prof.preliminary}
+          hasOfficial={!!current}
+          attemptHref={attemptHref}
+        />
+      )}
 
       {/* History */}
       {history.length > 0 && (

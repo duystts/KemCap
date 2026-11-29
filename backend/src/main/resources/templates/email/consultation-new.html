@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${subject}">Yêu cầu tư vấn mới</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <p>Chào <span th:text="${fullName}">giáo vụ</span>,</p>
+  <p>Học viên <strong th:text="${studentName}">học viên</strong> vừa gửi yêu cầu tư vấn.</p>
+  <p>Vui lòng liên hệ và cập nhật trạng thái tại
+    <a th:href="${link}" href="#">danh sách yêu cầu tư vấn</a>.</p>
+</body>
+</html>

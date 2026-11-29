@@ -38,6 +38,10 @@ public class CoursePackage extends BaseEntity {
   @Column(nullable = false)
   private CatalogItemStatus status = CatalogItemStatus.ACTIVE;
 
+  /** 002 FR-S24: hiện cho học viên tiềm năng tự đăng ký; gói mới mặc định không mở bán. */
+  @Column(name = "open_for_self_enrollment", nullable = false)
+  private boolean openForSelfEnrollment;
+
   protected CoursePackage() {}
 
   public CoursePackage(
@@ -68,6 +72,19 @@ public class CoursePackage extends BaseEntity {
 
   public boolean isActive() {
     return status == CatalogItemStatus.ACTIVE;
+  }
+
+  /** Đang bán cho tự đăng ký: gói {@code ACTIVE} và bật cờ mở bán (FR-S24). */
+  public boolean isOfferedForSelfEnrollment() {
+    return isActive() && openForSelfEnrollment;
+  }
+
+  public void setOpenForSelfEnrollment(boolean open) {
+    this.openForSelfEnrollment = open;
+  }
+
+  public boolean isOpenForSelfEnrollment() {
+    return openForSelfEnrollment;
   }
 
   public UUID getCourseId() {

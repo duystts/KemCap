@@ -355,7 +355,7 @@ export default function PersonalDataSummaryPage() {
                 const statement = statements[i]?.data
                 return [
                   `${e.sessionsTotal} buổi × ${e.sessionMinutes} phút`,
-                  teacherName(e.teacherId),
+                  e.teacherId ? teacherName(e.teacherId) : 'Chưa phân công',
                   statusLabel(e.status),
                   e.expiresAt ? <DateTimeText key="x" value={e.expiresAt} mode="date" /> : '—',
                   formatVnd(statement?.amountDueVnd),

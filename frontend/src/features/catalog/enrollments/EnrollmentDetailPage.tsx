@@ -5,16 +5,15 @@ import { toast } from 'sonner'
 import { useAuth } from '@/app/AuthProvider'
 import {
   fetchEnrollment,
-  changeTeacher,
   fetchTeacherHistory,
   extendEnrollment,
   cancelEnrollment,
   type TeacherAssignmentHistory,
 } from '@/lib/api/catalog'
-import { fetchUsers, type UserItem } from '@/lib/api/users'
 import { fetchStatement, PAYMENT_METHOD_LABEL, type PaymentItem } from '@/lib/api/billing'
 import { StatusBadge } from '@/components/StatusBadge'
 import ManualPaymentDialog from './ManualPaymentDialog'
+import ChangeStudentTeacherDialog from '@/features/catalog/profiles/ChangeStudentTeacherDialog'
 import AdjustmentDialog from './AdjustmentDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -40,13 +39,11 @@ export default function EnrollmentDetailPage() {
   // State dialogs
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [adjustmentDialogOpen, setAdjustmentDialogOpen] = useState(false)
-  const [changeTeacherDialogOpen, setChangeTeacherDialogOpen] = useState(false)
   const [extendDialogOpen, setExtendDialogOpen] = useState(false)
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [assignTeacherOpen, setAssignTeacherOpen] = useState(false)
 
   // Form states
-  const [newTeacherId, setNewTeacherId] = useState('')
-  const [changeTeacherReason, setChangeTeacherReason] = useState('')
   const [newExpiresAt, setNewExpiresAt] = useState('')
   const [cancelReason, setCancelReason] = useState('')
 
@@ -69,32 +66,7 @@ export default function EnrollmentDetailPage() {
     enabled: !!id,
   })
 
-  const { data: teachers = [] } = useQuery({
-    queryKey: ['users', 'TEACHER'],
-    queryFn: () => fetchUsers({ role: 'TEACHER', status: 'ACTIVE' }),
-    enabled: changeTeacherDialogOpen,
-  })
-
   // Mutations
-  const changeTeacherMutation = useMutation({
-    mutationFn: () =>
-      changeTeacher(id!, {
-        teacherId: newTeacherId,
-        reason: changeTeacherReason.trim(),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['enrollment', id] })
-      queryClient.invalidateQueries({ queryKey: ['teacher-history', id] })
-      toast.success(
-        'Đã đổi giáo viên thành công! Các buổi đã đặt với giáo viên cũ đã được hủy tự động.',
-      )
-      setChangeTeacherDialogOpen(false)
-      setChangeTeacherReason('')
-      setNewTeacherId('')
-    },
-    onError: (err) => showError(err),
-  })
-
   const extendMutation = useMutation({
     mutationFn: () => extendEnrollment(id!, `${newExpiresAt}T23:59:59Z`),
     onSuccess: () => {
@@ -159,13 +131,13 @@ export default function EnrollmentDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             {enrollment.status !== 'CANCELLED' && (
               <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setChangeTeacherDialogOpen(true)}
+                {/* FR-S32: đổi giáo viên theo học viên, áp dụng cho mọi gói chưa hủy */}
+                <Link
+                  to={`/admin/students/${enrollment.studentId}`}
+                  className="inline-flex items-center h-8 px-3 text-sm font-medium rounded-[var(--radius)] border border-border bg-white hover:bg-muted"
                 >
-                  Đổi giáo viên
-                </Button>
+                  Đổi giáo viên ở trang học viên
+                </Link>
                 <Button variant="outline" size="sm" onClick={() => setExtendDialogOpen(true)}>
                   Gia hạn gói
                 </Button>
@@ -241,11 +213,34 @@ export default function EnrollmentDetailPage() {
               </Link>
             </div>
             <div className="flex justify-between py-2 border-b">
-              <span className="text-slate-500">Giáo viên phụ trách:</span>
+              <span className="text-slate-500">Nguồn:</span>
               <span className="font-semibold text-slate-800">
-                {enrollment.teacherId.slice(0, 8)}…
+                {enrollment.source === 'SELF' ? 'Học viên tự đăng ký' : 'Giáo vụ tạo'}
               </span>
             </div>
+            <div className="flex items-center justify-between gap-2 py-2 border-b">
+              <span className="text-slate-500">Giáo viên phụ trách:</span>
+              {enrollment.teacherId ? (
+                <span className="font-semibold text-slate-800">
+                  {enrollment.teacherId.slice(0, 8)}…
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <span className="font-semibold text-amber-700">Chưa phân công</span>
+                  {isAdmin && enrollment.status === 'PENDING_PAYMENT' && (
+                    <Button size="sm" onClick={() => setAssignTeacherOpen(true)}>
+                      Phân công giáo viên
+                    </Button>
+                  )}
+                </span>
+              )}
+            </div>
+            {!enrollment.teacherId && enrollment.status === 'PENDING_PAYMENT' && (
+              <p role="note" className="text-xs text-amber-700">
+                Cần phân công giáo viên trước khi ghi nhận thanh toán. Giáo viên được gán cho học
+                viên và dùng chung cho mọi gói học chưa hủy.
+              </p>
+            )}
             <div className="flex justify-between py-2 border-b">
               <span className="text-slate-500">Ngày kích hoạt:</span>
               <span className="font-semibold text-slate-800">
@@ -409,6 +404,14 @@ export default function EnrollmentDetailPage() {
 
       {/* Dialogs */}
       {/* 1. Thu học phí */}
+      {assignTeacherOpen && (
+        <ChangeStudentTeacherDialog
+          studentId={enrollment.studentId}
+          currentTeacherId={null}
+          onClose={() => setAssignTeacherOpen(false)}
+        />
+      )}
+
       {paymentDialogOpen && (
         <ManualPaymentDialog
           enrollmentId={enrollment.id}
@@ -424,93 +427,6 @@ export default function EnrollmentDetailPage() {
           amountPaidVnd={statement.amountPaidVnd}
           onClose={() => setAdjustmentDialogOpen(false)}
         />
-      )}
-
-      {/* 2. Đổi giáo viên */}
-      {changeTeacherDialogOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-2 border-b">
-              <h3 className="text-base font-bold text-slate-800">Đổi giáo viên phụ trách</h3>
-              <button
-                type="button"
-                onClick={() => setChangeTeacherDialogOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
-              ></button>
-            </div>
-
-            <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
-              <div>
-                <strong>Lưu ý:</strong> Khi đổi giáo viên, các buổi học trong tương lai đã đặt với
-                giáo viên cũ sẽ tự động bị hủy và hoàn lại số buổi khả dụng cho học viên.
-              </div>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!newTeacherId) {
-                  toast.error('Vui lòng chọn giáo viên mới!')
-                  return
-                }
-                if (!changeTeacherReason.trim()) {
-                  toast.error('Vui lòng nhập lý do đổi giáo viên!')
-                  return
-                }
-                changeTeacherMutation.mutate()
-              }}
-              className="space-y-3"
-            >
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Chọn giáo viên mới <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={newTeacherId}
-                  onChange={(e) => setNewTeacherId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border rounded-lg bg-white"
-                  required
-                >
-                  <option value="">-- Chọn giáo viên mới --</option>
-                  {teachers
-                    .filter((t: UserItem) => t.id !== enrollment.teacherId)
-                    .map((t: UserItem) => (
-                      <option key={t.id} value={t.id}>
-                        {t.fullName} ({t.email})
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Lý do thay đổi <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Ví dụ: Giáo viên bận lịch dài hạn, học viên đề xuất đổi…"
-                  value={changeTeacherReason}
-                  onChange={(e) => setChangeTeacherReason(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border rounded-lg bg-white"
-                  required
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setChangeTeacherDialogOpen(false)}
-                >
-                  Hủy
-                </Button>
-                <Button type="submit" disabled={changeTeacherMutation.isPending}>
-                  {changeTeacherMutation.isPending ? 'Đang cập nhật…' : 'Xác nhận đổi'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
       {/* 3. Gia hạn gói */}

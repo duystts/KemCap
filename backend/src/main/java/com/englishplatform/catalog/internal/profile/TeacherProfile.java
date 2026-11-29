@@ -22,6 +22,10 @@ public class TeacherProfile extends ProfileBase {
 
   private String certificates;
 
+  /** Link phòng họp ngoài (R-23); null = chưa cài. Đã kiểm {@code https://} ở service. */
+  @Column(name = "meeting_url", length = 500)
+  private String meetingUrl;
+
   protected TeacherProfile() {}
 
   public TeacherProfile(UUID userId) {
@@ -34,6 +38,10 @@ public class TeacherProfile extends ProfileBase {
     this.certificates = certificates;
   }
 
+  public void changeMeetingUrl(String meetingUrl) {
+    this.meetingUrl = meetingUrl;
+  }
+
   public String getBio() {
     return bio;
   }
@@ -44,5 +52,9 @@ public class TeacherProfile extends ProfileBase {
 
   public String getCertificates() {
     return certificates;
+  }
+
+  public String getMeetingUrl() {
+    return meetingUrl;
   }
 }

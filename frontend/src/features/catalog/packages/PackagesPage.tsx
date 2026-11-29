@@ -155,6 +155,14 @@ export default function PackagesPage() {
                       <span className="flex items-center gap-1.5 text-slate-500">Hạn sử dụng:</span>
                       <strong className="text-slate-800">{pkg.validityDays} ngày</strong>
                     </div>
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-slate-500">Tự đăng ký:</span>
+                      <strong
+                        className={pkg.openForSelfEnrollment ? 'text-primary' : 'text-slate-500'}
+                      >
+                        {pkg.openForSelfEnrollment ? 'Mở bán' : 'Không mở'}
+                      </strong>
+                    </div>
                   </div>
                 </div>
 

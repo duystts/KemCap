@@ -6,6 +6,7 @@ import type {
   LearningPathDto,
   RevisionItem,
 } from '@/lib/api/learning'
+import { preliminaryFor } from './tests-taking'
 
 let mockProficiencies: Record<string, ProficiencyDto> = {
   'user-student-1': {
@@ -123,7 +124,8 @@ export const learningHandlers = [
       history: [],
       needsConsulting: true,
     }
-    return HttpResponse.json(prof)
+    // 002 U6: khối "trình độ sơ bộ (test thử)" lấy từ mock tests-taking
+    return HttpResponse.json({ ...prof, preliminary: preliminaryFor(params.id as string) })
   }),
 
   http.post('*/api/v1/students/:id/assessments', async ({ params, request }) => {

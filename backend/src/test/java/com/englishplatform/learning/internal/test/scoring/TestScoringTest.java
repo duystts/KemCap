@@ -372,4 +372,65 @@ class TestScoringTest {
     selections.put(q2, Set.of(A));
     assertThat(score().score()).isEqualByComparingTo("0.3");
   }
+
+  /** T107 (U5): chấm lại sau khi có điểm tự luận và kiểm khoảng điểm chấm tay (FR-S18). */
+  @Nested
+  class Regrade {
+
+    @Test
+    void gradingLastEssayClearsPendingAndSetsCefr() {
+      UUID q1 = single(Skill.WRITING, "1", A);
+      UUID e = essay(Skill.WRITING, "4");
+      selections.put(q1, Set.of(A));
+      ScoringResult before = score();
+      assertThat(skill(before, Skill.WRITING).pending()).isTrue();
+      assertThat(skill(before, Skill.WRITING).cefr()).isNull();
+      assertThat(before.pending()).isTrue();
+
+      essayPoints.put(e, dec("3"));
+      ScoringResult after = score();
+      SkillResult writing = skill(after, Skill.WRITING);
+      assertThat(writing.pending()).isFalse();
+      assertThat(writing.earned()).isEqualByComparingTo("4");
+      assertThat(writing.cefr()).isEqualTo(CefrLevel.C1); // 80 %
+      assertThat(after.pending()).isFalse();
+      assertThat(after.score10()).isEqualByComparingTo("8.0");
+    }
+
+    @Test
+    void overallCefrUpdatesAfterEssayIsGraded() {
+      UUID q1 = single(Skill.GRAMMAR_VOCAB, "1", A);
+      UUID e = essay(Skill.WRITING, "9");
+      selections.put(q1, Set.of(A));
+      assertThat(score().overallCefr()).isEqualTo(CefrLevel.C2); // chỉ câu đã chấm: 1/1
+
+      essayPoints.put(e, dec("0"));
+      assertThat(score().overallCefr()).isEqualTo(CefrLevel.A1); // 1/10
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 5", "5, 5", "2.5, 5", "0.01, 0.5"})
+    void pointsInsideRangeAreAccepted(String points, String max) {
+      TestScoring.requirePointsInRange(dec(points), dec(max));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-0.01, 5", "5.01, 5", "6, 5", "-1, 1"})
+    void pointsOutsideRangeAreRejected(String points, String max) {
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () -> TestScoring.requirePointsInRange(dec(points), dec(max)))
+          .isInstanceOfSatisfying(
+              com.englishplatform.shared.web.BusinessException.class,
+              ex ->
+                  assertThat(ex.code())
+                      .isEqualTo(com.englishplatform.shared.web.ErrorCode.POINTS_OUT_OF_RANGE));
+    }
+
+    @Test
+    void nullPointsAreRejected() {
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () -> TestScoring.requirePointsInRange(null, dec("5")))
+          .isInstanceOf(com.englishplatform.shared.web.BusinessException.class);
+    }
+  }
 }

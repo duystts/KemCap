@@ -39,7 +39,7 @@ export default function ClassroomPage() {
   // tầm trung). Đợi trang vẽ xong khung phòng học rồi mới kết nối, để học viên không nhìn màn hình trống.
   const [readyToConnect, setReadyToConnect] = useState(false)
   useEffect(() => {
-    if (!joinInfo) return
+    if (!joinInfo || joinInfo.kind !== 'EMBEDDED') return
     let timer: ReturnType<typeof setTimeout> | undefined
     const frame = requestAnimationFrame(() => {
       timer = setTimeout(() => setReadyToConnect(true), 0)
@@ -80,6 +80,59 @@ export default function ClassroomPage() {
         <h2 className="text-xl">Không vào được phòng học</h2>
         <p className="text-sm text-slate-300 max-w-md mt-2 mb-6">{errorMessage(error)}</p>
         <Button onClick={() => navigate(schedulePath)}>Quay lại lịch học</Button>
+      </div>
+    )
+  }
+
+  const outcomeDialog = id && (
+    <SessionOutcomeDialog
+      sessionId={id}
+      open={outcomeDialogOpen}
+      onClose={() => {
+        setOutcomeDialogOpen(false)
+        navigate(schedulePath)
+      }}
+      onSuccess={() => navigate(schedulePath)}
+    />
+  )
+
+  // Link phòng họp ngoài (R-23): mở ở thẻ mới, không cho trang họp truy cập lại cửa sổ này (NFR-SEC-15)
+  if (joinInfo.kind === 'EXTERNAL') {
+    return (
+      <div className="fixed-palette h-dvh w-screen bg-slate-950 text-white flex flex-col items-center justify-center p-4 text-center">
+        <h2 className="text-xl">Lớp học trực tuyến 1-1</h2>
+        <p className="text-sm text-slate-300 max-w-md mt-2 mb-6">
+          Buổi học diễn ra trên phòng họp của giáo viên. Bấm nút dưới đây để mở phòng ở thẻ mới.
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button
+            disabled={!joinInfo.url.startsWith('https://')}
+            onClick={() => {
+              // phòng thủ thêm lớp: backend đã kiểm https:// khi lưu (NFR-SEC-15)
+              if (joinInfo.url.startsWith('https://'))
+                window.open(joinInfo.url, '_blank', 'noopener,noreferrer')
+            }}
+          >
+            Mở phòng học
+          </Button>
+          {isTeacher && (
+            <Button
+              variant="outline"
+              className="text-slate-900"
+              onClick={() => setOutcomeDialogOpen(true)}
+            >
+              Chốt kết quả buổi học
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            className="text-slate-900"
+            onClick={() => navigate(schedulePath)}
+          >
+            Quay lại lịch học
+          </Button>
+        </div>
+        {outcomeDialog}
       </div>
     )
   }
@@ -132,17 +185,7 @@ export default function ClassroomPage() {
         </LiveKitRoom>
       </div>
 
-      {id && (
-        <SessionOutcomeDialog
-          sessionId={id}
-          open={outcomeDialogOpen}
-          onClose={() => {
-            setOutcomeDialogOpen(false)
-            navigate(schedulePath)
-          }}
-          onSuccess={() => navigate(schedulePath)}
-        />
-      )}
+      {outcomeDialog}
     </div>
   )
 }

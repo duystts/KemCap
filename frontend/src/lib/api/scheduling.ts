@@ -77,11 +77,13 @@ export interface CancelPreview {
   cutoffAt: string // ISO Instant string
 }
 
-export interface JoinInfo {
-  roomName: string
-  token: string
-  serverUrl: string
-}
+/**
+ * Lối vào phòng học (FR-012, R-23). `EMBEDDED`: phòng LiveKit trên website (`serverUrl`, `token`,
+ * `roomName`). `EXTERNAL`: link phòng họp ngoài của giáo viên (`url`), mở ở thẻ mới.
+ */
+export type JoinInfo =
+  | { kind: 'EMBEDDED'; serverUrl: string; token: string; roomName: string; url?: null }
+  | { kind: 'EXTERNAL'; url: string; serverUrl?: null; token?: null; roomName?: null }
 
 export interface EnrollmentItem {
   id: string

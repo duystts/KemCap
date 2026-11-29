@@ -3,7 +3,7 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ApiError } from '@/lib/api/client'
-import { getTest, getTestDraft, publishTest, saveTestDraft } from '@/lib/api/tests'
+import { getTest, getTestDraft, listTestTopics, publishTest, saveTestDraft } from '@/lib/api/tests'
 import type { TestDetail, TestDraft, ValidationIssue } from '@/lib/api/types'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -18,7 +18,9 @@ import {
   editorReducer,
   groupLabel,
   initialEditorState,
+  levelCounts,
   skillTotals,
+  topicCounts,
   toDraft,
   type AddKind,
   type EditorDraft,
@@ -26,8 +28,9 @@ import {
 } from './editorReducer'
 import { GroupEditor, QuestionEditor } from './QuestionEditors'
 import { PublishIssuesPanel } from './PublishIssuesPanel'
-import { SkillTotalsBar } from './SkillTotalsBar'
+import { LabelTotalsBar, SkillTotalsBar } from './SkillTotalsBar'
 import { SortableList } from './SortableQuestionList'
+import { TopicsContext } from './topicsContext'
 import { useAutosave, type AutosaveStatus } from './useAutosave'
 
 const ADD_BUTTONS: [AddKind, string][] = [
@@ -126,6 +129,11 @@ function Editor({
   }, [state.undo])
 
   const totals = useMemo(() => skillTotals(draft), [draft])
+  const levels = useMemo(() => levelCounts(draft), [draft])
+  const topicTotals = useMemo(() => topicCounts(draft), [draft])
+  // Mọi chủ đề (kể cả ngừng dùng) để câu cũ hiện đúng tên; ô chọn chỉ cho thêm chủ đề đang dùng
+  const topicsQuery = useQuery({ queryKey: ['test-topics'], queryFn: () => listTestTopics() })
+  const topics = useMemo(() => topicsQuery.data ?? [], [topicsQuery.data])
   const questionCount = draft.groups.reduce((n, g) => n + g.questions.length, 0)
   const lastUndo = state.undo[state.undo.length - 1]
   const showsCefr = detail.purpose !== 'TEACHING'
@@ -192,161 +200,164 @@ function Editor({
 
   return (
     <IssuesContext.Provider value={issues}>
-      <div className="mx-auto max-w-5xl space-y-5 pb-24">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <Link to={`${base}/tests`} className="text-sm text-muted-foreground hover:underline">
-              Thư viện bài kiểm tra
-            </Link>
-            <h1 className="font-serif text-2xl font-semibold">{detail.title}</h1>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <TopicsContext.Provider value={topics}>
+        <div className="mx-auto max-w-5xl space-y-5 pb-24">
+          <header className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <Link to={`${base}/tests`} className="text-sm text-muted-foreground hover:underline">
+                Thư viện bài kiểm tra
+              </Link>
+              <h1 className="font-serif text-2xl font-semibold">{detail.title}</h1>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span
+                  className={cn(
+                    'rounded-full px-2.5 py-0.5 font-medium',
+                    STATUS_CLASS[detail.status],
+                  )}
+                >
+                  {STATUS_LABEL[detail.status]}
+                </span>
+                <span>{PURPOSE_LABEL[detail.purpose]}</span>
+                {draftVersion && <span>Đang soạn phiên bản {draftVersion}</span>}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <span
+                role="status"
+                aria-label="Trạng thái lưu"
                 className={cn(
-                  'rounded-full px-2.5 py-0.5 font-medium',
-                  STATUS_CLASS[detail.status],
+                  'text-sm',
+                  autosave.status === 'error' ? 'text-destructive' : 'text-muted-foreground',
                 )}
               >
-                {STATUS_LABEL[detail.status]}
+                {SAVE_TEXT[autosave.status]}
               </span>
-              <span>{PURPOSE_LABEL[detail.purpose]}</span>
-              {draftVersion && <span>Đang soạn phiên bản {draftVersion}</span>}
+              {lastUndo && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => dispatch({ type: 'UNDO' })}
+                  title={`Hoàn tác xóa ${lastUndo.label}`}
+                >
+                  Hoàn tác
+                </Button>
+              )}
+              <Button type="button" variant="outline" onClick={() => void onPreview()}>
+                Xem trước
+              </Button>
+              <Button type="button" onClick={() => void onPublish()} disabled={publishing}>
+                {publishing ? 'Đang xuất bản…' : 'Xuất bản'}
+              </Button>
+            </div>
+          </header>
+
+          <div className="sticky top-0 z-20 space-y-2 rounded-xl border border-border bg-slate-50/95 p-3 shadow-sm backdrop-blur">
+            <SkillTotalsBar totals={totals} questionCount={questionCount} />
+            <LabelTotalsBar levels={levels} topics={topicTotals} catalog={topics} />
+            <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Thêm câu">
+              <span className="text-sm font-medium">Thêm câu:</span>
+              {ADD_BUTTONS.map(([kind, label]) => (
+                <Button
+                  key={kind}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => dispatch({ type: 'ADD_ITEM', kind })}
+                >
+                  {label}
+                </Button>
+              ))}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              role="status"
-              aria-label="Trạng thái lưu"
-              className={cn(
-                'text-sm',
-                autosave.status === 'error' ? 'text-destructive' : 'text-muted-foreground',
-              )}
-            >
-              {SAVE_TEXT[autosave.status]}
-            </span>
-            {lastUndo && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => dispatch({ type: 'UNDO' })}
-                title={`Hoàn tác xóa ${lastUndo.label}`}
-              >
-                Hoàn tác
-              </Button>
-            )}
-            <Button type="button" variant="outline" onClick={() => void onPreview()}>
-              Xem trước
-            </Button>
-            <Button type="button" onClick={() => void onPublish()} disabled={publishing}>
-              {publishing ? 'Đang xuất bản…' : 'Xuất bản'}
-            </Button>
-          </div>
-        </header>
 
-        <div className="sticky top-0 z-20 space-y-2 rounded-xl border border-border bg-slate-50/95 p-3 shadow-sm backdrop-blur">
-          <SkillTotalsBar totals={totals} questionCount={questionCount} />
-          <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Thêm câu">
-            <span className="text-sm font-medium">Thêm câu:</span>
-            {ADD_BUTTONS.map(([kind, label]) => (
-              <Button
-                key={kind}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => dispatch({ type: 'ADD_ITEM', kind })}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        {showIssues && (
-          <PublishIssuesPanel
-            issues={issues}
-            draft={draft}
-            blocking={blocking}
-            onJump={(path) => focusPath(path)}
-            onClose={blocking ? undefined : () => setShowIssues(false)}
-          />
-        )}
-        {!showIssues && issues.length > 0 && (
-          <Button type="button" variant="link" size="sm" onClick={() => setShowIssues(true)}>
-            Xem {issues.length} chỗ cần sửa
-          </Button>
-        )}
-
-        <TestInfoCard
-          draft={draft}
-          showsCefr={showsCefr}
-          onChange={(patch) => dispatch({ type: 'UPDATE_META', patch })}
-        />
-
-        {draft.groups.length === 0 ? (
-          <div
-            data-path="groups"
-            tabIndex={-1}
-            className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
-          >
-            Bài chưa có câu nào. Bấm một nút ở thanh "Thêm câu" để bắt đầu.
-          </div>
-        ) : (
-          <div data-path="groups" tabIndex={-1}>
-            <SortableList
-              items={draft.groups}
-              getKey={(g) => g.key}
-              itemLabel={(i) => groupLabel(draft, i).toLowerCase()}
-              onMove={(from, to) => dispatch({ type: 'MOVE_GROUP', from, to })}
-              className="space-y-4"
-              renderItem={(group, gi, controls) => {
-                let first = 1
-                for (let i = 0; i < gi; i++) first += draft.groups[i].questions.length
-                return group.kind === 'SINGLE' ? (
-                  <div data-path={`groups[${gi}]`}>
-                    {group.questions.map((question, qi) => (
-                      <QuestionEditor
-                        key={question.key}
-                        question={question}
-                        path={`groups[${gi}].questions[${qi}]`}
-                        number={first + qi}
-                        dispatch={dispatch}
-                        controls={controls}
-                        autoFocus={state.focusKey === question.key}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <GroupEditor
-                    group={group}
-                    groupIndex={gi}
-                    label={groupLabel(draft, gi)}
-                    firstNumber={first}
-                    dispatch={dispatch}
-                    controls={controls}
-                    focusKey={state.focusKey}
-                  />
-                )
-              }}
+          {showIssues && (
+            <PublishIssuesPanel
+              issues={issues}
+              draft={draft}
+              blocking={blocking}
+              onJump={(path) => focusPath(path)}
+              onClose={blocking ? undefined : () => setShowIssues(false)}
             />
-          </div>
-        )}
-      </div>
-      <ConfirmDialog
-        open={blocker.state === 'blocked' && leaveFailed}
-        title="Còn thay đổi chưa lưu"
-        description="Bản nháp chưa lưu được lên máy chủ. Nếu rời trang bây giờ, các thay đổi gần nhất có thể mất."
-        confirmLabel="Rời trang"
-        cancelLabel="Ở lại"
-        destructive
-        onConfirm={() => {
-          setLeaveFailed(false)
-          blocker.proceed?.()
-        }}
-        onCancel={() => {
-          setLeaveFailed(false)
-          blocker.reset?.()
-        }}
-      />
+          )}
+          {!showIssues && issues.length > 0 && (
+            <Button type="button" variant="link" size="sm" onClick={() => setShowIssues(true)}>
+              Xem {issues.length} chỗ cần sửa
+            </Button>
+          )}
+
+          <TestInfoCard
+            draft={draft}
+            showsCefr={showsCefr}
+            onChange={(patch) => dispatch({ type: 'UPDATE_META', patch })}
+          />
+
+          {draft.groups.length === 0 ? (
+            <div
+              data-path="groups"
+              tabIndex={-1}
+              className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+            >
+              Bài chưa có câu nào. Bấm một nút ở thanh "Thêm câu" để bắt đầu.
+            </div>
+          ) : (
+            <div data-path="groups" tabIndex={-1}>
+              <SortableList
+                items={draft.groups}
+                getKey={(g) => g.key}
+                itemLabel={(i) => groupLabel(draft, i).toLowerCase()}
+                onMove={(from, to) => dispatch({ type: 'MOVE_GROUP', from, to })}
+                className="space-y-4"
+                renderItem={(group, gi, controls) => {
+                  let first = 1
+                  for (let i = 0; i < gi; i++) first += draft.groups[i].questions.length
+                  return group.kind === 'SINGLE' ? (
+                    <div data-path={`groups[${gi}]`}>
+                      {group.questions.map((question, qi) => (
+                        <QuestionEditor
+                          key={question.key}
+                          question={question}
+                          path={`groups[${gi}].questions[${qi}]`}
+                          number={first + qi}
+                          dispatch={dispatch}
+                          controls={controls}
+                          autoFocus={state.focusKey === question.key}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <GroupEditor
+                      group={group}
+                      groupIndex={gi}
+                      label={groupLabel(draft, gi)}
+                      firstNumber={first}
+                      dispatch={dispatch}
+                      controls={controls}
+                      focusKey={state.focusKey}
+                    />
+                  )
+                }}
+              />
+            </div>
+          )}
+        </div>
+        <ConfirmDialog
+          open={blocker.state === 'blocked' && leaveFailed}
+          title="Còn thay đổi chưa lưu"
+          description="Bản nháp chưa lưu được lên máy chủ. Nếu rời trang bây giờ, các thay đổi gần nhất có thể mất."
+          confirmLabel="Rời trang"
+          cancelLabel="Ở lại"
+          destructive
+          onConfirm={() => {
+            setLeaveFailed(false)
+            blocker.proceed?.()
+          }}
+          onCancel={() => {
+            setLeaveFailed(false)
+            blocker.reset?.()
+          }}
+        />
+      </TopicsContext.Provider>
     </IssuesContext.Provider>
   )
 }

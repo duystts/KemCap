@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import type { TestDetail, TestDraft } from '@/lib/api/types'
+import type { TestDetail, TestDraft, TestTopic } from '@/lib/api/types'
 import TestEditorPage from './TestEditorPage'
 
 vi.mock('@/app/AuthProvider', () => ({
@@ -57,6 +57,12 @@ const DRAFT: TestDraft = {
   ],
 }
 
+const TOPICS: TestTopic[] = [
+  { id: 'tp-gioi-tu', name: 'Giới từ', active: true },
+  { id: 'tp-qkd', name: 'Quá khứ đơn', active: true },
+  { id: 'tp-cu', name: 'Chủ đề cũ', active: false },
+]
+
 // Handler PUT mặc định: lần lưu khi rời trang (unmount) luôn có handler khớp (review U4 F6)
 const server = setupServer(
   http.get('*/api/v1/tests/t1', () => HttpResponse.json(DETAIL)),
@@ -64,6 +70,7 @@ const server = setupServer(
   http.put('*/api/v1/tests/t1/draft', () =>
     HttpResponse.json({ savedAt: '2026-11-19T00:00:02Z', issues: [] }),
   ),
+  http.get('*/api/v1/test-topics', () => HttpResponse.json(TOPICS)),
 )
 
 beforeAll(() => {
@@ -266,6 +273,111 @@ describe('TestEditorPage (S-US2.7, S-US2.9, NFR-UX-01)', () => {
     const again = (await screen.findByText('Còn thay đổi chưa lưu')).closest('dialog')!
     await user.click(within(again).getByRole('button', { name: 'Rời trang' }))
     expect(await screen.findByText('Trang thư viện')).toBeInTheDocument()
+  })
+
+  it('gán mức, loại kiến thức, chủ đề cho câu thì tự lưu kèm nhãn; thanh tổng đếm theo mức và chủ đề (S-US2.15)', async () => {
+    const saves: TestDraft[] = []
+    server.use(
+      http.put('*/api/v1/tests/t1/draft', async ({ request }) => {
+        saves.push((await request.json()) as TestDraft)
+        return HttpResponse.json({ savedAt: '2026-11-19T00:00:02Z', issues: [] })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    const card = await screen.findByRole('article', { name: 'Câu 1' })
+    const bar = screen.getByRole('region', { name: 'Số câu theo mức và chủ đề' })
+    expect(bar).toHaveTextContent('chưa có câu nào gán mức')
+    expect(bar).toHaveTextContent('Chưa gán mức: 1')
+
+    await user.selectOptions(within(card).getByLabelText('Mức CEFR'), 'B1')
+    await user.selectOptions(within(card).getByLabelText('Loại kiến thức'), 'Ngữ pháp')
+    const topicSelect = within(card).getByLabelText('Chủ đề')
+    // chủ đề ngừng dùng không có trong ô chọn
+    expect(within(topicSelect).queryByRole('option', { name: 'Chủ đề cũ' })).toBeNull()
+    await user.selectOptions(topicSelect, 'Giới từ')
+    await user.selectOptions(within(card).getByLabelText('Chủ đề'), 'Quá khứ đơn')
+
+    const chosen = within(card).getByRole('list', { name: 'Chủ đề của câu 1' })
+    expect(
+      within(chosen)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Giới từBỏ', 'Quá khứ đơnBỏ'])
+    expect(bar).toHaveTextContent('B1: 1')
+    expect(bar).toHaveTextContent('Giới từ: 1')
+    expect(bar).toHaveTextContent('Quá khứ đơn: 1')
+
+    await user.click(
+      within(chosen).getByRole('button', { name: 'Bỏ chủ đề Quá khứ đơn khỏi câu 1' }),
+    )
+    expect(bar).not.toHaveTextContent('Quá khứ đơn')
+
+    await waitFor(
+      () => {
+        const q = saves.at(-1)?.groups[0].questions[0]
+        expect([q?.level, q?.knowledge, q?.topicIds]).toEqual(['B1', 'GRAMMAR', ['tp-gioi-tu']])
+      },
+      { timeout: 4000 },
+    )
+  }, 10_000)
+
+  it('câu đang gắn chủ đề đã ngừng dùng vẫn hiện tên kèm "(ngừng dùng)"', async () => {
+    server.use(
+      http.get('*/api/v1/tests/t1/draft', () =>
+        HttpResponse.json({
+          ...DRAFT,
+          groups: [
+            {
+              ...DRAFT.groups[0],
+              questions: [{ ...DRAFT.groups[0].questions[0], level: 'A2', topicIds: ['tp-cu'] }],
+            },
+          ],
+        }),
+      ),
+    )
+    renderPage()
+    const card = await screen.findByRole('article', { name: 'Câu 1' })
+    expect(
+      await within(card).findByText('Chủ đề cũ (ngừng dùng)', undefined, { timeout: 2000 }),
+    ).toBeInTheDocument()
+    expect(within(card).getByLabelText('Mức CEFR')).toHaveValue('A2')
+  })
+
+  it('xuất bản bị chặn vì thiếu nhãn: lỗi mới hiện tiếng Việt và nhảy tới ô nhãn', async () => {
+    server.use(
+      http.post('*/api/v1/tests/t1/publish', () =>
+        HttpResponse.json(
+          {
+            status: 422,
+            code: 'TEST_INVALID',
+            detail: 'Bài kiểm tra còn lỗi',
+            issues: [
+              {
+                path: 'groups[0].questions[0].level',
+                code: 'QUESTION_LEVEL_MISSING',
+                message: 'Câu hỏi chưa gán mức CEFR',
+              },
+              {
+                path: 'groups[0].questions[0].topicIds',
+                code: 'QUESTION_TOPIC_MISSING',
+                message: 'Câu hỏi chưa gắn chủ đề nào',
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    const card = await screen.findByRole('article', { name: 'Câu 1' })
+    await user.click(screen.getByRole('button', { name: 'Xuất bản' }))
+    const panel = await screen.findByRole('region', { name: /Chưa xuất bản được: còn 2 lỗi/ })
+    await user.click(within(panel).getByRole('button', { name: /Câu 1: Câu hỏi chưa gắn chủ đề/ }))
+    expect(document.activeElement).toBe(within(card).getByLabelText('Chủ đề'))
+    expect(within(card).getByLabelText('Mức CEFR')).toHaveAttribute('aria-invalid', 'true')
+    expect(within(card).getAllByText('Câu hỏi chưa gán mức CEFR').length).toBeGreaterThan(0)
   })
 
   it('rời trang khi đã lưu hết thì không hỏi (F3)', async () => {

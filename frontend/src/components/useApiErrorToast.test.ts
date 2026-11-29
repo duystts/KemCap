@@ -35,6 +35,19 @@ describe('ERROR_MESSAGES', () => {
     expect(ERROR_MESSAGES[code]).not.toBe(code)
   })
 
+  // Mã lỗi mới 2026-11-25 (contracts, mục "Mã lỗi mới (2026-11-25)")
+  it.each(['TOPIC_NAME_TAKEN'])('%s (bổ sung 2026-11-25) có thông điệp tiếng Việt', (code) => {
+    expect(ERROR_MESSAGES[code]?.trim()).toBeTruthy()
+    expect(ERROR_MESSAGES[code]).not.toBe(code)
+  })
+
+  // bổ sung 2026-11-25 (contracts/rest-api.md, "Mã lỗi mới (2026-11-25)")
+  it('TEACHER_MISMATCH có thông điệp tiếng Việt', () => {
+    expect(ERROR_MESSAGES.TEACHER_MISMATCH?.trim()).toBeTruthy()
+    const error = new ApiError(409, 'TEACHER_MISMATCH', 'TEACHER_MISMATCH')
+    expect(errorMessage(error)).toBe(ERROR_MESSAGES.TEACHER_MISMATCH)
+  })
+
   it('dùng bảng thông điệp khi server chỉ trả mã', () => {
     const error = new ApiError(429, 'RATE_LIMITED', 'RATE_LIMITED')
     expect(errorMessage(error)).toBe(ERROR_MESSAGES.RATE_LIMITED)

@@ -41,6 +41,9 @@ class EnrollmentApiIT extends ApiTestSupport {
   @Autowired JdbcTemplate jdbc;
   @Autowired PlatformTransactionManager txManager;
 
+  @Autowired
+  com.englishplatform.catalog.internal.enrollment.SelfEnrollmentService selfEnrollmentService;
+
   @Test
   void twoConcurrentReservationsOfLastSessionOnlyOneWins() throws Exception {
     UUID id = activeEnrollment(1);
@@ -184,6 +187,33 @@ class EnrollmentApiIT extends ApiTestSupport {
                       stale.changeTeacher(thirdTeacher.getId());
                     }))
         .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+  }
+
+  /** 002 FR-S23: ghi danh tự đăng ký chưa có giáo viên không kích hoạt được, DB cũng chặn. */
+  @Test
+  void selfEnrollmentWithoutTeacherCannotBeActivated() {
+    UserAccount student = activeAccount(Role.STUDENT);
+    UUID courseId =
+        courseService
+            .createCourse("Khóa " + UUID.randomUUID().toString().substring(0, 8), null)
+            .getId();
+    CourseService.PackageSpec spec = new CourseService.PackageSpec("Gói mở", 4, 45, 90, 500_000);
+    UUID pkg = courseService.createPackage(courseId, spec).getId();
+    courseService.updatePackage(
+        pkg, spec, com.englishplatform.catalog.internal.course.CatalogItemStatus.ACTIVE, true);
+    UUID id = selfEnrollmentService.create(student.getId(), pkg).getId();
+    assertThat(enrollmentApi.get(id).teacherId()).isNull();
+    assertThat(enrollmentApi.get(id).source()).isEqualTo(EnrollmentSource.SELF);
+
+    assertThatThrownBy(() -> inTx(() -> enrollmentApi.activateOnFirstPayment(id)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).code())
+        .isEqualTo(ErrorCode.ENROLLMENT_TEACHER_REQUIRED);
+    assertThat(enrollmentApi.get(id).status()).isEqualTo(EnrollmentStatus.PENDING_PAYMENT);
+    // CHECK enrollment_teacher_required_chk: không ghi danh nào ngoài chờ/hủy được trống giáo viên
+    assertThatThrownBy(
+            () -> jdbc.update("update enrollment set status = 'ACTIVE' where id = ?", id))
+        .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   // ---- helpers ----

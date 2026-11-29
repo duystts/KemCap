@@ -28,7 +28,8 @@ public class BillingReportService {
     this.enrollmentApi = enrollmentApi;
   }
 
-  public record ReceivableRow(Receivable receivable, boolean cancelled) {
+  /** {@code selfEnrolled}: ghi danh do học viên tự đăng ký (002 R-07, cột nguồn). */
+  public record ReceivableRow(Receivable receivable, boolean cancelled, boolean selfEnrolled) {
 
     boolean owes() {
       return !cancelled && receivable.debtVnd() > 0;
@@ -58,8 +59,12 @@ public class BillingReportService {
 
   private List<ReceivableRow> rows() {
     Set<java.util.UUID> cancelled = enrollmentApi.findCancelledIds();
+    Set<java.util.UUID> self = enrollmentApi.findSelfEnrollmentIds();
     return receivables.findAll().stream()
-        .map(r -> new ReceivableRow(r, cancelled.contains(r.getEnrollmentId())))
+        .map(
+            r ->
+                new ReceivableRow(
+                    r, cancelled.contains(r.getEnrollmentId()), self.contains(r.getEnrollmentId())))
         .toList();
   }
 }

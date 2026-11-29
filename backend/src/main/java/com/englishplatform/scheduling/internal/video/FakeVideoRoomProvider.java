@@ -13,7 +13,13 @@ class FakeVideoRoomProvider implements VideoRoomProvider {
 
   @Override
   public JoinInfo issueJoin(
-      UUID sessionId, UUID userId, String displayName, ParticipantRole role, Instant validUntil) {
-    return new JoinInfo("ws://fake-video.local", "fake-token-" + userId, "session-" + sessionId);
+      UUID sessionId,
+      UUID teacherId,
+      UUID userId,
+      String displayName,
+      ParticipantRole role,
+      Instant validUntil) {
+    return JoinInfo.embedded(
+        "ws://fake-video.local", "fake-token-" + userId, "session-" + sessionId);
   }
 }

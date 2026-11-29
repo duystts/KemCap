@@ -215,3 +215,30 @@ vì chỉ phụ thuộc US1. US5 (P3) ở bolt cuối.
 1. Có giữ phương án tách BE/FE thành unit riêng để hai agent chạy song song, hay một agent làm tuần tự (khi đó gộp U3+U4, U5+U6, tổng thời gian dài hơn nhưng ít bước nối API)?
 2. Có muốn đưa U7 lên B2 không? Chỉ được nếu bỏ phụ thuộc vào nhánh học viên tiềm năng của U2 (FE dùng MSW cho `student-status`), đổi lại B2 có 4 unit chạy song song và nhiều xung đột `catalog` hơn.
 3. 002 có mốc demo không? Nếu có, cần gắn ngày cho bolt và quyết định cắt gì nếu thiếu thời gian (ứng viên: U8 là P3; NFR Should).
+
+---
+
+## Bổ sung 2026-11-25 (sau góp ý giảng viên; hạn báo cáo cuối 2026-12-10)
+
+Ưu tiên đã duyệt: **P0** U12 (deploy, forward-headers), U10 (1 HV 1 GV + U2 F1), U11 (link phòng họp), U9 (nhãn câu hỏi) rồi U5/U6 có chẩn đoán · **P1** U7 · **P2** U8, Polish, 23 bug, feature 003.
+
+| Unit | Tên | Mục tiêu | Module / thư mục | Story | NFR | Ước lượng | Migration |
+|------|-----|----------|------------------|-------|-----|-----------|-----------|
+| U9 | Nhãn câu hỏi & chủ đề | Người soạn gán mức, loại kiến thức, chủ đề; giáo vụ quản lý chủ đề; xuất bản bài test đầu vào bắt buộc đủ nhãn; nạp từ vựng CEFR-J; seed nhãn cho bài demo | BE `learning/internal/test/authoring`, mới `topic/`, `vocab/` · FE `features/tests/authoring`, `features/admin/tests/topics` | S-US2.15, S-US2.16 | REL-06, SEC-01, MAINT-02/03 | M (BE 2 + FE 2) | `V202611251010–1019` |
+| U10 | Một học viên một giáo viên + sửa U2 F1 | Bất biến 1 GV, đổi giáo viên theo học viên; chặn kích hoạt lại tài khoản SELF chưa xác thực/chưa có đồng ý | BE `catalog/internal/enrollment`, `identity/internal/UserAdminService` · FE `features/catalog/enrollments`, `features/admin/students` | S-US4.8, S-US1.6 | REL-12, SEC-01, SEC-07 | S (BE 1,5 + FE 0,5) | `V202611251020–1029` |
+| U11 | Link phòng họp | `teacher_profile.meeting_url`, adapter `external-link`, FE mở thẻ mới | BE `catalog` (hồ sơ GV, `TeacherDirectory`), `scheduling/internal/video`, `JoinService` · FE `features/classroom`, hồ sơ giáo viên | S-001.12 | SEC-15, PORT (const II) | S (BE 1 + FE 0,5) | `V202611251030–1039` |
+| U12 | Vận hành thật | forward-headers, chính sách `/policy`, deploy VPS, k6 200 người dùng, phiên thử UX với thành viên nhóm | `deploy/`, `application.yml`, `frontend/src/features/legal` | — | SEC-13, SCAL-01, COST-01, UX-01/02 | M (2–3, gồm thời gian người dùng thuê VPS) | — |
+
+**Thay đổi phạm vi unit cũ**:
+- **U5** thêm: `Diagnosis` (hàm thuần, test trước), bảng `test_attempt_knowledge`, `test_attempt_topic`, `attempt_unknown_word`, cột `vocab_level` trong migration `1230`; endpoint đánh dấu từ; `diagnosis` trong kết quả và `preliminary`; ẩn danh hóa từ đã đánh dấu. Phụ thuộc thêm **U9**.
+- **U6** thêm: `WordMarker` dùng chung (trang làm bài + trang kết quả), phần "Chẩn đoán" ở trang kết quả và hồ sơ năng lực. Phụ thuộc thêm **U9** (FE).
+- **U7** sửa: tự ghi danh nhận giáo viên hiện tại; phân công theo học viên. Phụ thuộc thêm **U10**.
+
+**DAG bổ sung**: U3 → U9 → U5; U4 → U9 (FE) → U6; U10 → U7; U11, U12 không phụ thuộc unit 002 nào (U12 deploy sau khi P0 code merge).
+
+| Bolt | Units | Điều kiện xong |
+|------|-------|----------------|
+| B3a | U9, U10, U11, U12 (phần cấu hình + chính sách) | CI xanh + review; matrix đủ dòng mới |
+| B3b | U5, U6 (có chẩn đoán) · U12 deploy lần 1 | Playwright "đăng ký → test → chẩn đoán" trên bản deploy; k6 200 VU |
+| B4 | U7 | như B3 cũ |
+| B5 | U8, Polish (T207–T213), bug, feature 003 (spec riêng) | `verify --all` |

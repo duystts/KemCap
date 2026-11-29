@@ -88,7 +88,7 @@ app:
   mail:
     from: ${MAIL_FROM:no-reply@english.local}
   providers:
-    video: ${VIDEO_PROVIDER:livekit}   # fake | livekit
+    video: ${VIDEO_PROVIDER:livekit}   # fake | livekit | external-link (R-23)
     email: ${EMAIL_PROVIDER:smtp}      # fake | smtp
     storage: ${STORAGE_PROVIDER:local} # fake | local
   storage:
@@ -98,6 +98,12 @@ app:
     email-verify-ttl: PT24H
   placement:
     retake-days: 30
+    # chẩn đoán theo nhãn câu hỏi (FR-S17, FR-S31, R-20, R-21); chỉ đổi qua cấu hình triển khai
+    diagnosis:
+      level-pass-ratio: 0.70   # đạt một mức CEFR khi đúng ≥ 70 % ở mức đó và mọi mức thấp hơn
+      weak-topic-ratio: 0.50   # chủ đề yếu khi sai ≥ 50 % …
+      min-questions: 2         # … trên ít nhất 2 câu đã chấm
+      vocab-known-ratio: 0.90  # mức từ vựng: không đánh dấu ≥ 90 % số từ đã gặp ở mức đó
   enrollment:
     payment-instructions: >-
       Chuyển khoản tới tài khoản 0123456789, Ngân hàng ABC, chủ tài khoản Trung tâm English 1-1.
@@ -120,7 +126,7 @@ app:
     api-key: ${LIVEKIT_API_KEY:}
     api-secret: ${LIVEKIT_API_SECRET:}
   privacy:
-    policy-version: ${POLICY_VERSION:2026-11}  # đổi giá trị → mọi người dùng phải đồng ý lại (FR-030)
+    policy-version: ${POLICY_VERSION:2026-12}  # đổi giá trị → mọi người dùng phải đồng ý lại (FR-030)
     guardian-consent-under-age: 16              # chờ pháp lý trung tâm xác nhận
   jobs:
     initial-delay: PT30S

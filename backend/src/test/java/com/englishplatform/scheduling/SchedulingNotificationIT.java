@@ -126,6 +126,64 @@ class SchedulingNotificationIT extends SchedulingTestSupport {
     assertThat(toStudent).hasSize(1);
     assertThat(toStudent.get(0).subject()).isEqualTo("Đổi giáo viên phụ trách");
     assertThat(toStudent.get(0).html()).contains("Các buổi đã đặt với giáo viên cũ đã được hủy");
+    for (TestUser u : List.of(s.student(), s.teacher(), newTeacher)) {
+      assertThat(reassignNotices(u.id())).as("in-app %s", u.role()).isEqualTo(1);
+      assertThat(reassignDispatches(u.id())).as("dispatch %s", u.role()).isEqualTo(1);
+      assertThat(to(u.email())).as("email %s", u.role()).hasSize(1);
+    }
+  }
+
+  /**
+   * T243: đổi giáo viên theo học viên có 2 gói → mỗi người nhận (học viên, GV cũ, GV mới) đúng một
+   * thông báo trong hệ thống và một email cho lần đổi này, liệt kê gói và buổi đã hủy; không có
+   * email hủy từng buổi.
+   */
+  @Test
+  void studentLevelTeacherChangeSendsExactlyOneNoticePerRecipient() throws Exception {
+    Setup s = setup(6);
+    UUID second = enroll(s.student().id(), s.teacher().id(), s.admin().id(), 4);
+    UUID first1 = bookOk(s.student(), s.enrollmentId(), at(2, 10, 0));
+    UUID first2 = bookOk(s.student(), s.enrollmentId(), at(3, 10, 0));
+    UUID second1 = bookOk(s.student(), second, at(4, 10, 0));
+    TestUser newTeacher = user(Role.TEACHER);
+    awaitEmails(s.student().email(), 3);
+    awaitEmails(s.teacher().email(), 3);
+    emailSender.clear();
+
+    call(
+            put("/api/v1/students/" + s.student().id() + "/teacher"),
+            s.admin(),
+            "{\"teacherId\":\"" + newTeacher.id() + "\",\"reason\":\"GV nghỉ dài hạn\"}")
+        .andExpect(status().isOk());
+
+    for (TestUser u : List.of(s.student(), s.teacher(), newTeacher)) {
+      await()
+          .atMost(Duration.ofSeconds(10))
+          .untilAsserted(() -> assertThat(reassignNotices(u.id())).isEqualTo(1));
+    }
+    awaitEmails(s.student().email(), 1);
+    awaitEmails(s.teacher().email(), 1);
+    awaitEmails(newTeacher.email(), 1);
+    Thread.sleep(800); // chờ thêm: nếu còn listener phát trùng thì lộ ra ở đây
+
+    for (TestUser u : List.of(s.student(), s.teacher(), newTeacher)) {
+      assertThat(reassignNotices(u.id())).as("in-app %s", u.role()).isEqualTo(1);
+      assertThat(reassignDispatches(u.id())).as("dispatch %s", u.role()).isEqualTo(1);
+      assertThat(to(u.email())).as("email %s", u.role()).hasSize(1);
+    }
+    assertThat(List.of(first1, first2, second1))
+        .allMatch(
+            id ->
+                sessions.findById(id).orElseThrow().getStatus() == SessionStatus.CANCELLED_SYSTEM);
+    assertThat(enrollment(s.enrollmentId()).sessionsReserved()).isZero();
+    assertThat(enrollment(second).sessionsReserved()).isZero();
+    // không có email hủy từng buổi
+    assertThat(emailSender.sent())
+        .extracting(EmailMessage::subject)
+        .noneMatch(subject -> subject.startsWith("Buổi học lúc"));
+    String html = to(s.student().email()).get(0).html();
+    assertThat(html).contains("Các buổi đã đặt với giáo viên cũ đã được hủy");
+    assertThat(html.split("<li", -1)).hasSizeGreaterThanOrEqualTo(1 + 3 + 2); // 3 buổi + 2 gói
   }
 
   @Test
@@ -196,6 +254,20 @@ class SchedulingNotificationIT extends SchedulingTestSupport {
     assertThat(to(s.teacher().email()))
         .extracting(EmailMessage::subject)
         .noneMatch(subject -> subject.startsWith("Xác nhận buổi học"));
+  }
+
+  private long reassignNotices(UUID userId) {
+    return jdbc.queryForObject(
+        "select count(*) from notification where user_id = ? and type = 'TEACHER_REASSIGNED'",
+        Long.class,
+        userId);
+  }
+
+  private long reassignDispatches(UUID userId) {
+    return jdbc.queryForObject(
+        "select count(*) from notification_dispatch where user_id = ?"
+            + " and dedupe_key like '%:teacher-change:%'",
+        Long.class, userId);
   }
 
   private void awaitEmails(String email, int count) {

@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useAuth } from '@/app/AuthProvider'
-import { fetchEnrollments, type EnrollmentDetail } from '@/lib/api/catalog'
+import { fetchEnrollments, getStudentStatus, type EnrollmentDetail } from '@/lib/api/catalog'
 import { fetchStatement, PAYMENT_METHOD_LABEL } from '@/lib/api/billing'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Card, CardContent } from '@/components/ui/card'
+import { SelfEnrollmentActions } from '@/features/prospect/SelfEnrollmentActions'
 
 // Cùng ngưỡng với job nhắc gia hạn (app.reminders.renewal-low-sessions, renewal-expiring-days)
 const RENEWAL_LOW_SESSIONS = 2
@@ -99,6 +100,24 @@ function PaymentSummary({ enrollmentId }: { enrollmentId: string }) {
   )
 }
 
+/**
+ * Gói tự đăng ký đang chờ thanh toán: hướng dẫn thanh toán và nút hủy, cho cả học viên không còn là
+ * "tiềm năng" (không thấy trang chào) — review U7 F4.
+ */
+function SelfPendingActions({ enrollmentId }: { enrollmentId: string }) {
+  const status = useQuery({ queryKey: ['student-status'], queryFn: getStudentStatus })
+  const name =
+    status.data?.pendingSelfEnrollmentId === enrollmentId ? status.data.pendingPackageName : null
+  return (
+    <div className="mt-3 rounded-lg border border-amber-200 p-3">
+      <SelfEnrollmentActions
+        enrollmentId={enrollmentId}
+        packageName={name ?? 'Gói học tự đăng ký'}
+      />
+    </div>
+  )
+}
+
 export default function StudentPackagesPage() {
   const { me } = useAuth()
   const studentId = me?.id || ''
@@ -165,6 +184,9 @@ export default function StudentPackagesPage() {
                     <p className="mt-3 p-3 rounded-lg bg-slate-50 border text-xs text-slate-700">
                       Gói sẽ được kích hoạt sau khi giáo vụ ghi nhận thanh toán đầu tiên.
                     </p>
+                  )}
+                  {enr.status === 'PENDING_PAYMENT' && enr.source === 'SELF' && (
+                    <SelfPendingActions enrollmentId={enr.id} />
                   )}
 
                   <div className="grid grid-cols-3 gap-2 py-4 my-3 border-y text-center">

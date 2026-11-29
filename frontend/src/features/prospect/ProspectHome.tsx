@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useAuth } from '@/app/AuthProvider'
 import { Card } from '@/components/ui/card'
+import { SelfEnrollmentCard } from './SelfEnrollmentCard'
 
 const ENTRIES = [
   {
@@ -31,8 +32,7 @@ export default function ProspectHome() {
           Tài khoản của bạn đã sẵn sàng. Bắt đầu bằng một trong các bước dưới đây.
         </p>
       </div>
-      {/* U7: thẻ ghi danh tự đăng ký đang chờ thanh toán đặt ở đây */}
-      <div data-slot="pending-self-enrollment" />
+      <SelfEnrollmentCard />
       <div className="grid gap-4 sm:grid-cols-3">
         {ENTRIES.map((entry) => (
           <Link key={entry.to} to={entry.to} className="group block">

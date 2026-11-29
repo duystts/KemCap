@@ -46,7 +46,12 @@ class LiveKitVideoRoomProvider implements VideoRoomProvider {
 
   @Override
   public JoinInfo issueJoin(
-      UUID sessionId, UUID userId, String displayName, ParticipantRole role, Instant validUntil) {
+      UUID sessionId,
+      UUID teacherId,
+      UUID userId,
+      String displayName,
+      ParticipantRole role,
+      Instant validUntil) {
     String roomName = "session-" + sessionId;
     AccessToken token = new AccessToken(apiKey, apiSecret);
     token.setIdentity(userId.toString());
@@ -64,6 +69,6 @@ class LiveKitVideoRoomProvider implements VideoRoomProvider {
         new CanPublish(true),
         new CanSubscribe(true),
         new CanPublishData(true));
-    return new JoinInfo(serverUrl, token.toJwt(), roomName);
+    return JoinInfo.embedded(serverUrl, token.toJwt(), roomName);
   }
 }

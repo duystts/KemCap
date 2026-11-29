@@ -45,6 +45,23 @@ Các mục dưới đây do Claude tự chốt theo ủy quyền của người 
 - M-20: ngoài mức theo kỹ năng, có thêm **mức tổng tham khảo** tính từ tổng phần trăm các câu đã chấm, dùng cùng bảng ngưỡng.
 - M-21: vượt giới hạn số từ chỉ cảnh báo, không chặn nộp. Người chấm thấy số từ.
 
+### Session 2026-11-25 (sau góp ý của giảng viên ở buổi demo tiến độ)
+
+Người dùng chốt; thay thế các mục mâu thuẫn ở trên (M-20) và FR-S17, FR-S22, FR-S23 bản cũ.
+
+- Q: Một học viên có thể học nhiều giáo viên theo từng gói không? → A: Không. Mỗi học viên có **một giáo viên phụ trách duy nhất** cho mọi gói, không phân giáo viên theo giá gói, để chất lượng dạy đồng bộ và một người nắm toàn bộ tiến độ. Áp dụng cả cho ghi danh do giáo vụ tạo (sửa FR-006 của 001) và ghi danh tự đăng ký.
+- Q: Đánh giá trình độ và điểm yếu có dùng AI không? → A: Không dùng AI (chi phí token). Đánh giá theo luật dựa trên **nhãn của từng câu hỏi** do người soạn gán: mức CEFR của câu, loại kiến thức (Ngữ pháp: làm được nhờ cấu trúc dù không hiểu hết nghĩa / Từ vựng / Hiểu nghĩa: phải hiểu cả câu hoặc đoạn) và chủ đề (ví dụ giới từ, hiện tại hoàn thành, quá khứ đơn). Kết quả phải chỉ ra được học viên yếu ngữ pháp hay từ vựng và yếu ở chủ đề nào.
+- Q: Học viên đánh dấu từ không hiểu khi nào? → A: **Cả hai**: trong lúc làm bài và sau khi xem kết quả. Từ đánh dấu dùng để ước lượng mức từ vựng theo CEFR.
+- Q: Bài test đầu vào có bắt buộc gán nhãn mức cho mọi câu không? → A: Có, bắt buộc khi xuất bản bài có mục đích Test đầu vào (hoặc Cả hai). Bảng ngưỡng phần trăm chỉ còn là cách tính dự phòng cho bài Dạy học chưa gán mức.
+- Q: Lộ trình cá nhân có sinh tự động từ kết quả test không? → A: Có, nhưng ở **feature sau (003)**, theo luật, giáo viên duyệt. Feature này chỉ cần xuất kết quả chẩn đoán có cấu trúc đủ cho 003 dùng.
+
+### Session 2026-11-29 (sau review U8)
+
+Lead chốt theo review U8; làm rõ, không đổi phạm vi.
+
+- U8 (review F1): FR-S26 "điểm từng câu" với bài mục đích **Cả hai** được giao chỉ áp dụng cho **câu tự luận**. Câu trắc nghiệm của bài Cả hai không trả điểm từng câu cho học viên (như test đầu vào), vì biết câu nào đúng là suy ra được đáp án, trái M-2. Điểm theo kỹ năng và điểm thang 0–10 vẫn trả. Bài Dạy học giữ điểm từng câu.
+- U8 (review F4): người chấm câu tự luận của bài được giao là **giáo vụ hoặc giáo viên đang phụ trách học viên** (theo FR-S32, một giáo viên phụ trách), thay cho "người giao" ở M-3 và FR-S25. Đổi giáo viên thì giáo viên mới tiếp quản việc chấm. Hủy lần giao: giáo vụ, hoặc người giao khi còn phụ trách học viên.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Người ngoài tự tạo tài khoản và xác thực email (Priority: P1)
@@ -171,10 +188,10 @@ Giáo viên chọn một bài đã xuất bản trong thư viện (hoặc tự s
 
 - **FR-S07**: Giáo vụ MUST tạo, sửa, nhân bản, lưu nháp, xuất bản, gỡ xuất bản (không xóa vĩnh viễn bài đã có lượt làm) các bài kiểm tra trong thư viện chung. Giáo viên MUST tạo được bài riêng để giao cho học viên mình phụ trách, và dùng được mọi bài đã xuất bản trong thư viện chung. Chỉ giáo vụ đặt được một bài làm test đầu vào công khai.
 - **FR-S08**: Mỗi bài kiểm tra MUST có: tên, mô tả/hướng dẫn, thời gian làm bài (phút; tùy chọn với bài dạy học), danh sách phần và câu theo thứ tự, mục đích (Test đầu vào / Dạy học / Cả hai), trạng thái (Nháp / Đã xuất bản / Gỡ xuất bản), phiên bản.
-- **FR-S09**: Các loại câu MUST hỗ trợ: (a) trắc nghiệm một đáp án, 2–6 lựa chọn; (b) trắc nghiệm nhiều đáp án, 2–8 lựa chọn; (c) tự luận trả lời văn bản, có giới hạn số từ tùy chọn và hướng dẫn chấm (chỉ người chấm thấy); (d) nhóm câu nghe: một tệp âm thanh, số lần nghe tối đa tùy chọn, chứa các câu con loại (a), (b) hoặc (c). Mỗi câu có nội dung, kỹ năng (Nghe, Nói, Đọc, Viết, Ngữ pháp/Từ vựng), điểm (số dương), giải thích đáp án tùy chọn. Câu đọc hiểu dùng một đoạn văn chung cho nhiều câu con (nhóm câu đọc), tương tự nhóm câu nghe.
+- **FR-S09**: Các loại câu MUST hỗ trợ: (a) trắc nghiệm một đáp án, 2–6 lựa chọn; (b) trắc nghiệm nhiều đáp án, 2–8 lựa chọn; (c) tự luận trả lời văn bản, có giới hạn số từ tùy chọn và hướng dẫn chấm (chỉ người chấm thấy); (d) nhóm câu nghe: một tệp âm thanh, số lần nghe tối đa tùy chọn, chứa các câu con loại (a), (b) hoặc (c). Mỗi câu có nội dung, kỹ năng (Nghe, Nói, Đọc, Viết, Ngữ pháp/Từ vựng), điểm (số dương), giải thích đáp án tùy chọn, và **nhãn chẩn đoán** theo FR-S29. Câu đọc hiểu dùng một đoạn văn chung cho nhiều câu con (nhóm câu đọc), tương tự nhóm câu nghe.
 - **FR-S10**: Trắc nghiệm một đáp án: đúng thì được đủ điểm, sai được 0. Trắc nghiệm nhiều đáp án: chỉ được đủ điểm khi chọn đúng toàn bộ đáp án đúng và không chọn đáp án sai, còn lại 0. Hệ thống MUST tự chấm hai loại này ngay khi nộp; câu tự luận chờ chấm tay.
 - **FR-S11**: Trình soạn MUST hỗ trợ: thêm câu bằng một thao tác theo loại, sửa trực tiếp tại chỗ, kéo thả sắp xếp câu và lựa chọn, nhân bản câu, xóa câu (có hoàn tác trong phiên soạn), tự động lưu nháp, xem trước như người làm bài, kiểm tra lỗi trước khi xuất bản (FR-S12), và hiển thị tổng điểm theo kỹ năng trong lúc soạn. Thứ tự lựa chọn có thể đặt là xáo trộn khi làm bài.
-- **FR-S12**: Hệ thống MUST chặn xuất bản bài có lỗi và liệt kê từng lỗi: bài không có câu; câu thiếu nội dung, kỹ năng hoặc điểm; câu trắc nghiệm thiếu đáp án đúng, có lựa chọn trống hoặc trùng, hoặc số lựa chọn ngoài khoảng cho phép; câu một đáp án có nhiều hơn một đáp án đúng; nhóm nghe thiếu âm thanh hoặc không có câu con; nhóm đọc thiếu đoạn văn hoặc không có câu con; bài test đầu vào thiếu thời gian làm bài; bảng ngưỡng CEFR không tăng dần. Hệ thống MUST chặn gỡ xuất bản bài đang là test đầu vào công khai.
+- **FR-S12**: Hệ thống MUST chặn xuất bản bài có lỗi và liệt kê từng lỗi: bài không có câu; câu thiếu nội dung, kỹ năng hoặc điểm; câu trắc nghiệm thiếu đáp án đúng, có lựa chọn trống hoặc trùng, hoặc số lựa chọn ngoài khoảng cho phép; câu một đáp án có nhiều hơn một đáp án đúng; nhóm nghe thiếu âm thanh hoặc không có câu con; nhóm đọc thiếu đoạn văn hoặc không có câu con; bài test đầu vào thiếu thời gian làm bài; bài có mục đích Test đầu vào hoặc Cả hai có câu thiếu mức CEFR, loại kiến thức hoặc chủ đề (FR-S29); bảng ngưỡng CEFR không tăng dần. Hệ thống MUST chặn gỡ xuất bản bài đang là test đầu vào công khai.
 - **FR-S13**: Tệp âm thanh MUST là mp3, m4a, wav hoặc webm, mỗi tệp ≤ 20 MB (cùng giới hạn tệp của 001). Tệp được lưu qua dịch vụ lưu trữ tệp thay thế được bằng cấu hình (FR-029 của 001).
 - **FR-S14**: Mỗi lần xuất bản MUST tạo một phiên bản mới, cố định nội dung. Sửa bài đã xuất bản thì làm trên bản nháp mới, chỉ có hiệu lực khi xuất bản lại. Lượt làm, kết quả và việc chấm luôn gắn với đúng phiên bản đã làm. Test đầu vào công khai dùng phiên bản đã xuất bản mới nhất của bài được chọn.
 
@@ -182,7 +199,7 @@ Giáo viên chọn một bài đã xuất bản trong thư viện (hoặc tự s
 
 - **FR-S15**: Tại mỗi thời điểm có tối đa một bài (đã xuất bản, mục đích Test đầu vào) được đặt làm test đầu vào công khai. Học viên tiềm năng và học viên đang học MUST làm được bài này. Mỗi tài khoản được bắt đầu lượt mới khi lượt trước đã nộp và đã qua 30 ngày tính từ lúc nộp lượt test đầu vào gần nhất (mức mặc định, đổi được qua cấu hình triển khai; đổi bài công khai không đặt lại thời hạn). Giáo vụ MUST cho phép một tài khoản làm lại sớm được, mỗi lần cho phép dùng cho một lượt.
 - **FR-S16**: Lượt làm MUST lưu câu trả lời liên tục, giữ nguyên đồng hồ khi tải lại trang hoặc vào lại, tự nộp khi hết giờ, và chỉ có một lượt đang mở cho mỗi người với mỗi bài/lần giao. Thời gian được tính ở phía hệ thống, không theo đồng hồ máy người làm.
-- **FR-S17**: Với mỗi kỹ năng có câu trong bài, kết quả MUST gồm điểm đạt / điểm tối đa và mức CEFR quy đổi theo bảng ngưỡng phần trăm của bài. Mỗi bài test đầu vào có bảng ngưỡng mặc định (dưới 20% → A1, 20–39% → A2, 40–59% → B1, 60–74% → B2, 75–89% → C1, từ 90% → C2), người soạn sửa được. Kỹ năng còn câu tự luận chưa chấm hiển thị "Đang chờ chấm"; kỹ năng không có câu hiển thị "Chưa đánh giá". Kết quả MUST có thêm mức tổng tham khảo, quy từ tổng phần trăm các câu đã chấm theo cùng bảng ngưỡng.
+- **FR-S17**: Với mỗi kỹ năng có câu trong bài, kết quả MUST gồm điểm đạt / điểm tối đa và mức CEFR. Bài test đầu vào tính mức theo **mức của câu** (FR-S29): mức của kỹ năng là mức cao nhất mà người làm đạt tỷ lệ đúng tối thiểu ở mức đó và mọi mức thấp hơn (ngưỡng mặc định 70%, đổi được qua cấu hình triển khai); không đạt ở A1 thì ghi "Dưới A1". Bài chưa gán mức cho mọi câu (chỉ có thể là bài Dạy học) dùng bảng ngưỡng phần trăm dự phòng (dưới 20% → A1, 20–39% → A2, 40–59% → B1, 60–74% → B2, 75–89% → C1, từ 90% → C2, người soạn sửa được). Kỹ năng còn câu tự luận chưa chấm hiển thị "Đang chờ chấm"; kỹ năng không có câu hiển thị "Chưa đánh giá". Kết quả MUST có thêm mức tổng tham khảo, tính theo cùng quy tắc trên tất cả câu đã chấm, và phần chẩn đoán theo FR-S31.
 - **FR-S18**: Câu tự luận của bài test đầu vào MUST được giáo vụ chấm, hoặc giáo viên được giáo vụ giao chấm (điểm từ 0 tới điểm tối đa của câu, kèm nhận xét tùy chọn). Người làm MUST nhận thông báo (email và trong hệ thống) khi kết quả hoàn tất.
 - **FR-S19**: Kết quả test thử MUST được ghi vào hồ sơ năng lực của học viên dưới dạng "trình độ sơ bộ (test thử)", có nguồn và ngày làm. Kết quả này không thay kiểm tra đầu vào chính thức do giáo viên phụ trách ghi (FR-016 của 001); khi có kiểm tra chính thức thì kiểm tra chính thức là nguồn chính. Giáo viên phụ trách xem được kết quả test thử và bài làm của học viên mình.
 - **FR-S20**: Người làm MUST thấy kết quả theo kỹ năng và câu trả lời của mình, nhưng không thấy đáp án đúng của bài test đầu vào (để giữ giá trị của đề).
@@ -190,8 +207,8 @@ Giáo viên chọn một bài đã xuất bản trong thư viện (hoặc tự s
 **Sau test: tư vấn hoặc đăng ký**
 
 - **FR-S21**: Học viên tiềm năng MUST gửi được yêu cầu tư vấn (số điện thoại bắt buộc nếu chưa có trong hồ sơ, khung giờ liên hệ mong muốn, ghi chú). Mỗi người chỉ có tối đa một yêu cầu đang mở (Mới hoặc Đã liên hệ). Học viên đang học cũng gửi được. Giáo vụ MUST nhận thông báo trong hệ thống và email, xem danh sách yêu cầu (lọc theo trạng thái Mới / Đã liên hệ / Đã đóng), cập nhật trạng thái kèm ghi chú, với người và thời điểm xử lý được ghi lại.
-- **FR-S22**: Học viên tiềm năng MUST tự đăng ký được một gói học đang mở bán. Hệ thống tạo ghi danh ở trạng thái "Chờ thanh toán", học phí bằng giá gói lúc đăng ký, chưa có giáo viên phụ trách, đánh dấu nguồn "Tự đăng ký", và hiển thị hướng dẫn thanh toán thủ công (nội dung lấy từ cấu hình triển khai). Giáo vụ MUST nhận thông báo. Mỗi học viên chỉ có tối đa một ghi danh tự đăng ký đang "Chờ thanh toán".
-- **FR-S23**: Giáo vụ MUST phân công được giáo viên phụ trách cho ghi danh tự đăng ký. Hệ thống MUST chặn ghi nhận thanh toán cho ghi danh chưa có giáo viên phụ trách, nên ghi danh chỉ chuyển "Đang dùng" khi đã có giáo viên và thanh toán đầu tiên. Quy tắc kích hoạt, công nợ và hạn sử dụng giữ nguyên như FR-024/FR-025 của 001. Học viên MUST tự hủy được ghi danh tự đăng ký khi chưa có thanh toán nào.
+- **FR-S22**: Học viên tiềm năng MUST tự đăng ký được một gói học đang mở bán. Hệ thống tạo ghi danh ở trạng thái "Chờ thanh toán", học phí bằng giá gói lúc đăng ký, giáo viên phụ trách là giáo viên hiện tại của học viên nếu đã có (FR-S32), ngược lại để trống, đánh dấu nguồn "Tự đăng ký", và hiển thị hướng dẫn thanh toán thủ công (nội dung lấy từ cấu hình triển khai). Giáo vụ MUST nhận thông báo. Mỗi học viên chỉ có tối đa một ghi danh tự đăng ký đang "Chờ thanh toán".
+- **FR-S23**: Giáo vụ MUST phân công được giáo viên phụ trách cho học viên có ghi danh tự đăng ký chưa có giáo viên (phân công theo học viên, FR-S32). Hệ thống MUST chặn ghi nhận thanh toán cho ghi danh chưa có giáo viên phụ trách, nên ghi danh chỉ chuyển "Đang dùng" khi đã có giáo viên và thanh toán đầu tiên. Quy tắc kích hoạt, công nợ và hạn sử dụng giữ nguyên như FR-024/FR-025 của 001. Học viên MUST tự hủy được ghi danh tự đăng ký khi chưa có thanh toán nào.
 - **FR-S24**: Giáo vụ MUST đánh dấu được mỗi gói học là "mở bán cho tự đăng ký" hay không. Chỉ gói đang mở bán mới hiện cho học viên tiềm năng, kèm khóa học, số buổi, thời lượng, thời hạn và giá.
 
 **Bài kiểm tra trong dạy học**
@@ -202,7 +219,14 @@ Giáo viên chọn một bài đã xuất bản trong thư viện (hoặc tự s
 **Phân quyền và dữ liệu**
 
 - **FR-S27**: Phân quyền MUST được kiểm tra ở hệ thống cho mọi thao tác. Học viên (tiềm năng hoặc đang học) chỉ thấy lượt làm, kết quả, yêu cầu và ghi danh của mình. Giáo viên chỉ thấy bài làm của học viên mình phụ trách và bài test đầu vào được giao chấm. Đáp án đúng và hướng dẫn chấm không bao giờ được gửi tới người làm khi lượt làm còn mở.
-- **FR-S28**: Ẩn danh hóa theo FR-031 của 001 MUST bao gồm cả câu trả lời tự luận, nhận xét chấm, yêu cầu tư vấn và thông tin đăng ký của học viên. Điểm số giữ ở dạng không định danh.
+- **FR-S28**: Ẩn danh hóa theo FR-031 của 001 MUST bao gồm cả câu trả lời tự luận, nhận xét chấm, yêu cầu tư vấn, thông tin đăng ký và các từ đã đánh dấu không hiểu của học viên. Điểm số và kết quả chẩn đoán giữ ở dạng không định danh.
+
+**Chẩn đoán điểm yếu (không dùng AI) và giáo viên phụ trách** *(Session 2026-11-25)*
+
+- **FR-S29**: Mỗi câu hỏi MUST có nhãn chẩn đoán do người soạn gán: (a) **mức CEFR** của câu (A1–C2); (b) **loại kiến thức**: Ngữ pháp (làm được nhờ nắm cấu trúc, không cần hiểu hết nghĩa), Từ vựng, hoặc Hiểu nghĩa (phải hiểu cả câu hoặc đoạn); (c) **một hoặc nhiều chủ đề** chọn từ danh mục chủ đề chung (ví dụ: giới từ, hiện tại hoàn thành, quá khứ đơn, câu điều kiện, từ vựng du lịch). Giáo vụ MUST quản lý được danh mục chủ đề (thêm, sửa tên, ngừng dùng; không xóa chủ đề đã được gán). Nhãn bắt buộc với bài Test đầu vào/Cả hai khi xuất bản (FR-S12), tùy chọn với bài Dạy học.
+- **FR-S30**: Người làm MUST đánh dấu được các từ mình không hiểu trong nội dung câu hỏi, lựa chọn và đoạn đọc, **cả trong lúc làm bài và sau khi xem kết quả**; bỏ đánh dấu được. Việc đánh dấu không ảnh hưởng điểm và không làm lộ đáp án. Hệ thống MUST xác định mức CEFR của từ theo danh sách từ vựng phân mức (nguồn miễn phí được phép dùng thương mại, có ghi nguồn); từ không có trong danh sách được tính là "trên B2" hoặc theo mức người soạn gán cho câu.
+- **FR-S31**: Kết quả bài test đầu vào MUST có phần chẩn đoán gồm: (a) tỷ lệ đúng theo loại kiến thức (Ngữ pháp / Từ vựng / Hiểu nghĩa); (b) danh sách **chủ đề yếu**: chủ đề có tỷ lệ sai từ ngưỡng (mặc định 50%, tối thiểu 2 câu) trở lên, sắp theo tỷ lệ sai, kèm số câu sai / tổng; (c) **mức từ vựng ước lượng**: mức cao nhất mà người làm không đánh dấu từ 90% trở lên số từ đã gặp ở mức đó (mặc định, đổi qua cấu hình), đối chiếu với tỷ lệ đúng câu Từ vựng; (d) danh sách từ đã đánh dấu, nhóm theo mức. Phần chẩn đoán MUST hiện cho người làm, giáo viên phụ trách và giáo vụ, được lưu có cấu trúc (FR-028 của 001) để dùng sinh lộ trình ở feature sau, và không chứa đáp án đúng.
+- **FR-S32**: Mỗi học viên MUST có tối đa **một giáo viên phụ trách** tại một thời điểm, dùng chung cho mọi ghi danh chưa hủy của học viên đó. Ghi danh mới (giáo vụ tạo hoặc tự đăng ký) tự nhận giáo viên hiện tại của học viên; giáo vụ không chọn được giáo viên khác cho riêng một ghi danh. Đổi giáo viên là đổi cho học viên, áp dụng cho mọi ghi danh chưa hủy, giữ lịch sử và quy tắc hủy buổi đã đặt của FR-006 (001).
 
 ### Key Entities *(include if feature involves data)*
 
@@ -211,7 +235,11 @@ Giáo viên chọn một bài đã xuất bản trong thư viện (hoặc tự s
 - **Bài kiểm tra (Test)**: tên, mô tả, mục đích, thời gian làm bài, bảng ngưỡng CEFR, trạng thái, người tạo, phạm vi (thư viện chung / riêng của giáo viên); có nhiều phiên bản.
 - **Phiên bản bài kiểm tra (Test version)**: bản cố định của nội dung bài lúc xuất bản; lượt làm gắn với phiên bản.
 - **Nhóm câu (Question group)**: đoạn nghe (tệp âm thanh, số lần nghe tối đa) hoặc đoạn đọc chung cho nhiều câu con.
-- **Câu hỏi (Question)**: loại, nội dung, các lựa chọn và đáp án đúng, kỹ năng, điểm, giải thích, hướng dẫn chấm, giới hạn số từ.
+- **Câu hỏi (Question)**: loại, nội dung, các lựa chọn và đáp án đúng, kỹ năng, điểm, giải thích, hướng dẫn chấm, giới hạn số từ, mức CEFR, loại kiến thức, các chủ đề.
+- **Chủ đề (Topic)**: tên, trạng thái (đang dùng / ngừng); danh mục chung do giáo vụ quản lý, gán cho câu hỏi.
+- **Từ vựng phân mức (Leveled word)**: từ, mức CEFR, nguồn danh sách.
+- **Từ đánh dấu không hiểu (Unknown word)**: lượt làm, câu hỏi, từ, mức CEFR, thời điểm đánh dấu (lúc làm / sau kết quả).
+- **Kết quả chẩn đoán**: tỷ lệ đúng theo loại kiến thức, chủ đề yếu, mức từ vựng ước lượng.
 - **Tệp âm thanh (Audio asset)**: tệp gắn với nhóm câu nghe, lưu qua dịch vụ lưu trữ tệp.
 - **Cài đặt test đầu vào công khai**: bài và phiên bản đang dùng, thời hạn làm lại.
 - **Lần giao bài (Test assignment)**: bài, học viên, người giao, hạn làm, có cho xem đáp án hay không.
@@ -220,7 +248,7 @@ Giáo viên chọn một bài đã xuất bản trong thư viện (hoặc tự s
 - **Kết quả theo kỹ năng**: điểm đạt/tối đa, mức CEFR (test đầu vào) hoặc thang 0–10 (dạy học).
 - **Yêu cầu tư vấn (Consultation request)**: học viên, số điện thoại, khung giờ, ghi chú, trạng thái, người xử lý, ghi chú xử lý.
 - **Gói học (mở rộng)**: cờ "mở bán cho tự đăng ký".
-- **Ghi danh (mở rộng)**: nguồn (Giáo vụ / Tự đăng ký); giáo viên phụ trách có thể trống khi đang "Chờ thanh toán".
+- **Ghi danh (mở rộng)**: nguồn (Giáo vụ / Tự đăng ký); giáo viên phụ trách có thể trống khi đang "Chờ thanh toán" và học viên chưa có giáo viên; mọi ghi danh chưa hủy của một học viên cùng một giáo viên (FR-S32).
 
 ## Success Criteria *(mandatory)*
 
@@ -234,12 +262,15 @@ Giáo viên chọn một bài đã xuất bản trong thư viện (hoặc tự s
 - **SC-S06**: 0 trường hợp mất câu trả lời đã nhập khi tải lại trang hoặc mất kết nối ngắn trong lúc làm bài.
 - **SC-S07**: Sau 3 tháng, ít nhất 30% học viên tiềm năng đã làm test gửi yêu cầu tư vấn hoặc đăng ký gói (đo sau ra mắt).
 - **SC-S08**: 100% yêu cầu tư vấn và ghi danh tự đăng ký hiển thị cho giáo vụ kèm thông báo trong vòng 1 phút sau khi gửi.
+- **SC-S09**: Với bài test đầu vào đã gán nhãn, 100% kết quả có phần chẩn đoán (loại kiến thức, chủ đề yếu, mức từ vựng) đúng khi đối chiếu tay với bảng tính trên cùng bài làm.
+- **SC-S10**: 0 học viên có hai ghi danh chưa hủy với hai giáo viên phụ trách khác nhau.
 
 ## Assumptions
 
 - Học viên tiềm năng là một trạng thái của tài khoản học viên, không phải vai trò mới; phân quyền vẫn theo 3 vai trò của 001.
 - Kỹ năng Nói không có loại câu ghi âm trong feature này (ghi âm trực tiếp vẫn là [GĐ2] như 001); bài chỉ đánh giá Nói nếu người soạn tự gắn kỹ năng Nói cho câu tự luận. Mặc định kết quả Nói là "Chưa đánh giá".
-- Chấm tự động bằng AI cho câu tự luận ngoài phạm vi; câu tự luận luôn chấm tay.
+- Chấm tự động bằng AI cho câu tự luận ngoài phạm vi; câu tự luận luôn chấm tay. Chẩn đoán điểm yếu (FR-S29–S31) dùng luật, không gọi dịch vụ AI.
+- Danh sách từ vựng phân mức mặc định là CEFR-J (phủ A1–B2, dùng miễn phí kể cả thương mại khi ghi nguồn; cần xác nhận lại điều khoản ở nguồn chính thức trước khi đưa lên bản thật).
 - Không có thanh toán trực tuyến; ghi danh tự đăng ký đi theo luồng ghi nhận thanh toán thủ công của 001.
 - Không có CAPTCHA trả phí; chống lạm dụng bằng giới hạn tần suất và bắt buộc xác thực email (chi phí 0 đồng).
 - Email xác thực dùng lại kênh gửi email hiện có (cùng cơ chế với đặt lại mật khẩu và lời mời).

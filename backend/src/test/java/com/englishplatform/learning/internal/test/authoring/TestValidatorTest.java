@@ -2,8 +2,10 @@ package com.englishplatform.learning.internal.test.authoring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.englishplatform.learning.internal.test.scoring.CefrLevel;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 class TestValidatorTest {
 
   private static final int[] DEFAULT_BANDS = {20, 40, 60, 75, 90};
+
+  private static final UUID TOPIC = UUID.randomUUID();
 
   private TestVersion version;
 
@@ -43,7 +47,7 @@ class TestValidatorTest {
     for (int i = 0; i < texts.length; i++) {
       q.addOption(texts[i], i == 0);
     }
-    return q;
+    return labelled(q);
   }
 
   private TestQuestion multiChoice(TestGroup group, int options) {
@@ -59,6 +63,12 @@ class TestValidatorTest {
     for (int i = 0; i < options; i++) {
       q.addOption("Lựa chọn " + i, i < 2);
     }
+    return labelled(q);
+  }
+
+  /** Nhãn chẩn đoán đủ (FR-S29). */
+  private static TestQuestion labelled(TestQuestion q) {
+    q.setLabels(CefrLevel.A2, Knowledge.GRAMMAR, Set.of(TOPIC));
     return q;
   }
 
@@ -81,15 +91,16 @@ class TestValidatorTest {
   void validTestHasNoIssues() {
     singleChoice(singleGroup(), "A", "B", "C");
     multiChoice(singleGroup(), 4);
-    singleGroup()
-        .addQuestion(
-            QuestionType.ESSAY,
-            "Viết đoạn văn",
-            Skill.WRITING,
-            BigDecimal.TEN,
-            null,
-            "Rubric",
-            150);
+    labelled(
+        singleGroup()
+            .addQuestion(
+                QuestionType.ESSAY,
+                "Viết đoạn văn",
+                Skill.WRITING,
+                BigDecimal.TEN,
+                null,
+                "Rubric",
+                150));
     TestGroup listening = version.addGroup(GroupKind.LISTENING, null, UUID.randomUUID(), 2);
     singleChoice(listening, "Yes", "No");
     TestGroup reading = version.addGroup(GroupKind.READING, "Đoạn văn", null, null);
@@ -270,5 +281,98 @@ class TestValidatorTest {
             "QUESTION_POINTS_INVALID",
             "CHOICE_NO_CORRECT",
             "CHOICE_OPTION_DUPLICATE");
+  }
+
+  // ---------------------------------------------------------------- nhãn chẩn đoán (FR-S29, U9)
+
+  private TestQuestion unlabelledEssay() {
+    return singleGroup()
+        .addQuestion(QuestionType.ESSAY, "Viết", Skill.WRITING, BigDecimal.ONE, null, null, null);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = TestPurpose.class,
+      names = {"PLACEMENT", "BOTH"})
+  void placementQuestionWithoutLabelsListsEachMissingLabel(TestPurpose purpose) {
+    singleChoice(singleGroup(), "A", "B");
+    unlabelledEssay();
+    assertThat(validate(purpose))
+        .extracting(ValidationIssue::code, ValidationIssue::path)
+        .containsExactlyInAnyOrder(
+            org.assertj.core.groups.Tuple.tuple(
+                "QUESTION_LEVEL_MISSING", "groups[1].questions[0].level"),
+            org.assertj.core.groups.Tuple.tuple(
+                "QUESTION_KNOWLEDGE_MISSING", "groups[1].questions[0].knowledge"),
+            org.assertj.core.groups.Tuple.tuple(
+                "QUESTION_TOPIC_MISSING", "groups[1].questions[0].topicIds"));
+  }
+
+  @Test
+  void placementLevelMissingOnly() {
+    unlabelledEssay().setLabels(null, Knowledge.VOCAB, Set.of(TOPIC));
+    assertSingle(
+        validate(TestPurpose.PLACEMENT), "QUESTION_LEVEL_MISSING", "groups[0].questions[0].level");
+  }
+
+  @Test
+  void placementKnowledgeMissingOnly() {
+    unlabelledEssay().setLabels(CefrLevel.B1, null, Set.of(TOPIC));
+    assertSingle(
+        validate(TestPurpose.PLACEMENT),
+        "QUESTION_KNOWLEDGE_MISSING",
+        "groups[0].questions[0].knowledge");
+  }
+
+  @Test
+  void placementTopicMissingOnly() {
+    unlabelledEssay().setLabels(CefrLevel.B1, Knowledge.COMPREHENSION, Set.of());
+    assertSingle(
+        validate(TestPurpose.PLACEMENT),
+        "QUESTION_TOPIC_MISSING",
+        "groups[0].questions[0].topicIds");
+  }
+
+  @Test
+  void listeningSubQuestionPathPointsIntoGroup() {
+    TestGroup listening = version.addGroup(GroupKind.LISTENING, null, UUID.randomUUID(), null);
+    singleChoice(listening, "Yes", "No");
+    listening
+        .addQuestion(QuestionType.ESSAY, "Viết", Skill.LISTENING, BigDecimal.ONE, null, null, null)
+        .setLabels(CefrLevel.A1, Knowledge.COMPREHENSION, Set.of());
+    assertSingle(
+        validate(TestPurpose.BOTH), "QUESTION_TOPIC_MISSING", "groups[0].questions[1].topicIds");
+  }
+
+  @Test
+  void teachingDoesNotRequireLabels() {
+    unlabelledEssay();
+    assertThat(validate(TestPurpose.TEACHING)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(TestPurpose.class)
+  void inactiveTopicIsReported(TestPurpose purpose) {
+    UUID retired = UUID.randomUUID();
+    singleChoice(singleGroup(), "A", "B").setLabels(CefrLevel.A1, Knowledge.VOCAB, Set.of(retired));
+    List<ValidationIssue> issues = TestValidator.validate(version, purpose, Set.of(retired));
+    assertSingle(issues, "TOPIC_INACTIVE", "groups[0].questions[0].topicIds");
+  }
+
+  @Test
+  void activeTopicsAreFine() {
+    singleChoice(singleGroup(), "A", "B");
+    assertThat(TestValidator.validate(version, TestPurpose.PLACEMENT, Set.of(UUID.randomUUID())))
+        .isEmpty();
+  }
+
+  @Test
+  void labelsAreCopiedToNewDraft() {
+    TestQuestion q = singleChoice(singleGroup(), "A", "B");
+    q.setLabels(CefrLevel.C1, Knowledge.COMPREHENSION, Set.of(TOPIC));
+    TestQuestion copied = version.copyTo(UUID.randomUUID(), 1).allQuestions().get(0);
+    assertThat(copied.getLevel()).isEqualTo(CefrLevel.C1);
+    assertThat(copied.getKnowledge()).isEqualTo(Knowledge.COMPREHENSION);
+    assertThat(copied.getTopicIds()).containsExactly(TOPIC);
   }
 }

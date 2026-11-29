@@ -215,6 +215,7 @@ export const schedulingHandlers = [
 
   http.post(`${API}/sessions/:id/join`, ({ params }) => {
     const joinInfo: JoinInfo = {
+      kind: 'EMBEDDED',
       roomName: `session-${params.id}`,
       token: 'mock-livekit-jwt-token',
       serverUrl: 'http://localhost:7880',

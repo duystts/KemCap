@@ -34,6 +34,9 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       # FE và API cùng domain (R13) → CORS và link trong email dùng chính domain này
       FRONTEND_URL: https://${DOMAIN}
+      # Sau Caddy: lấy IP thật từ X-Forwarded-For (Caddy ghi đè header của client), nếu không mọi
+      # người dùng chung IP proxy và rate limit đăng ký/đăng nhập chặn cả hệ thống (NFR-SEC-13)
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
     depends_on:
       postgres:
         condition: service_healthy

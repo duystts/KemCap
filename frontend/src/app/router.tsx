@@ -69,6 +69,7 @@ const GradingQueuePage = lazy(() => import('@/features/tests/grading/GradingQueu
 const GradeAttemptPage = lazy(() => import('@/features/tests/grading/GradeAttemptPage'))
 const MyAssignedTestsPage = lazy(() => import('@/features/tests/assignment/MyAssignedTestsPage'))
 const PlacementSettingPage = lazy(() => import('@/features/admin/placement/PlacementSettingPage'))
+const TopicsPage = lazy(() => import('@/features/admin/tests/TopicsPage'))
 const ConsultationsPage = lazy(() => import('@/features/admin/consultations/ConsultationsPage'))
 
 function page(node: ReactNode) {
@@ -110,6 +111,7 @@ export const router = createBrowserRouter([
           { path: 'tests', element: page(<TestLibraryPage />) },
           { path: 'tests/:id/edit', element: page(<TestEditorPage />) },
           { path: 'tests/:id/preview', element: page(<TestPreviewPage />) },
+          { path: 'test-topics', element: page(<TopicsPage />) },
           { path: 'placement', element: page(<PlacementSettingPage />) },
           { path: 'consultations', element: page(<ConsultationsPage />) },
           { path: 'grading', element: page(<GradingQueuePage />) },

@@ -6,9 +6,11 @@ import {
   editorReducer,
   fromDraft,
   initialEditorState,
+  levelCounts,
   questionNumbers,
   skillTotals,
   toDraft,
+  topicCounts,
   type EditorAction,
   type EditorState,
 } from './editorReducer'
@@ -483,6 +485,87 @@ describe('tổng điểm theo kỹ năng, đánh số và chuyển đổi', () =
     expect(s.revision).toBe(0)
     expect(toDraft(s.draft!)).toEqual(start)
     expect(toDraft(fromDraft(start))).toEqual(start)
+  })
+})
+
+describe('nhãn chẩn đoán (S-US2.15, FR-S29)', () => {
+  it('câu mới chưa có nhãn; UPDATE_QUESTION gán mức, loại kiến thức, chủ đề và toDraft gửi đi', () => {
+    let s = run([{ type: 'ADD_ITEM', kind: 'SINGLE_CHOICE' }])
+    const q = s.draft!.groups[0].questions[0]
+    expect([q.level, q.knowledge, q.topicIds]).toEqual([null, null, []])
+    s = editorReducer(s, {
+      type: 'UPDATE_QUESTION',
+      questionKey: q.key,
+      patch: { level: 'B1', knowledge: 'GRAMMAR', topicIds: ['t-gioi-tu', 't-qkd'] },
+    })
+    expect(s.revision).toBe(2)
+    const saved = toDraft(s.draft!).groups[0].questions[0]
+    expect([saved.level, saved.knowledge, saved.topicIds]).toEqual([
+      'B1',
+      'GRAMMAR',
+      ['t-gioi-tu', 't-qkd'],
+    ])
+  })
+
+  it('nhân bản câu giữ nhãn', () => {
+    let s = run([{ type: 'ADD_ITEM', kind: 'ESSAY' }])
+    const key = s.draft!.groups[0].questions[0].key
+    s = editorReducer(s, {
+      type: 'UPDATE_QUESTION',
+      questionKey: key,
+      patch: { level: 'A2', knowledge: 'VOCAB', topicIds: ['t1'] },
+    })
+    s = editorReducer(s, { type: 'DUPLICATE_QUESTION', questionKey: key })
+    const copy = s.draft!.groups[1].questions[0]
+    expect([copy.level, copy.knowledge, copy.topicIds]).toEqual(['A2', 'VOCAB', ['t1']])
+  })
+
+  it('đếm số câu theo mức (kể cả câu chưa gán) và theo chủ đề (câu nhiều chủ đề tính cho mỗi chủ đề)', () => {
+    let s = run([
+      { type: 'ADD_ITEM', kind: 'SINGLE_CHOICE' },
+      { type: 'ADD_ITEM', kind: 'SINGLE_CHOICE' },
+      { type: 'ADD_ITEM', kind: 'READING' },
+    ])
+    const [a, b, c] = s.draft!.groups.flatMap((g) => g.questions)
+    s = editorReducer(s, {
+      type: 'UPDATE_QUESTION',
+      questionKey: a.key,
+      patch: { level: 'A1', topicIds: ['gioi-tu', 'qkd'] },
+    })
+    s = editorReducer(s, {
+      type: 'UPDATE_QUESTION',
+      questionKey: b.key,
+      patch: { level: 'A1', topicIds: ['gioi-tu'] },
+    })
+    expect(c.level).toBeNull()
+    expect(levelCounts(s.draft!)).toEqual({ A1: 2, A2: 0, B1: 0, B2: 0, C1: 0, C2: 0, none: 1 })
+    expect([...topicCounts(s.draft!).entries()]).toEqual([
+      ['gioi-tu', 2],
+      ['qkd', 1],
+    ])
+  })
+
+  it('bản nháp cũ chưa có trường nhãn vẫn đếm được', () => {
+    const start: TestDraft = {
+      ...EMPTY,
+      groups: [
+        {
+          kind: 'SINGLE',
+          questions: [
+            {
+              type: 'ESSAY',
+              prompt: 'Viết',
+              skill: 'WRITING',
+              points: 1,
+              options: [],
+            },
+          ],
+        },
+      ],
+    }
+    const s = run([], start)
+    expect(levelCounts(s.draft!).none).toBe(1)
+    expect(topicCounts(s.draft!).size).toBe(0)
   })
 })
 

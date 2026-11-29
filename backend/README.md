@@ -98,6 +98,23 @@ VIDEO_PROVIDER=fake ./mvnw spring-boot:run -Dspring-boot.run.profiles=local,demo
 CI chạy hai lệnh trên cho mỗi PR. Thêm endpoint mới thì phải khai báo trong `AuthorizationMatrixIT`, nếu không
 test sẽ đỏ.
 
+## Nguồn dữ liệu từ vựng
+
+Bảng `vocab_word` (mức CEFR của từ, dùng để ước lượng mức từ vựng khi học viên đánh dấu từ không hiểu) được nạp từ
+**CEFR-J Vocabulary Profile 1.5**, lấy tại repo
+[openlanguageprofiles/olp-en-cefrj](https://github.com/openlanguageprofiles/olp-en-cefrj)
+(tệp `cefrj-vocabulary-profile-1.5.csv`).
+
+- Trích dẫn: *The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University of Foreign Studies.
+  Retrieved from http://www.cefr-j.org/download.html.* Bản quyền thuộc Tono Laboratory, TUFS.
+- Điều khoản (theo README của repo nguồn): dùng miễn phí cho nghiên cứu và thương mại với điều kiện trích dẫn
+  đúng; CEFR-J và Open Language Profiles không chịu trách nhiệm về sai sót của dữ liệu. Cần xác nhận lại điều
+  khoản ở cefr-j.org trước khi chạy bản thật (RK-13).
+- `src/main/resources/db/data/cefrj-vocab.csv`: cột `word,cefr`; tách các dạng viết `a/b` thành từng dòng, viết
+  thường, chỉ giữ từ đơn (chữ cái, `'`, `-`), trùng thì giữ mức thấp nhất; mức A1–B2, 6.864 từ.
+- `V202611251011__learning_vocab_cefrj.sql` là các lệnh `INSERT` sinh từ tệp CSV trên (không sửa tay; sửa CSV thì
+  sinh lại thành migration mới). `VocabWordIT` kiểm số dòng trong DB khớp với CSV.
+
 ## Lỗi thường gặp
 
 | Hiện tượng | Cách xử lý |

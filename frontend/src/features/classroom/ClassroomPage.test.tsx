@@ -52,7 +52,9 @@ function renderPage(role: string, join: () => Response) {
   )
 }
 
-const joined = () => json(200, { token: 't', serverUrl: 'ws://x', roomName: 'r' })
+const joined = () => json(200, { kind: 'EMBEDDED', token: 't', serverUrl: 'ws://x', roomName: 'r' })
+const externalLink = () =>
+  json(200, { kind: 'EXTERNAL', url: 'https://meet.google.com/abc-defg-hij' })
 
 describe('ClassroomPage', () => {
   afterEach(() => {
@@ -92,5 +94,38 @@ describe('ClassroomPage', () => {
     expect(screen.getByText(/Phòng học chỉ mở từ 10 phút trước giờ học/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Quay lại lịch học' }))
     expect(await screen.findByText('Lịch học viên')).toBeInTheDocument()
+  })
+
+  it('link phòng họp ngoài: nút mở thẻ mới với noopener,noreferrer, không dựng phòng LiveKit', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    renderPage('STUDENT', externalLink)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Mở phòng học' }))
+
+    expect(open).toHaveBeenCalledWith(
+      'https://meet.google.com/abc-defg-hij',
+      '_blank',
+      'noopener,noreferrer',
+    )
+    expect(screen.queryByRole('button', { name: 'Tự rời' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Quay lại lịch học' }))
+    expect(await screen.findByText('Lịch học viên')).toBeInTheDocument()
+  })
+
+  it('link phòng họp ngoài: giáo viên chốt kết quả ngay trên trang', async () => {
+    renderPage('TEACHER', externalLink)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Chốt kết quả buổi học' }))
+
+    expect(
+      await screen.findByText('Chốt kết quả buổi học', { selector: 'h2, h3' }),
+    ).toBeInTheDocument()
+  })
+
+  it('giáo viên chưa cài link: báo rõ lý do', async () => {
+    renderPage('STUDENT', () => json(409, { code: 'MEETING_URL_MISSING' }))
+
+    expect(await screen.findByText('Không vào được phòng học')).toBeInTheDocument()
+    expect(screen.getByText(/Giáo viên chưa cài link phòng học/)).toBeInTheDocument()
   })
 })

@@ -2,6 +2,7 @@ package com.englishplatform.catalog.internal.enrollment;
 
 import com.englishplatform.catalog.CatalogEvents.EnrollmentActivated;
 import com.englishplatform.catalog.EnrollmentApi;
+import com.englishplatform.catalog.EnrollmentSource;
 import com.englishplatform.catalog.EnrollmentStatus;
 import com.englishplatform.catalog.EnrollmentView;
 import com.englishplatform.shared.web.BusinessException;
@@ -27,16 +28,19 @@ class EnrollmentApiImpl implements EnrollmentApi {
 
   private final EnrollmentRepository enrollments;
   private final EntityManager entityManager;
+  private final CurrentTeacher currentTeacher;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
   EnrollmentApiImpl(
       EnrollmentRepository enrollments,
       EntityManager entityManager,
+      CurrentTeacher currentTeacher,
       ApplicationEventPublisher events,
       Clock clock) {
     this.enrollments = enrollments;
     this.entityManager = entityManager;
+    this.currentTeacher = currentTeacher;
     this.events = events;
     this.clock = clock;
   }
@@ -75,6 +79,12 @@ class EnrollmentApiImpl implements EnrollmentApi {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public Set<UUID> findSelfEnrollmentIds() {
+    return Set.copyOf(enrollments.findIdsBySource(EnrollmentSource.SELF));
+  }
+
+  @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void reserve(UUID enrollmentId) {
     update(enrollmentId, e -> e.reserve(clock.instant()));
@@ -104,13 +114,26 @@ class EnrollmentApiImpl implements EnrollmentApi {
     update(enrollmentId, e -> e.unconsume(clock.instant()));
   }
 
+  /**
+   * Đọc lại dưới khóa: ghi danh vừa bị hủy (học viên tự hủy chen giữa, review U7 F1) → {@code
+   * ENROLLMENT_NOT_ACTIVE}, rollback cả khoản thu của bên gọi. Chưa có giáo viên hoặc giáo viên đã
+   * ngừng → {@code ENROLLMENT_TEACHER_REQUIRED} (FR-S23, M-4, review U7 F2).
+   */
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void activateOnFirstPayment(UUID enrollmentId) {
     update(
         enrollmentId,
         e -> {
+          if (e.getStatus() == EnrollmentStatus.CANCELLED) {
+            throw new BusinessException(ErrorCode.ENROLLMENT_NOT_ACTIVE);
+          }
           if (e.getStatus() == EnrollmentStatus.PENDING_PAYMENT) {
+            if (e.getTeacherId() != null && !currentTeacher.isActive(e.getTeacherId())) {
+              throw new BusinessException(
+                  ErrorCode.ENROLLMENT_TEACHER_REQUIRED,
+                  "Giáo viên phụ trách đã ngừng; hãy đổi giáo viên trước khi ghi nhận thanh toán");
+            }
             e.activate(clock.instant());
             events.publishEvent(
                 new EnrollmentActivated(e.getId(), e.getStudentId(), e.getExpiresAt()));

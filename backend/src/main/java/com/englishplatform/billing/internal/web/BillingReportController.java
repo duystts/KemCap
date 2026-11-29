@@ -4,6 +4,7 @@ import com.englishplatform.billing.internal.BillingReportService;
 import com.englishplatform.billing.internal.BillingReportService.ReceivableRow;
 import com.englishplatform.billing.internal.BillingReportService.Revenue;
 import com.englishplatform.billing.internal.Receivable;
+import com.englishplatform.catalog.EnrollmentSource;
 import com.englishplatform.identity.UserDirectory;
 import com.englishplatform.identity.UserView;
 import java.time.LocalDate;
@@ -39,7 +40,8 @@ class BillingReportController {
       long amountDueVnd,
       long amountPaidVnd,
       long debtVnd,
-      boolean cancelled) {}
+      boolean cancelled,
+      EnrollmentSource source) {}
 
   @GetMapping("/receivables")
   List<ReceivableDto> receivables(@RequestParam(required = false) Boolean hasDebt) {
@@ -61,7 +63,8 @@ class BillingReportController {
                   r.getAmountDueVnd(),
                   r.getAmountPaidVnd(),
                   r.debtVnd(),
-                  row.cancelled());
+                  row.cancelled(),
+                  row.selfEnrolled() ? EnrollmentSource.SELF : EnrollmentSource.ADMIN);
             })
         .toList();
   }

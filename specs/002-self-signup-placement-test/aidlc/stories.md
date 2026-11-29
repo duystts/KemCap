@@ -743,3 +743,53 @@ S-US1.5 (#3), S-US2.1 (#1), S-US2.3 (#4), S-US2.4 (#3), S-US2.9 (#3), S-US2.10 (
 2. Chốt M-2 (lộ đáp án test đầu vào qua mục đích "Cả hai"), đây là rủi ro trực tiếp với SC-S05.
 3. Chốt M-6 với pháp lý trước khi làm luồng dưới 16 tuổi.
 4. Quyết định có làm luồng giao chấm cho giáo viên (M-11) trong bản demo hay chỉ giáo vụ chấm.
+
+---
+
+## Bổ sung 2026-11-25 (spec Session 2026-11-25, FR-S29–S32, FR-012 của 001)
+
+**Duyệt**: người dùng duyệt cả nhóm M-1…M-21 (M-20 thay bằng FR-S17 mới) và 15 acceptance *(giả định)* ở trên ngày 2026-11-25.
+
+#### S-US2.15 — Gán nhãn chẩn đoán cho câu hỏi (P4, P5) · FR-S29, FR-S12
+1. Given người soạn đang sửa một câu, When chọn mức (A1–C2), loại kiến thức (Ngữ pháp / Từ vựng / Hiểu nghĩa) và một hoặc nhiều chủ đề, Then nhãn được tự lưu cùng bản nháp.
+2. Given bài mục đích Test đầu vào hoặc Cả hai có câu thiếu mức, loại kiến thức hoặc chủ đề, When xuất bản, Then bị chặn và danh sách lỗi chỉ đúng câu thiếu.
+3. Given bài mục đích Dạy học, When xuất bản khi có câu chưa gán nhãn, Then vẫn xuất bản được.
+4. Given đang soạn, When xem thanh tổng, Then thấy số câu theo mức và theo chủ đề.
+
+#### S-US2.16 — Quản lý danh mục chủ đề (P4) · FR-S29
+1. Given giáo vụ, When thêm chủ đề "Giới từ", Then chủ đề có trong danh sách chọn của trình soạn.
+2. Given đã có chủ đề cùng tên (không phân biệt hoa thường), When thêm lại, Then bị từ chối.
+3. Given chủ đề đã gán cho câu, When giáo vụ ngừng dùng, Then câu cũ giữ nhãn, chủ đề không còn hiện để chọn mới; không có thao tác xóa.
+4. Given giáo viên, When mở trình soạn, Then chọn được chủ đề nhưng không sửa được danh mục.
+
+#### S-US3.11 — Đánh dấu từ không hiểu (P1, P2, P3) · FR-S30
+1. Given đang làm bài, When chạm vào một từ trong câu hỏi, lựa chọn hoặc đoạn đọc, Then từ được tô và lưu; chạm lại thì bỏ đánh dấu.
+2. Given đã nộp và đang xem kết quả, When đánh dấu thêm từ, Then được lưu và mức từ vựng cập nhật.
+3. Given đánh dấu từ, When xem phản hồi của hệ thống, Then không có bất kỳ thông tin nào về đáp án đúng.
+4. Given tải lại trang khi đang làm, When mở lại, Then các từ đã đánh dấu vẫn còn.
+
+#### S-US3.12 — Xem chẩn đoán điểm yếu (P1, P3, P4, P5) · FR-S17, FR-S31, SC-S09
+1. Given lượt test đầu vào đã nộp, When xem kết quả, Then thấy mức CEFR theo kỹ năng tính theo mức của câu (có thể "Dưới A1"), mức tổng tham khảo, tỷ lệ đúng theo Ngữ pháp / Từ vựng / Hiểu nghĩa.
+2. Given người làm sai 3/4 câu chủ đề "Giới từ", When xem kết quả, Then "Giới từ — sai 3/4" nằm trong danh sách chủ đề yếu, sắp theo tỷ lệ sai.
+3. Given chủ đề chỉ có 1 câu, When sai câu đó, Then không bị tính là chủ đề yếu.
+4. Given người làm đã đánh dấu từ, When xem kết quả, Then thấy mức từ vựng ước lượng, tỷ lệ đúng câu Từ vựng và danh sách từ đã đánh dấu theo mức.
+5. Given giáo viên phụ trách hoặc giáo vụ, When mở hồ sơ năng lực của học viên, Then khối "trình độ sơ bộ" có chủ đề yếu và mức từ vựng.
+
+#### S-US4.8 — Một học viên một giáo viên (P4) · FR-S32, FR-006 (001)
+1. Given học viên đã có giáo viên A, When giáo vụ tạo ghi danh mới hoặc học viên tự ghi danh, Then ghi danh mới có giáo viên A; giáo vụ không chọn được giáo viên khác cho riêng ghi danh này.
+2. Given học viên có 2 ghi danh chưa hủy, When giáo vụ đổi sang giáo viên B kèm lý do, Then cả hai ghi danh chuyển B, lịch sử ghi đủ, buổi tương lai với A bị hủy hệ thống và ba người được báo.
+3. Given học viên chưa có giáo viên và có ghi danh tự đăng ký, When giáo vụ phân công giáo viên, Then áp cho mọi ghi danh chưa hủy của học viên.
+
+#### S-001.12 — Vào phòng học bằng link phòng họp của giáo viên (P3, P5) · FR-012 (001)
+1. Given hệ thống cấu hình phòng học bằng link ngoài, When giáo viên nhập link `https://…` trong hồ sơ, Then link được lưu; link không phải `https://` bị từ chối.
+2. Given trong khung giờ mở phòng, When giáo viên hoặc học viên của buổi bấm "Vào phòng", Then link mở ở thẻ mới.
+3. Given giáo viên chưa nhập link, When bấm "Vào phòng", Then thấy "Giáo viên chưa cài link phòng học".
+4. Given người không thuộc buổi hoặc ngoài khung giờ, When gọi vào phòng, Then không nhận được link.
+
+| FR | Story |
+|----|-------|
+| FR-S29 | S-US2.15, S-US2.16 |
+| FR-S30 | S-US3.11 |
+| FR-S31 | S-US3.12 |
+| FR-S32 | S-US4.8 |
+| FR-012 (001, sửa) | S-001.12 |

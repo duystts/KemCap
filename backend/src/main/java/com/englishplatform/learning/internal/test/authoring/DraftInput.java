@@ -1,5 +1,6 @@
 package com.englishplatform.learning.internal.test.authoring;
 
+import com.englishplatform.learning.internal.test.scoring.CefrLevel;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +33,54 @@ public record DraftInput(
       String explanation,
       String rubric,
       Integer wordLimit,
-      List<OptionInput> options) {}
+      List<OptionInput> options,
+      CefrLevel level,
+      Knowledge knowledge,
+      List<UUID> topicIds) {
+
+    /** Câu chưa gán nhãn chẩn đoán (giữ tương thích cho code tạo câu cũ). */
+    public QuestionInput(
+        UUID id,
+        QuestionType type,
+        String prompt,
+        Skill skill,
+        BigDecimal points,
+        String explanation,
+        String rubric,
+        Integer wordLimit,
+        List<OptionInput> options) {
+      this(
+          id,
+          type,
+          prompt,
+          skill,
+          points,
+          explanation,
+          rubric,
+          wordLimit,
+          options,
+          null,
+          null,
+          List.of());
+    }
+
+    /** Bản sao gán nhãn chẩn đoán (FR-S29). */
+    public QuestionInput withLabels(CefrLevel level, Knowledge knowledge, List<UUID> topicIds) {
+      return new QuestionInput(
+          id,
+          type,
+          prompt,
+          skill,
+          points,
+          explanation,
+          rubric,
+          wordLimit,
+          options,
+          level,
+          knowledge,
+          topicIds);
+    }
+  }
 
   public record OptionInput(UUID id, String text, Boolean correct) {}
 }

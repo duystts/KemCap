@@ -86,6 +86,9 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 
 ## R-07 Công nợ của ghi danh tự đăng ký (RE §10.7)
 
+> **Bổ sung 2026-11-25**: ghi danh tự đăng ký nhận giáo viên hiện tại của học viên nếu có (R-22).
+
+
 - **Decision**:
   - Giữ hành vi hiện có: tạo ghi danh thì tạo `Receivable` ngay.
   - Học viên tự hủy (khi còn `PENDING_PAYMENT`) thì ghi danh chuyển `CANCELLED` và tự bị loại khỏi tổng công nợ, theo `findCancelledIds` của 001.
@@ -141,6 +144,9 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 
 ## R-14 Chấm điểm và quy đổi
 
+> **Sửa 2026-11-25**: bài test đầu vào tính mức theo nhãn câu (R-20). Bảng ngưỡng % dưới đây chỉ còn là cách tính dự phòng cho bài Dạy học chưa gán mức.
+
+
 - **Decision**: chấm theo FR-S10.
   - Điểm câu là số thập phân `NUMERIC(6,2)`.
   - Mức CEFR của mỗi kỹ năng tính bằng `round(đạt/tối đa × 100, 2)` đối chiếu bảng ngưỡng của phiên bản bài. Bảng ngưỡng lưu ở `test_version.cefr_bands` dạng 5 cận dưới (A2, B1, B2, C1, C2), mặc định 20/40/60/75/90.
@@ -164,7 +170,7 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 
 - **M-5**: đăng ký trùng email của tài khoản đang hoạt động thì phát event `SignupAttemptOnExistingAccount(userId)`. Notification gửi email "có người vừa đăng ký bằng email của bạn", dedupe tối đa 1 lần mỗi giờ. Phản hồi HTTP không đổi.
 - **M-13**: bảng `test_attempt_play(attempt_id, group_id, plays)`. Endpoint `POST /attempts/{id}/groups/{groupId}/play` tăng đếm; vượt `max_plays` thì trả 409 `PLAY_LIMIT_REACHED`, FE khóa nút phát. Bản thân luồng tải âm thanh không chặn theo lần phát, vì Range request khiến việc đếm theo lần tải không chính xác. Cách này đủ cho test sơ bộ.
-- **M-20**: `test_attempt.overall_cefr` tính từ tổng điểm các câu đã chấm.
+- **M-20**: `test_attempt.overall_cefr` tính từ tổng điểm các câu đã chấm. *(Thay bởi R-20 ngày 2026-11-25: mức tổng tính theo cùng quy tắc mức-theo-câu trên mọi câu đã chấm.)*
 - **M-2**: kiểm ở `POST /test-assignments`: `revealAnswers=true` chỉ hợp lệ khi `purpose=TEACHING`, ngược lại trả 422 `REVEAL_NOT_ALLOWED`.
 
 ## R-18 Bổ sung sau bước NFR (aidlc/nfr.md §4)
@@ -181,3 +187,47 @@ Mỗi mục trả lời một câu hỏi mở trong RE §10. Tất cả được
 - **Rationale**: tệp ≤ 20 MB, số người nghe đồng thời nhỏ; không cần cơ chế URL ký riêng (YAGNI). Tua vẫn chạy được vì blob đã nằm trọn trong bộ nhớ.
 - **Alternatives**: URL ký ngắn hạn (HMAC + hạn dùng) để `<audio>` stream trực tiếp. Để GĐ2 nếu tệp lớn hơn hoặc dùng S3 presigned.
 - **Rủi ro ghi nhận (review U1, F5)**: khi đầy, LRU cho phép kẻ tấn công đẩy khóa của chính họ ra khỏi bộ nhớ để reset bộ đếm. Chấp nhận ở quy mô 1 instance; trần 100.000 khóa khiến việc này cần rất nhiều request, và đã có giới hạn theo email.
+
+## R-20 Chẩn đoán theo nhãn câu hỏi, không dùng AI (FR-S17, FR-S29, FR-S31) — 2026-11-25
+
+- **Decision**:
+  - Mỗi câu có `level` (A1…C2), `knowledge` (`GRAMMAR` | `VOCAB` | `COMPREHENSION`) và ≥ 1 chủ đề từ danh mục `test_topic` do giáo vụ quản lý. Bắt buộc khi xuất bản bài PLACEMENT/BOTH.
+  - **Mức kỹ năng** (và mức tổng): duyệt các mức từ A1 lên; người làm "đạt" một mức khi tỷ lệ điểm đạt trên các câu đã chấm ở mức đó ≥ `app.placement.diagnosis.level-pass-ratio` (mặc định 0,70) **và** đã đạt mọi mức thấp hơn có câu. Mức không có câu thì bỏ qua. Không đạt A1 → `BELOW_A1`. Tự luận chưa chấm → kỹ năng `pending`.
+  - **Theo loại kiến thức**: điểm đạt/tối đa theo `knowledge`.
+  - **Chủ đề yếu**: chủ đề có ≥ `min-questions` (mặc định 2) câu đã chấm và tỷ lệ sai ≥ `weak-topic-ratio` (mặc định 0,50); sắp giảm dần theo tỷ lệ sai. Câu nhiều chủ đề tính cho mọi chủ đề của nó.
+  - Toàn bộ là hàm thuần `Diagnosis` (cạnh `TestScoring`, `BigDecimal`), test trước (constitution IV).
+  - Kết quả lưu có cấu trúc (`test_attempt_knowledge`, `test_attempt_topic`, `test_attempt.vocab_level`) để feature 003 sinh lộ trình.
+- **Rationale**: chi phí 0, giải thích được ("sai 3/4 câu giới từ"), không phụ thuộc dịch vụ ngoài; đúng ý giảng viên (biết yếu ngữ pháp hay từ vựng, yếu chủ đề nào).
+- **Alternatives**: gọi API mô hình ngôn ngữ (tốn token, kết quả khó kiểm); IRT/Rasch (cần dữ liệu hiệu chỉnh, chưa có).
+
+## R-21 Đánh dấu từ không hiểu và mức từ vựng (FR-S30, FR-S31c) — 2026-11-25
+
+- **Decision**:
+  - Danh sách từ phân mức: **CEFR-J Vocabulary Profile** (A1–B2, miễn phí kể cả thương mại khi ghi nguồn; xác nhận lại điều khoản ở cefr-j.org trước khi lên bản thật). Nạp vào bảng `vocab_word(word, cefr, source)` bằng migration dữ liệu (CSV trong `resources/db/data/`), khóa là dạng viết thường; tra theo từ gốc đơn giản (bỏ đuôi `s`, `es`, `ed`, `ing` khi không thấy nguyên dạng).
+  - FE tách từ trong nội dung câu, lựa chọn, đoạn đọc; người làm chạm để đánh dấu/bỏ đánh dấu. Gọi `PUT /attempts/{id}/questions/{questionId}/unknown-words` (gửi cả danh sách của một câu, idempotent). Cho phép khi lượt `IN_PROGRESS` **và** sau khi nộp; từ chối khi học viên đã ẩn danh hóa.
+  - Từ không có trong danh sách = `ABOVE_B2`.
+  - **Mức từ vựng**: với các từ đã hiển thị trong bài (tính từ nội dung phiên bản), mức cao nhất mà tỷ lệ từ **không** bị đánh dấu ≥ `vocab-known-ratio` (mặc định 0,90) ở mức đó và mọi mức thấp hơn; hiển thị song song với tỷ lệ đúng câu `VOCAB` (không trộn).
+  - Đánh dấu sau khi nộp thì tính lại `vocab_level`.
+- **Rationale**: không lộ đáp án (chỉ nhận từ, không trả đúng/sai); dữ liệu nhỏ, tra trong DB.
+- **Rủi ro**: người làm đánh dấu thiếu → mức từ vựng cao hơn thực tế; giảm bằng việc hiện song song tỷ lệ đúng câu `VOCAB`.
+
+## R-22 Một học viên một giáo viên (FR-S32, FR-006 của 001) — 2026-11-25
+
+- **Decision**:
+  - Giữ `enrollment.teacher_id`, thêm bất biến ở service: mọi ghi danh chưa hủy của một học viên cùng `teacher_id` (hoặc cùng null khi chưa phân công).
+  - `EnrollmentService.create` (giáo vụ) và `SelfEnrollmentService.create` lấy giáo viên hiện tại của học viên; giáo vụ chỉ chọn giáo viên khi học viên chưa có. `teacherId` khác giáo viên hiện tại → 409 `TEACHER_MISMATCH`.
+  - `PUT /students/{id}/teacher` đổi cho mọi ghi danh chưa hủy trong một giao dịch, ghi `teacher_assignment_history` và phát `TeacherReassigned` cho từng ghi danh (giữ hành vi hủy buổi tương lai của 001). `PUT /enrollments/{id}/teacher` giữ đường dẫn cũ nhưng chuyển sang đổi theo học viên.
+  - Chống song song: khóa dòng `student_profile` của học viên (`PESSIMISTIC_WRITE`) khi tạo ghi danh hoặc đổi giáo viên.
+  - Dữ liệu cũ: migration kiểm học viên có > 1 giáo viên trên ghi danh chưa hủy; nếu có thì dừng migration với thông báo rõ để xử lý tay (seed demo không có).
+- **Rationale**: ít đổi schema nhất, không phá báo cáo/scheduling đang đọc `enrollment.teacher_id`.
+
+## R-23 Link phòng họp ngoài (FR-012 của 001) — 2026-11-25
+
+- **Decision**: `teacher_profile.meeting_url VARCHAR(500)` (chỉ `https://`), giáo viên tự sửa ở hồ sơ, giáo vụ sửa được. Adapter `ExternalLinkVideoRoomProvider` (`app.providers.video=external-link`) trả `JoinInfo{kind=EXTERNAL, url}`; LiveKit giữ là `livekit` (`kind=EMBEDDED`). Kiểm khung giờ và người tham gia giữ nguyên ở `JoinService`. FE: `EXTERNAL` → mở thẻ mới; chưa có link → 409 `MEETING_URL_MISSING`.
+- **Rationale**: chi phí video 0 (Meet 1–1 miễn phí tới 24 giờ); giữ đúng port của constitution II.
+- **Rủi ro**: link cố định có thể bị chia sẻ; giáo viên là người duyệt vào phòng.
+
+## R-24 Deploy thật (constitution 1.1.0) — 2026-11-25
+
+- **Decision**: một VPS Việt Nam 4 GB, `deploy/docker-compose.prod.yml` + `deploy.sh`; FE và API cùng domain qua Caddy; Brevo SMTP; video `external-link`; sao lưu DB + `data/files` lên R2. **Bắt buộc** `server.forward-headers-strategy=framework` khi chạy sau Caddy, nếu không mọi người dùng chung IP proxy và rate limit (R-05) chặn cả hệ thống. Không bật `demo-seed` trên bản công khai (hoặc đổi mật khẩu ngay).
+- **Kiểm chứng**: k6 200 người dùng ảo trên web/API sau deploy (NFR-SCAL-01).

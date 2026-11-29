@@ -11,12 +11,15 @@ const vnd = (n: number) => n.toLocaleString('vi-VN') + ' đ'
 function mockApi() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input)
-    const body = url.includes('/reports/revenue')
-      ? { collectedVnd: 5000000, debtVnd: 1200000 }
-      : [
-          { teacherId: 't-1', teacherName: 'Trần Văn Minh', sessionsTaught: 2 },
-          { teacherId: 't-2', teacherName: 'Nguyễn Thị Lan', sessionsTaught: 7 },
-        ]
+    // bảng tự đăng ký chờ phân công giáo viên (002 U7) rỗng ở test này
+    const body = url.includes('/enrollments')
+      ? []
+      : url.includes('/reports/revenue')
+        ? { collectedVnd: 5000000, debtVnd: 1200000 }
+        : [
+            { teacherId: 't-1', teacherName: 'Trần Văn Minh', sessionsTaught: 2 },
+            { teacherId: 't-2', teacherName: 'Nguyễn Thị Lan', sessionsTaught: 7 },
+          ]
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },

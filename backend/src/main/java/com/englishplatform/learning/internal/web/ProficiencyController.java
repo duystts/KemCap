@@ -4,6 +4,7 @@ import com.englishplatform.learning.internal.proficiency.LearningGoal;
 import com.englishplatform.learning.internal.proficiency.ProficiencyAssessment;
 import com.englishplatform.learning.internal.proficiency.ProficiencyAssessment.Cefr;
 import com.englishplatform.learning.internal.proficiency.ProficiencyService;
+import com.englishplatform.learning.internal.test.delivery.PreliminaryResults;
 import com.englishplatform.shared.security.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -78,7 +79,12 @@ class ProficiencyController {
       @NotNull Cefr grammarVocab,
       @Size(max = 5000) String notes) {}
 
-  record ProfileDto(AssessmentDto current, List<AssessmentDto> history, boolean needsConsulting) {}
+  /** {@code preliminary}: trình độ sơ bộ từ test đầu vào (002 FR-S19), null khi chưa làm. */
+  record ProfileDto(
+      AssessmentDto current,
+      List<AssessmentDto> history,
+      boolean needsConsulting,
+      PreliminaryResults.Preliminary preliminary) {}
 
   record GoalDto(
       UUID id,
@@ -137,7 +143,8 @@ class ProficiencyController {
     return new ProfileDto(
         p.current() == null ? null : AssessmentDto.of(p.current()),
         p.history().stream().map(AssessmentDto::of).toList(),
-        p.needsConsulting());
+        p.needsConsulting(),
+        p.preliminary());
   }
 
   @GetMapping("/goals")

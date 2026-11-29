@@ -3,6 +3,7 @@ package com.englishplatform.scheduling.internal.video;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.englishplatform.scheduling.VideoRoomProvider;
 import com.englishplatform.scheduling.VideoRoomProvider.JoinInfo;
 import com.englishplatform.scheduling.VideoRoomProvider.ParticipantRole;
 import java.nio.charset.StandardCharsets;
@@ -32,7 +33,14 @@ class LiveKitVideoRoomProviderTest {
     UUID user = UUID.randomUUID();
     JoinInfo info =
         provider.issueJoin(
-            session, user, "Nguyễn Lan", ParticipantRole.TEACHER, NOW.plus(Duration.ofMinutes(70)));
+            session,
+            user,
+            user,
+            "Nguyễn Lan",
+            ParticipantRole.TEACHER,
+            NOW.plus(Duration.ofMinutes(70)));
+    assertThat(info.kind()).isEqualTo(VideoRoomProvider.JoinKind.EMBEDDED);
+    assertThat(info.url()).isNull();
     assertThat(info.roomName()).isEqualTo("session-" + session);
     assertThat(info.serverUrl()).isEqualTo("wss://demo.livekit.cloud");
     String claims =
@@ -55,7 +63,12 @@ class LiveKitVideoRoomProviderTest {
     assertThatThrownBy(
             () ->
                 provider.issueJoin(
-                    UUID.randomUUID(), UUID.randomUUID(), "A", ParticipantRole.STUDENT, NOW))
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    "A",
+                    ParticipantRole.STUDENT,
+                    NOW))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

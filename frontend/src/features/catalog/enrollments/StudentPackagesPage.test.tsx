@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import StudentPackagesPage from './StudentPackagesPage'
@@ -75,6 +76,15 @@ function renderPage(enrollments: unknown[], payments: () => Response = () => jso
   )
 }
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+  }
+})
+
 describe('StudentPackagesPage', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -128,6 +138,67 @@ describe('StudentPackagesPage', () => {
       await screen.findByText(/sau khi giáo vụ ghi nhận thanh toán đầu tiên/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Đặt lịch ngay' })).not.toBeInTheDocument()
+  })
+
+  it('chờ thanh toán do giáo vụ tạo: không có nút hủy', async () => {
+    renderPage([
+      { ...base, status: 'PENDING_PAYMENT', source: 'ADMIN', expiresAt: null, activatedAt: null },
+    ])
+
+    await screen.findByText(/sau khi giáo vụ ghi nhận thanh toán đầu tiên/)
+    expect(screen.queryByRole('button', { name: 'Hủy đăng ký' })).not.toBeInTheDocument()
+  })
+
+  it('tự đăng ký chờ thanh toán (review U7 F4): hướng dẫn thanh toán và hủy có xác nhận', async () => {
+    const pending = {
+      ...base,
+      status: 'PENDING_PAYMENT',
+      source: 'SELF',
+      sessionsReserved: 0,
+      sessionsConsumed: 0,
+      expiresAt: null,
+      activatedAt: null,
+    }
+    let cancelled = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/payments')) return json(200, statement)
+      if (url.endsWith('/me/student-status')) {
+        return json(200, {
+          prospect: false,
+          pendingSelfEnrollmentId: cancelled ? null : 'e-1',
+          pendingPackageName: cancelled ? null : 'Giao tiếp 12 buổi',
+        })
+      }
+      if (url.endsWith('/offerings/payment-instructions')) {
+        return json(200, { text: 'Chuyển khoản tới tài khoản 0123' })
+      }
+      if (url.endsWith('/me/enrollments/e-1/cancel')) {
+        cancelled++
+        return json(200, { ...pending, status: 'CANCELLED' })
+      }
+      return json(200, [cancelled ? { ...pending, status: 'CANCELLED' } : pending])
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <StudentPackagesPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Chuyển khoản tới tài khoản 0123')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Hủy đăng ký' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Giao tiếp 12 buổi/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy đăng ký' }))
+
+    await waitFor(() => expect(cancelled).toBe(1))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Hủy đăng ký' })).not.toBeInTheDocument(),
+    )
   })
 
   it('lỗi tải học phí không làm mất thông tin gói', async () => {

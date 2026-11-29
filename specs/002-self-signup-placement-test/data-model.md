@@ -61,7 +61,7 @@ Quy tắc:
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | `student_id` | UUID NOT NULL | |
-| `phone` | VARCHAR(20) NOT NULL | |
+| `phone` | VARCHAR(20) | bắt buộc ở ứng dụng; cột cho phép NULL vì ẩn danh hóa xóa giá trị (U7) |
 | `preferred_time` | VARCHAR(200) | |
 | `note` | VARCHAR(1000) | |
 | `status` | VARCHAR(12) NOT NULL | `NEW` → `CONTACTED` → `CLOSED` (hoặc `NEW` → `CLOSED`) |
@@ -157,6 +157,9 @@ Thời hạn làm lại lấy từ cấu hình `app.placement.retake-days` (mặ
 | `reveal_answers` | BOOLEAN NOT NULL DEFAULT false | |
 | `cancelled_at` | TIMESTAMPTZ | |
 
+Index `(student_id, cancelled_at)`, `(assigned_by)`. FK `test_id → test`, `version_id → test_version`; migration
+U8 (`V202611191250`) thêm FK `test_attempt.assignment_id → test_assignment`. Hủy chỉ khi chưa có lượt làm.
+
 ### `test_attempt` (mới)
 
 | Cột | Kiểu | Ghi chú |
@@ -175,7 +178,8 @@ Thời hạn làm lại lấy từ cấu hình `app.placement.retake-days` (mặ
 | `score` / `max_score` | NUMERIC(8,2) | tổng |
 | `score10` | NUMERIC(3,1) | thang 0–10 (ASSIGNMENT) |
 | `audio_issue_reported` | BOOLEAN NOT NULL DEFAULT false | |
-| `overall_cefr` | VARCHAR(2) | mức tổng tham khảo, tính từ các câu đã chấm (spec M-20) |
+| `overall_cefr` | VARCHAR(8) | mức tổng tham khảo (research R-20); có thể `BELOW_A1` |
+| `vocab_level` | VARCHAR(8) | mức từ vựng ước lượng (R-21), chỉ PLACEMENT |
 
 Unique một phần:
 - `(student_id) WHERE status='IN_PROGRESS' AND source='PLACEMENT'`: mỗi học viên chỉ có một lượt test đầu vào đang mở, bất kể phiên bản (nfr P-2).
@@ -199,7 +203,7 @@ Unique một phần:
 - xóa `text_answer`, `grader_comment`, `selected_option_ids`;
 - đặt `audio_issue_reported = false`;
 - giữ `points`, `score` và kết quả kỹ năng ở dạng không định danh;
-- hủy `test_assignment` còn mở.
+- hủy `test_assignment` còn mở (chưa hủy, chưa có lượt làm; lần giao đã có lượt giữ nguyên cùng điểm).
 
 ---
 
@@ -220,3 +224,37 @@ Adapter: `local` (mặc định, `app.storage.local-dir`) và `fake` (bộ nhớ
 ### `RateLimiter`
 
 `boolean tryAcquire(String bucket, String key, int limit, Duration window)`, lưu trong bộ nhớ (R-05).
+
+---
+
+## Bổ sung 2026-11-25 (FR-S29–S32, FR-012 của 001)
+
+Migration mới dùng tiền tố `V20261125xxxx__`, mỗi unit một dải (unit-of-work.md).
+
+### learning
+
+`test_question` (sửa): thêm `level VARCHAR(2)` (A1…C2, null được ở bài Dạy học) và `knowledge VARCHAR(16)` CHECK IN (`GRAMMAR`,`VOCAB`,`COMPREHENSION`) (null được). Bắt buộc có cả hai + ≥ 1 chủ đề khi xuất bản bài PLACEMENT/BOTH (`TestValidator`). Phiên bản đã xuất bản vẫn bất biến.
+
+`test_topic` (mới): `name VARCHAR(100) NOT NULL`, `active BOOLEAN NOT NULL DEFAULT true`; unique `lower(name)`. Không xóa cứng khi đã gán.
+
+`test_question_topic` (mới): `question_id`, `topic_id`; PK `(question_id, topic_id)`. Sao chép cùng câu khi tạo bản nháp mới.
+
+`vocab_word` (mới, dữ liệu tham chiếu): `word VARCHAR(64) PK` (viết thường), `cefr VARCHAR(2) NOT NULL`, `source VARCHAR(20) NOT NULL` (`CEFR-J`). Không dùng `BaseEntity`.
+
+`attempt_unknown_word` (mới): `attempt_id`, `question_id`, `word VARCHAR(64)`, `cefr VARCHAR(8)` (gồm `ABOVE_B2`), `marked_after_submit BOOLEAN`, `created_at`; unique `(attempt_id, question_id, word)`.
+
+`test_attempt_knowledge` (mới): `attempt_id`, `knowledge`, `earned`, `max`; unique `(attempt_id, knowledge)`.
+
+`test_attempt_topic` (mới): `attempt_id`, `topic_id`, `wrong INT`, `total INT`, `weak BOOLEAN`; unique `(attempt_id, topic_id)`.
+
+Ẩn danh hóa (bổ sung): xóa mọi `attempt_unknown_word` của học viên; giữ `test_attempt_knowledge`, `test_attempt_topic`, `vocab_level`.
+
+### catalog
+
+`enrollment` (bất biến mới, kiểm ở service, R-22): mọi ghi danh có `status <> 'CANCELLED'` của một `student_id` cùng `teacher_id` (hoặc cùng null). Lỗi `TEACHER_MISMATCH` (409).
+
+`teacher_profile` (sửa): `meeting_url VARCHAR(500)` (null được; chỉ `https://`).
+
+### scheduling
+
+`VideoRoomProvider.JoinInfo` (sửa): thêm `kind` (`EMBEDDED` | `EXTERNAL`) và `url`; adapter `external-link` đọc `meeting_url` qua API catalog.

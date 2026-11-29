@@ -18,7 +18,11 @@ export default function StudentLearningPathPage() {
       <LearningPathView studentId={studentId} canEdit={false} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <GoalsPanel studentId={studentId} canEdit={false} />
-        <ProficiencyPanel studentId={studentId} canEdit={false} />
+        <ProficiencyPanel
+          studentId={studentId}
+          canEdit={false}
+          attemptHref={(attemptId) => `/student/attempts/${attemptId}/result`}
+        />
       </div>
     </div>
   )

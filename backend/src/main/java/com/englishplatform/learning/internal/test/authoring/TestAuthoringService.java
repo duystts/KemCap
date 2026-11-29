@@ -8,6 +8,7 @@ import com.englishplatform.learning.internal.test.placement.PlacementSettingServ
 import com.englishplatform.learning.internal.test.scoring.CefrBands;
 import com.englishplatform.learning.internal.test.scoring.ScoringResult;
 import com.englishplatform.learning.internal.test.scoring.TestScoring;
+import com.englishplatform.learning.internal.test.topic.TopicService;
 import com.englishplatform.shared.security.CurrentUser;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
@@ -36,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TestAuthoringService {
 
   static final int MAX_QUESTIONS = 300;
+  static final int MAX_TOPICS_PER_QUESTION = 10;
   private static final BigDecimal MAX_POINTS = new BigDecimal("9999.99");
 
   private final TestRepository tests;
@@ -43,6 +45,7 @@ public class TestAuthoringService {
   private final MediaAccessPolicy mediaAccess;
   private final PlacementSettingService placement;
   private final UserDirectory userDirectory;
+  private final TopicService topics;
   private final Clock clock;
 
   TestAuthoringService(
@@ -51,12 +54,14 @@ public class TestAuthoringService {
       MediaAccessPolicy mediaAccess,
       PlacementSettingService placement,
       UserDirectory userDirectory,
+      TopicService topics,
       Clock clock) {
     this.tests = tests;
     this.versions = versions;
     this.mediaAccess = mediaAccess;
     this.placement = placement;
     this.userDirectory = userDirectory;
+    this.topics = topics;
     this.clock = clock;
   }
 
@@ -191,6 +196,7 @@ public class TestAuthoringService {
                 blankToNull(q.explanation()),
                 q.type() == QuestionType.ESSAY ? blankToNull(q.rubric()) : null,
                 q.type() == QuestionType.ESSAY ? q.wordLimit() : null);
+        question.setLabels(q.level(), q.knowledge(), q.topicIds());
         if (q.type().isChoice()) {
           for (DraftInput.OptionInput o : nullSafe(q.options())) {
             question.addOption(o.text(), Boolean.TRUE.equals(o.correct()));
@@ -198,7 +204,16 @@ public class TestAuthoringService {
         }
       }
     }
-    return new SaveResult(clock.instant(), TestValidator.validate(draft, test.getPurpose()));
+    return new SaveResult(clock.instant(), validate(draft, test.getPurpose()));
+  }
+
+  /** FR-S12 kèm chủ đề ngừng dùng (FR-S29). */
+  private List<ValidationIssue> validate(TestVersion version, TestPurpose purpose) {
+    Set<UUID> used =
+        version.allQuestions().stream()
+            .flatMap(q -> q.getTopicIds().stream())
+            .collect(Collectors.toSet());
+    return TestValidator.validate(version, purpose, topics.inactiveAmong(used));
   }
 
   @Transactional
@@ -209,7 +224,7 @@ public class TestAuthoringService {
           ErrorCode.INVALID_STATE_TRANSITION, "Bài không có thay đổi nào để xuất bản");
     }
     TestVersion draft = ensureDraft(test);
-    List<ValidationIssue> issues = TestValidator.validate(draft, test.getPurpose());
+    List<ValidationIssue> issues = validate(draft, test.getPurpose());
     if (!issues.isEmpty()) {
       throw new BusinessException(ErrorCode.TEST_INVALID).withDetail("issues", issues);
     }
@@ -351,6 +366,7 @@ public class TestAuthoringService {
             .filter(java.util.Objects::nonNull)
             .collect(Collectors.toSet());
     int questionCount = 0;
+    Map<String, List<UUID>> topicPaths = new java.util.LinkedHashMap<>();
     List<DraftInput.GroupInput> groups = nullSafe(input.groups());
     for (int i = 0; i < groups.size(); i++) {
       DraftInput.GroupInput g = groups.get(i);
@@ -397,11 +413,30 @@ public class TestAuthoringService {
             throw BusinessException.validation(qp + ".options", "Lựa chọn không hợp lệ");
           }
         }
+        List<UUID> topicIds = nullSafe(q.topicIds());
+        if (topicIds.size() > MAX_TOPICS_PER_QUESTION
+            || topicIds.stream().anyMatch(java.util.Objects::isNull)) {
+          throw BusinessException.validation(
+              qp + ".topicIds", "Mỗi câu gắn tối đa " + MAX_TOPICS_PER_QUESTION + " chủ đề");
+        }
+        if (!topicIds.isEmpty()) {
+          topicPaths.putIfAbsent(qp + ".topicIds", topicIds);
+        }
       }
     }
     if (questionCount > MAX_QUESTIONS) {
       throw BusinessException.validation("groups", "Tối đa " + MAX_QUESTIONS + " câu mỗi bài");
     }
+    Set<UUID> unknown =
+        topics.unknownAmong(
+            topicPaths.values().stream().flatMap(List::stream).collect(Collectors.toSet()));
+    topicPaths.entrySet().stream()
+        .filter(e -> e.getValue().stream().anyMatch(unknown::contains))
+        .findFirst()
+        .ifPresent(
+            e -> {
+              throw BusinessException.validation(e.getKey(), "Không tìm thấy chủ đề");
+            });
   }
 
   private List<Summary> summaries(List<Test> found) {

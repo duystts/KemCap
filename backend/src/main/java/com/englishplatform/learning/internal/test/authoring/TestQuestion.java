@@ -1,8 +1,11 @@
 package com.englishplatform.learning.internal.test.authoring;
 
+import com.englishplatform.learning.internal.test.scoring.CefrLevel;
 import com.englishplatform.shared.persistence.BaseEntity;
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -13,12 +16,14 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * Câu hỏi (FR-S09). Ở bản nháp {@code skill}/{@code points} có thể trống; {@link TestValidator}
@@ -60,6 +65,19 @@ public class TestQuestion extends BaseEntity {
   @OrderBy("position")
   private Set<TestOption> options = new LinkedHashSet<>();
 
+  /** Nhãn chẩn đoán (FR-S29); bắt buộc khi xuất bản bài PLACEMENT/BOTH. */
+  @Enumerated(EnumType.STRING)
+  private CefrLevel level;
+
+  @Enumerated(EnumType.STRING)
+  private Knowledge knowledge;
+
+  @ElementCollection
+  @CollectionTable(name = "test_question_topic", joinColumns = @JoinColumn(name = "question_id"))
+  @Column(name = "topic_id", nullable = false)
+  @BatchSize(size = 100)
+  private Set<UUID> topicIds = new LinkedHashSet<>();
+
   protected TestQuestion() {}
 
   TestQuestion(
@@ -88,6 +106,17 @@ public class TestQuestion extends BaseEntity {
     TestOption option = new TestOption(this, options.size(), text == null ? "" : text, correct);
     options.add(option);
     return option;
+  }
+
+  /** Gán nhãn chẩn đoán (chỉ ở bản nháp); {@code null}/rỗng nghĩa là chưa gán. */
+  public void setLabels(CefrLevel level, Knowledge knowledge, Collection<UUID> topicIds) {
+    group.getVersion().requireDraft();
+    this.level = level;
+    this.knowledge = knowledge;
+    this.topicIds.clear();
+    if (topicIds != null) {
+      topicIds.stream().filter(java.util.Objects::nonNull).forEach(this.topicIds::add);
+    }
   }
 
   /** Id các lựa chọn đúng (cho chấm điểm). */
@@ -128,6 +157,19 @@ public class TestQuestion extends BaseEntity {
 
   public Integer getWordLimit() {
     return wordLimit;
+  }
+
+  public CefrLevel getLevel() {
+    return level;
+  }
+
+  public Knowledge getKnowledge() {
+    return knowledge;
+  }
+
+  /** Chủ đề theo thứ tự id (ổn định giữa các lần đọc). */
+  public List<UUID> getTopicIds() {
+    return topicIds.stream().sorted().toList();
   }
 
   public List<TestOption> getOptions() {

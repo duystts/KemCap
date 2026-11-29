@@ -11,9 +11,9 @@ Bổ sung cho `specs/001-personalized-english-tutoring/contracts/events-and-port
 | identity | `GuardianConsentPending` | `userId` | notification | Báo mọi giáo vụ (email + trong hệ thống): có tài khoản tự đăng ký dưới 16 tuổi chờ đồng ý người giám hộ |
 | identity | `SelfSignupActivated` | `userId, viaGuardianConsent` | notification | Khi `viaGuardianConsent=true`: email cho người dùng "tài khoản đã sẵn sàng" |
 | catalog | `ConsultationRequested` | `requestId, studentId` | notification | Báo mọi giáo vụ |
-| catalog | `SelfEnrollmentCreated` | `enrollmentId, studentId, packageId` | notification | Báo mọi giáo vụ; học viên nhận thông báo trong hệ thống kèm hướng dẫn thanh toán |
-| catalog | `SelfEnrollmentCancelled` | `enrollmentId, studentId` | notification | Báo mọi giáo vụ |
-| learning | `TestAssigned` | `assignmentId, studentId, testTitle, dueAt` | notification | Báo học viên |
+| catalog | `SelfEnrollmentCreated` | `enrollmentId, studentId, packageId, packageName, teacherId` (U7 thêm `packageName` để hiện cho người nhận, `teacherId` null khi chưa có giáo viên) | notification | Báo mọi giáo vụ (kèm nhắc phân công khi `teacherId` null); học viên nhận email + thông báo trong hệ thống kèm hướng dẫn thanh toán |
+| catalog | `SelfEnrollmentCancelled` | `enrollmentId, studentId, packageName` | notification | Báo mọi giáo vụ |
+| learning | `TestAssigned` | `assignmentId, studentId, testTitle, dueAt` (null khi không có hạn) | notification | Báo học viên: email `test-assigned` + trong hệ thống `TEST_ASSIGNED`, link `/student/tests`, hạn làm theo múi giờ học viên; `dedupe_key = assignment:{assignmentId}` |
 | learning | `EssayGradingRequested` | `attemptId, graderId` | notification | Báo giáo viên được giao chấm |
 | learning | `TestAttemptCompleted` | `attemptId, studentId, source, hadEssay` | notification | Khi `hadEssay=true`: báo người làm "kết quả đã hoàn tất" (FR-S18) |
 
@@ -37,3 +37,23 @@ Event có sẵn mà listener phải chịu được giá trị mới:
 | `FileStorage` | shared | `LocalDiskFileStorage` (mặc định), `InMemoryFileStorage` (fake, profile test) | `app.providers.storage = local \| fake` |
 
 Nghiệp vụ không import API hệ thống tệp hay SDK lưu trữ; chỉ adapter làm việc đó (constitution II).
+
+## Bổ sung 2026-11-25
+
+- `TeacherReassigned` được phát **một lần cho mỗi ghi danh chưa hủy** khi đổi giáo viên theo học viên (R-22). *Sửa bởi T243 bên dưới.*
+- API liên module mới: `catalog.TeacherDirectory.meetingUrl(teacherId)` (public, package gốc `catalog`) cho `scheduling` (adapter `external-link`). Hướng `scheduling → catalog` đã có sẵn (`EnrollmentApi`), không tạo vòng.
+- Port `VideoRoomProvider` (scheduling): thêm adapter `ExternalLinkVideoRoomProvider`, chọn bằng `app.providers.video = livekit | fake | external-link`; `JoinInfo` thêm `kind`, `url`.
+
+## Bổ sung T243 — gộp thông báo đổi giáo viên (2026-11-25)
+
+Quyết định 2026-10-21: một lần đổi giáo viên chỉ tạo **một** thông báo (email + trong hệ thống) cho mỗi người nhận.
+
+| Module phát | Event | Payload | Ai nghe | Việc làm |
+|---|---|---|---|---|
+| catalog | `TeacherReassigned` (sửa) | thêm `changeId` (cuối record) | — (không module nào nghe) | Sự kiện mức ghi danh, giữ để đối chiếu với lịch sử |
+| catalog | `StudentTeacherChanged` (mới) | `changeId, studentId, fromTeacherId (null khi phân công lần đầu), toTeacherId, enrollments[]` với `ReassignedEnrollment(enrollmentId, packageName, reassignmentId)` | scheduling | Phát **một lần** mỗi lần `changeTeacherForStudent`. Scheduling hủy hệ thống mọi buổi `BOOKED` tương lai của các ghi danh đó không dạy bởi giáo viên mới, trong một giao dịch, rồi phát một `ReassignmentSessionsCancelled` |
+| scheduling | `ReassignmentSessionsCancelled` (sửa) | `changeId, studentId, fromTeacherId, toTeacherId, enrollments[], cancelledStartsAt[]` | notification | Một thông báo cho học viên, giáo viên cũ (bỏ qua nếu null), giáo viên mới; liệt kê gói và buổi đã hủy; `dedupe_key = student:{studentId}:teacher-change:{changeId}:{userId}` |
+
+- `SessionCancelled(cause = TEACHER_REASSIGNED)` vẫn không gửi email hủy từng buổi (giữ như 001).
+- Chiều phụ thuộc không đổi: scheduling → catalog, notification → catalog/scheduling. Scheduling chuyển listener từ `TeacherReassigned` sang `StudentTeacherChanged` (một listener duy nhất, tránh hai giao dịch song song cùng hủy một buổi).
+- Đồng ý người giám hộ và địa chỉ đã ẩn danh hóa vẫn do `DispatchService` chặn như cũ.

@@ -2,7 +2,10 @@ package com.englishplatform.catalog.internal.course;
 
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -57,22 +60,41 @@ public class CourseService {
 
   @Transactional
   public CoursePackage createPackage(UUID courseId, PackageSpec spec) {
+    return createPackage(courseId, spec, false);
+  }
+
+  /**
+   * Tạo gói, mở bán ngay nếu {@code openForSelfEnrollment} — cùng một giao dịch nên không có gói
+   * "đã tạo nhưng chưa bật mở bán" khi bước sau lỗi (review U7 F8). Mặc định đóng (FR-S24).
+   */
+  @Transactional
+  public CoursePackage createPackage(
+      UUID courseId, PackageSpec spec, boolean openForSelfEnrollment) {
     if (!course(courseId).getStatus().equals(CatalogItemStatus.ACTIVE)) {
       throw BusinessException.validation("courseId", "Khóa học đã ngừng");
     }
     validate(spec);
-    return packages.save(
+    CoursePackage pkg =
         new CoursePackage(
             courseId,
             spec.name(),
             spec.sessionCount(),
             spec.sessionMinutes(),
             spec.validityDays(),
-            spec.priceVnd()));
+            spec.priceVnd());
+    pkg.setOpenForSelfEnrollment(openForSelfEnrollment);
+    return packages.save(pkg);
   }
 
   @Transactional
   public CoursePackage updatePackage(UUID id, PackageSpec spec, CatalogItemStatus status) {
+    return updatePackage(id, spec, status, null);
+  }
+
+  /** {@code openForSelfEnrollment} null = giữ nguyên cờ mở bán (FR-S24). */
+  @Transactional
+  public CoursePackage updatePackage(
+      UUID id, PackageSpec spec, CatalogItemStatus status, Boolean openForSelfEnrollment) {
     CoursePackage pkg = pkg(id);
     validate(spec);
     pkg.update(
@@ -82,7 +104,37 @@ public class CourseService {
         spec.validityDays(),
         spec.priceVnd(),
         status);
+    if (openForSelfEnrollment != null) {
+      pkg.setOpenForSelfEnrollment(openForSelfEnrollment);
+    }
     return pkg;
+  }
+
+  /** Gói đang mở bán cho học viên tự đăng ký (FR-S24, R-08). */
+  @Transactional(readOnly = true)
+  public List<CoursePackage> offeredPackages() {
+    return packages.findOffered();
+  }
+
+  /** Tên khóa học theo id (ghép vào danh sách gói mở bán). */
+  @Transactional(readOnly = true)
+  public Map<UUID, String> courseNames(Collection<UUID> courseIds) {
+    Map<UUID, String> names = new HashMap<>();
+    courses.findAllById(courseIds).forEach(c -> names.put(c.getId(), c.getName()));
+    return names;
+  }
+
+  /**
+   * Gói cho học viên tự đăng ký: phải tồn tại, {@code ACTIVE}, mở bán và khóa học còn hoạt động;
+   * ngược lại 422 {@code PACKAGE_NOT_OPEN} (kể cả gọi thẳng API — S-US4.3).
+   */
+  @Transactional(readOnly = true)
+  public CoursePackage requireOfferedPackage(UUID id) {
+    return packages
+        .findById(id)
+        .filter(CoursePackage::isOfferedForSelfEnrollment)
+        .filter(p -> course(p.getCourseId()).getStatus() == CatalogItemStatus.ACTIVE)
+        .orElseThrow(() -> new BusinessException(ErrorCode.PACKAGE_NOT_OPEN));
   }
 
   /** Gói đang bán, dùng khi tạo ghi danh mới. */
@@ -102,6 +154,13 @@ public class CourseService {
   @Transactional(readOnly = true)
   public CoursePackage pkg(UUID id) {
     return packages.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+  }
+
+  /** Tên hiển thị của gói trong thông báo: "Khóa – Gói". */
+  @Transactional(readOnly = true)
+  public String packageLabel(UUID packageId) {
+    CoursePackage pkg = pkg(packageId);
+    return course(pkg.getCourseId()).getName() + " – " + pkg.getName();
   }
 
   private Course course(UUID id) {

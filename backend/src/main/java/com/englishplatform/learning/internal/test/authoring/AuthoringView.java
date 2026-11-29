@@ -1,5 +1,6 @@
 package com.englishplatform.learning.internal.test.authoring;
 
+import com.englishplatform.learning.internal.test.scoring.CefrLevel;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -35,7 +36,10 @@ public record AuthoringView(
       String explanation,
       String rubric,
       Integer wordLimit,
-      List<Option> options) {}
+      List<Option> options,
+      CefrLevel level,
+      Knowledge knowledge,
+      List<UUID> topicIds) {}
 
   public record Option(UUID id, String text, boolean correct) {}
 
@@ -73,7 +77,10 @@ public record AuthoringView(
                                                 o ->
                                                     new Option(
                                                         o.getId(), o.getText(), o.isCorrect()))
-                                            .toList()))
+                                            .toList(),
+                                        q.getLevel(),
+                                        q.getKnowledge(),
+                                        q.getTopicIds()))
                             .toList()))
             .toList());
   }

@@ -48,6 +48,12 @@ services:
       # trình duyệt nối thẳng tới LiveKit qua cổng đã mở trên máy
       LIVEKIT_URL: ws://localhost:7880
       STORAGE_LOCAL_DIR: /data/files
+      # CHỈ CHO DEMO: cho đặt lịch sát giờ để đặt xong vào phòng học ngay.
+      # Nghiệp vụ thật (application.yml app.scheduling.min-booking-lead-hours) là 2 giờ:
+      # học viên phải đặt trước ≥ 2 giờ để giáo viên kịp chuẩn bị. Xóa dòng dưới là về mặc định.
+      APP_SCHEDULING_MINBOOKINGLEADHOURS: "0"
+      # Sau Caddy: rate limit theo IP thật (NFR-SEC-13)
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
     volumes:
       - demo_files:/data/files
     depends_on:

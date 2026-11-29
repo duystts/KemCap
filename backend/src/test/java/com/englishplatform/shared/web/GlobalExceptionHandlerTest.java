@@ -81,13 +81,17 @@ class GlobalExceptionHandlerTest {
             Map.entry("ATTEMPT_CLOSED", 409),
             Map.entry("POINTS_OUT_OF_RANGE", 422),
             Map.entry("PLAY_LIMIT_REACHED", 409),
-            Map.entry("REVEAL_NOT_ALLOWED", 422))
+            Map.entry("REVEAL_NOT_ALLOWED", 422),
+            Map.entry("TOPIC_NAME_TAKEN", 409),
+            Map.entry("TEACHER_MISMATCH", 409))
         .entrySet()
         .stream()
         .map(e -> Arguments.of(e.getKey(), e.getValue()));
   }
 
-  /** 19 mã mới của 002 (contracts/rest-api.md, Mã lỗi mới) trả đúng HTTP status. */
+  /**
+   * Mã mới của 002 (contracts/rest-api.md, Mã lỗi mới và bổ sung 2026-11-25) trả đúng HTTP status.
+   */
   @ParameterizedTest(name = "{0} -> {1}")
   @MethodSource("newCodes")
   void newErrorCodesMapToContractStatus(String name, int status) {

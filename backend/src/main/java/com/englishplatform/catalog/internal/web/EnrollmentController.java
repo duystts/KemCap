@@ -1,5 +1,6 @@
 package com.englishplatform.catalog.internal.web;
 
+import com.englishplatform.catalog.EnrollmentSource;
 import com.englishplatform.catalog.EnrollmentStatus;
 import com.englishplatform.catalog.internal.CatalogAccess;
 import com.englishplatform.catalog.internal.enrollment.Enrollment;
@@ -7,7 +8,6 @@ import com.englishplatform.catalog.internal.enrollment.EnrollmentService;
 import com.englishplatform.catalog.internal.enrollment.TeacherAssignmentHistory;
 import com.englishplatform.shared.security.CurrentUser;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -60,6 +60,7 @@ class EnrollmentController {
       String cancelReason,
       UUID cancelledBy,
       Instant cancelledAt,
+      EnrollmentSource source,
       long version) {
 
     static EnrollmentDto of(Enrollment e, CurrentUser viewer) {
@@ -82,6 +83,7 @@ class EnrollmentController {
           admin ? e.getCancelReason() : null,
           admin ? e.getCancelledBy() : null,
           admin ? e.getCancelledAt() : null,
+          e.getSource(),
           e.getVersion());
     }
   }
@@ -98,10 +100,14 @@ class EnrollmentController {
     }
   }
 
+  /** {@code teacherId} bỏ trống được khi học viên đã có giáo viên phụ trách (FR-S32, R-22). */
   record CreateEnrollmentRequest(
-      @NotNull UUID studentId, @NotNull UUID packageId, @NotNull UUID teacherId, Long priceVnd) {}
+      @NotNull UUID studentId, @NotNull UUID packageId, UUID teacherId, Long priceVnd) {}
 
-  record ChangeTeacherRequest(@NotNull UUID teacherId, @NotBlank @Size(max = 2000) String reason) {}
+  /**
+   * {@code reason} bỏ trống được khi phân công lần đầu (002 FR-S23); đổi giáo viên thì bắt buộc.
+   */
+  record ChangeTeacherRequest(@NotNull UUID teacherId, @Size(max = 2000) String reason) {}
 
   record ExtendRequest(@NotNull Instant newExpiresAt) {}
 
@@ -121,9 +127,11 @@ class EnrollmentController {
   List<EnrollmentDto> list(
       @RequestParam(required = false) UUID studentId,
       @RequestParam(required = false) UUID teacherId,
-      @RequestParam(required = false) EnrollmentStatus status) {
+      @RequestParam(required = false) EnrollmentStatus status,
+      @RequestParam(required = false) EnrollmentSource source,
+      @RequestParam(defaultValue = "false") boolean teacherMissing) {
     CurrentUser user = CurrentUser.require();
-    return service.list(user, studentId, teacherId, status).stream()
+    return service.list(user, studentId, teacherId, status, source, teacherMissing).stream()
         .map(e -> EnrollmentDto.of(e, user))
         .toList();
   }
@@ -141,6 +149,7 @@ class EnrollmentController {
     return service.history(id).stream().map(AssignmentDto::of).toList();
   }
 
+  /** Giữ để tương thích: đổi giáo viên cho cả học viên của ghi danh này (R-22). */
   @PutMapping("/{id}/teacher")
   @PreAuthorize("hasRole('ADMIN')")
   EnrollmentDto changeTeacher(@PathVariable UUID id, @Valid @RequestBody ChangeTeacherRequest r) {

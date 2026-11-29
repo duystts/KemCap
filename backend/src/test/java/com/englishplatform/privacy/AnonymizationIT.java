@@ -465,6 +465,88 @@ class AnonymizationIT extends ApiTestSupport {
     mvc.perform(post("/api/v1/auth/refresh").cookie(refresh)).andExpect(status().isUnauthorized());
   }
 
+  /**
+   * 002 NFR-PRIV-02, quickstart bước 17: yêu cầu tư vấn mất số điện thoại, khung giờ, ghi chú, ghi
+   * chú xử lý; trạng thái và người/thời điểm xử lý giữ nguyên. Phát lại event không lỗi.
+   */
+  @Test
+  void consultationRequestFreeTextIsErased() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser student = createProspect();
+    UUID consultation =
+        UUID.fromString(
+            read(
+                call(
+                        post("/api/v1/consultation-requests"),
+                        student,
+                        "{\"phone\":\"0909 111 222\",\"preferredTime\":\"Tối\","
+                            + "\"note\":\"Con tôi học lớp 9\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    call(
+            patch("/api/v1/consultation-requests/" + consultation),
+            admin,
+            "{\"status\":\"CONTACTED\",\"handlerNote\":\"Mẹ học viên nghe máy\"}")
+        .andExpect(status().isOk());
+
+    anonymize(admin, request(admin, student.id(), "ERASURE")).andExpect(status().isOk());
+    awaitListenersDone(student.id());
+
+    var row =
+        jdbc.queryForMap(
+            "select phone, preferred_time, note, handler_note, status, handled_by, handled_at"
+                + " from consultation_request where id = ?",
+            consultation);
+    assertThat(row.get("phone")).isNull();
+    assertThat(row.get("preferred_time")).isNull();
+    assertThat(row.get("note")).isNull();
+    assertThat(row.get("handler_note")).isNull();
+    // review U7 F9: yêu cầu đang mở được đóng, không còn trong hàng đợi của giáo vụ
+    assertThat(row.get("status")).isEqualTo("CLOSED");
+    assertThat(row.get("handled_by")).isEqualTo(admin.id());
+    assertThat(row.get("handled_at")).isNotNull();
+    call(get("/api/v1/consultation-requests?status=CONTACTED&studentId=" + student.id()), admin)
+        .andExpect(jsonPath("$.length()").value(0));
+
+    // phát lại (idempotent): không lỗi, không đổi gì
+    new TransactionTemplate(txManager)
+        .executeWithoutResult(
+            s -> publisher.publishEvent(new StudentAnonymized(student.id(), null)));
+    awaitListenersDone(student.id());
+    assertThat(
+            jdbc.queryForObject(
+                "select status from consultation_request where id = ?", String.class, consultation))
+        .isEqualTo("CLOSED");
+  }
+
+  /**
+   * Review U7 F9: ghi danh tự đăng ký đang chờ thanh toán bị hủy khi ẩn danh (không lưu lý do), để
+   * không còn tính vào công nợ.
+   */
+  @Test
+  void pendingSelfEnrollmentIsCancelledOnAnonymization() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser student = createProspect();
+    UUID courseId = courseService.createCourse("Khóa F9 " + UUID.randomUUID(), null).getId();
+    CourseService.PackageSpec spec = new CourseService.PackageSpec("Gói F9", 8, 45, 60, 1_000_000);
+    UUID pkg = courseService.createPackage(courseId, spec, true).getId();
+    UUID enrollment =
+        UUID.fromString(
+            read(
+                call(post("/api/v1/me/enrollments"), student, "{\"packageId\":\"" + pkg + "\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+
+    anonymize(admin, request(admin, student.id(), "ERASURE")).andExpect(status().isOk());
+    awaitListenersDone(student.id());
+
+    var row =
+        jdbc.queryForMap("select status, cancel_reason from enrollment where id = ?", enrollment);
+    assertThat(row.get("status")).isEqualTo("CANCELLED");
+    assertThat(row.get("cancel_reason")).isNull();
+    assertThat(enrollmentApi.findCancelledIds()).contains(enrollment);
+  }
+
   /** R1: ghi của một request đã đọc hồ sơ từ trước không được khôi phục định danh. */
   @Test
   void staleWriteCannotRestoreIdentity() throws Exception {
@@ -882,5 +964,209 @@ class AnonymizationIT extends ApiTestSupport {
           .andExpect(status().isForbidden());
     }
     assertThat(users.findById(student.id()).orElseThrow().isAnonymized()).isFalse();
+  }
+
+  /**
+   * T116, T232 (002 FR-S28, NFR-PRIV-02, NFR-PRIV-07): bài làm test đầu vào mất nội dung trả lời,
+   * nhận xét, từ đã đánh dấu, cờ báo lỗi âm thanh; giữ điểm và kết quả kỹ năng. Chạy lại không lỗi.
+   */
+  @Test
+  void placementAttemptLosesFreeTextAndMarkedWordsButKeepsScores() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser student = user(Role.STUDENT);
+    UUID testId =
+        UUID.fromString(
+            read(
+                call(
+                        post("/api/v1/tests"),
+                        admin,
+                        "{\"title\":\"Đầu vào ẩn danh\",\"purpose\":\"PLACEMENT\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    call(
+            put("/api/v1/tests/" + testId + "/draft"),
+            admin,
+            com.englishplatform.support.PlacementDrafts.draft(
+                com.englishplatform.support.PlacementDrafts.ensureTopic(jdbc), null, true, 30))
+        .andExpect(status().isOk());
+    call(post("/api/v1/tests/" + testId + "/publish"), admin).andExpect(status().isOk());
+    call(put("/api/v1/placement/setting"), admin, "{\"testId\":\"" + testId + "\"}")
+        .andExpect(status().isOk());
+
+    String started =
+        read(
+            call(post("/api/v1/placement/attempts"), student).andExpect(status().isCreated()),
+            "$.id");
+    UUID attemptId = UUID.fromString(started);
+    String paper =
+        call(get("/api/v1/attempts/" + attemptId), student)
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String choice =
+        com.jayway.jsonpath.JsonPath.<List<String>>read(
+                paper, "$.paper.groups[*].questions[?(@.type == 'SINGLE_CHOICE')].id")
+            .getFirst();
+    String essay =
+        com.jayway.jsonpath.JsonPath.<List<String>>read(
+                paper, "$.paper.groups[*].questions[?(@.type == 'ESSAY')].id")
+            .getFirst();
+    UUID option =
+        jdbc.queryForObject(
+            "select id from test_option where question_id = ? and correct",
+            UUID.class,
+            UUID.fromString(choice));
+    call(
+            put("/api/v1/attempts/" + attemptId + "/answers/" + choice),
+            student,
+            "{\"selectedOptionIds\":[\"" + option + "\"]}")
+        .andExpect(status().isNoContent());
+    call(
+            put("/api/v1/attempts/" + attemptId + "/answers/" + essay),
+            student,
+            "{\"textAnswer\":\"Nhà tôi ở số 12 phố Huế\"}")
+        .andExpect(status().isNoContent());
+    call(
+            put("/api/v1/attempts/" + attemptId + "/questions/" + choice + "/unknown-words"),
+            student,
+            "{\"words\":[\"teacher\"]}")
+        .andExpect(status().isOk());
+    call(post("/api/v1/attempts/" + attemptId + "/audio-issue"), student)
+        .andExpect(status().isNoContent());
+    call(post("/api/v1/attempts/" + attemptId + "/submit"), student).andExpect(status().isOk());
+    call(
+            put("/api/v1/attempts/" + attemptId + "/answers/" + essay + "/grade"),
+            admin,
+            "{\"points\":3,\"comment\":\"Nhận xét riêng cho em\"}")
+        .andExpect(status().isOk());
+    java.math.BigDecimal scoreBefore =
+        jdbc.queryForObject(
+            "select score from test_attempt where id = ?", java.math.BigDecimal.class, attemptId);
+    long skillsBefore =
+        jdbc.queryForObject(
+            "select count(*) from test_attempt_skill where attempt_id = ?", Long.class, attemptId);
+
+    UUID requestId = request(admin, student.id(), "ERASURE");
+    anonymize(admin, requestId).andExpect(status().isOk());
+    awaitListenersDone(student.id());
+
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from test_answer where attempt_id = ? and (text_answer is not null"
+                    + " or grader_comment is not null or selected_option_ids is not null)",
+                Long.class,
+                attemptId))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from attempt_unknown_word where attempt_id = ?",
+                Long.class,
+                attemptId))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "select audio_issue_reported from test_attempt where id = ?",
+                Boolean.class,
+                attemptId))
+        .isFalse();
+    assertThat(
+            jdbc.queryForObject(
+                "select score from test_attempt where id = ?",
+                java.math.BigDecimal.class,
+                attemptId))
+        .isEqualByComparingTo(scoreBefore);
+    assertThat(
+            jdbc.queryForObject(
+                "select points from test_answer where attempt_id = ? and question_id = ?",
+                java.math.BigDecimal.class,
+                attemptId,
+                UUID.fromString(essay)))
+        .isEqualByComparingTo("3");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from test_attempt_skill where attempt_id = ?",
+                Long.class,
+                attemptId))
+        .isEqualTo(skillsBefore);
+    assertThat(columnsContaining("Nhận xét riêng cho em")).isEmpty();
+    assertThat(columnsContaining("phố Huế")).isEmpty();
+
+    // phát lại event: không lỗi, không đổi số liệu
+    new TransactionTemplate(txManager)
+        .executeWithoutResult(
+            s -> publisher.publishEvent(new StudentAnonymized(student.id(), requestId)));
+    awaitListenersDone(student.id());
+    assertThat(
+            jdbc.queryForObject(
+                "select score from test_attempt where id = ?",
+                java.math.BigDecimal.class,
+                attemptId))
+        .isEqualByComparingTo(scoreBefore);
+  }
+
+  /**
+   * T185 (U8, NFR-PRIV-02, data-model "Ẩn danh hóa"): lần giao chưa có lượt làm bị hủy; lần giao đã
+   * có lượt giữ nguyên (điểm giữ dạng không định danh). Chạy lại không đổi thời điểm hủy.
+   */
+  @Test
+  void openTestAssignmentsAreCancelled() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser student = user(Role.STUDENT);
+    UUID testId =
+        UUID.fromString(
+            read(
+                call(
+                        post("/api/v1/tests"),
+                        admin,
+                        "{\"title\":\"Bài giao ẩn danh\",\"purpose\":\"TEACHING\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    call(
+            put("/api/v1/tests/" + testId + "/draft"),
+            admin,
+            com.englishplatform.support.PlacementDrafts.draft(
+                com.englishplatform.support.PlacementDrafts.ensureTopic(jdbc), null, false, 30))
+        .andExpect(status().isOk());
+    call(post("/api/v1/tests/" + testId + "/publish"), admin).andExpect(status().isOk());
+    String body = "{\"testId\":\"" + testId + "\",\"studentId\":\"" + student.id() + "\"}";
+    UUID open =
+        UUID.fromString(
+            read(
+                call(post("/api/v1/test-assignments"), admin, body).andExpect(status().isCreated()),
+                "$.id"));
+    UUID taken =
+        UUID.fromString(
+            read(
+                call(post("/api/v1/test-assignments"), admin, body).andExpect(status().isCreated()),
+                "$.id"));
+    call(post("/api/v1/test-assignments/" + taken + "/attempts"), student)
+        .andExpect(status().isCreated());
+
+    UUID requestId = request(admin, student.id(), "ERASURE");
+    anonymize(admin, requestId).andExpect(status().isOk());
+    awaitListenersDone(student.id());
+
+    Instant cancelledAt =
+        jdbc.queryForObject(
+            "select cancelled_at from test_assignment where id = ?", Instant.class, open);
+    assertThat(cancelledAt).isNotNull();
+    assertThat(
+            jdbc.queryForObject(
+                "select cancelled_at from test_assignment where id = ?", Instant.class, taken))
+        .isNull();
+    // giáo vụ không giao thêm được cho hồ sơ đã ẩn danh hóa
+    call(post("/api/v1/test-assignments"), admin, body)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ANONYMIZED"));
+
+    clock.set(clock.instant().plus(Duration.ofMinutes(5)));
+    new TransactionTemplate(txManager)
+        .executeWithoutResult(
+            s -> publisher.publishEvent(new StudentAnonymized(student.id(), requestId)));
+    awaitListenersDone(student.id());
+    assertThat(
+            jdbc.queryForObject(
+                "select cancelled_at from test_assignment where id = ?", Instant.class, open))
+        .isEqualTo(cancelledAt);
   }
 }

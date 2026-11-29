@@ -25,6 +25,7 @@ public enum ErrorCode {
   EXCEPTION_OVERLAPS_SESSIONS(HttpStatus.CONFLICT, "Ngày nghỉ trùng buổi học đã đặt"),
   FEEDBACK_EXISTS(HttpStatus.CONFLICT, "Bạn đã đánh giá buổi học này"),
   FEEDBACK_WINDOW_CLOSED(HttpStatus.CONFLICT, "Đã quá hạn đánh giá buổi học"),
+  MEETING_URL_MISSING(HttpStatus.CONFLICT, "Giáo viên chưa cài link phòng học"),
   CONCURRENT_MODIFICATION(
       HttpStatus.CONFLICT, "Dữ liệu vừa được người khác thay đổi, vui lòng tải lại"),
 
@@ -36,7 +37,9 @@ public enum ErrorCode {
   TOKEN_INVALID(HttpStatus.GONE, "Liên kết không hợp lệ, đã hết hạn hoặc đã được sử dụng"),
   SELF_ENROLLMENT_PENDING_EXISTS(HttpStatus.CONFLICT, "Bạn đã có một gói đang chờ thanh toán"),
   PACKAGE_NOT_OPEN(HttpStatus.UNPROCESSABLE_CONTENT, "Gói học không mở cho tự đăng ký"),
-  ENROLLMENT_NOT_CANCELLABLE(HttpStatus.CONFLICT, "Không thể hủy ghi danh này"),
+  ENROLLMENT_NOT_CANCELLABLE(
+      HttpStatus.CONFLICT,
+      "Gói đã có thanh toán hoặc không phải gói bạn tự đăng ký; vui lòng liên hệ giáo vụ để hủy"),
   ENROLLMENT_TEACHER_REQUIRED(
       HttpStatus.CONFLICT, "Cần phân công giáo viên trước khi ghi nhận thanh toán"),
   CONSULTATION_OPEN_EXISTS(HttpStatus.CONFLICT, "Bạn đã có một yêu cầu tư vấn đang xử lý"),
@@ -51,7 +54,10 @@ public enum ErrorCode {
   POINTS_OUT_OF_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "Điểm nằm ngoài khoảng cho phép"),
   PLAY_LIMIT_REACHED(HttpStatus.CONFLICT, "Đã hết số lần nghe cho phép"),
   REVEAL_NOT_ALLOWED(
-      HttpStatus.UNPROCESSABLE_CONTENT, "Chỉ bài mục đích Dạy học mới được cho xem đáp án");
+      HttpStatus.UNPROCESSABLE_CONTENT, "Chỉ bài mục đích Dạy học mới được cho xem đáp án"),
+  TOPIC_NAME_TAKEN(HttpStatus.CONFLICT, "Đã có chủ đề cùng tên"),
+  TEACHER_MISMATCH(
+      HttpStatus.CONFLICT, "Học viên đã có giáo viên phụ trách khác cho các gói đang học");
 
   private final HttpStatus status;
   private final String defaultMessage;

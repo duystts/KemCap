@@ -5,6 +5,7 @@ import { fetchRevenue } from '@/lib/api/billing'
 import { fetchTeacherSessions } from '@/lib/api/scheduling'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SelfEnrollmentsPanel } from '@/features/catalog/enrollments/SelfEnrollmentsPanel'
 import { last30Days, lastMonth, thisMonth, type DateRange } from './dateRange'
 
 const formatVnd = (amount: number) => amount.toLocaleString('vi-VN') + ' đ'
@@ -45,6 +46,8 @@ export default function DashboardPage() {
           Doanh thu đã thu, công nợ và số buổi đã dạy theo giáo viên để tính thù lao.
         </p>
       </div>
+
+      <SelfEnrollmentsPanel />
 
       <div className="bg-white rounded-xl border p-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Chọn nhanh khoảng thời gian">

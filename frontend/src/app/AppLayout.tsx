@@ -27,6 +27,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/schedule', label: 'Lịch học' },
     { to: '/admin/billing', label: 'Học phí' },
     { to: '/admin/tests', label: 'Bài kiểm tra' },
+    { to: '/admin/test-topics', label: 'Chủ đề câu hỏi' },
     { to: '/admin/grading', label: 'Chấm bài' },
     { to: '/admin/placement', label: 'Test đầu vào' },
     { to: '/admin/consultations', label: 'Yêu cầu tư vấn' },

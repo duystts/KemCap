@@ -5,10 +5,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.englishplatform.catalog.CatalogEvents.TeacherReassigned;
+import com.englishplatform.catalog.CatalogEvents.ReassignedEnrollment;
+import com.englishplatform.catalog.CatalogEvents.StudentTeacherChanged;
 import com.englishplatform.identity.Role;
 import com.englishplatform.identity.StudentAnonymized;
 import com.englishplatform.scheduling.internal.session.Session;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.test.EnableScenarios;
@@ -48,13 +50,13 @@ class SystemCancelIT extends SchedulingTestSupport {
             });
 
     // phát lại event: không lỗi, không trả chỗ lần hai
-    TeacherReassigned replay =
-        new TeacherReassigned(
-            s.enrollmentId(),
+    StudentTeacherChanged replay =
+        new StudentTeacherChanged(
+            UUID.randomUUID(),
             s.student().id(),
             s.teacher().id(),
             newTeacher.id(),
-            UUID.randomUUID());
+            List.of(new ReassignedEnrollment(s.enrollmentId(), "Gói", UUID.randomUUID())));
     scenario
         .publish(replay)
         .andWaitForStateChange(() -> enrollment(s.enrollmentId()))

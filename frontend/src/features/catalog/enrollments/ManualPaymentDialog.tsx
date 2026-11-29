@@ -5,7 +5,8 @@ import { PAYMENT_NOTE_HINT, recordPayment, type PaymentMethod } from '@/lib/api/
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Input } from '@/components/ui/input'
-import { useApiErrorToast } from '@/components/useApiErrorToast'
+import { errorMessage, useApiErrorToast } from '@/components/useApiErrorToast'
+import { ApiError } from '@/lib/api/client'
 
 interface ManualPaymentDialogProps {
   enrollmentId: string
@@ -31,6 +32,7 @@ export default function ManualPaymentDialog({
   const [method, setMethod] = useState<PaymentMethod>('BANK_TRANSFER')
   const [note, setNote] = useState('')
   const [confirmOverpay, setConfirmOverpay] = useState(false)
+  const [teacherRequired, setTeacherRequired] = useState<string | null>(null)
 
   const paymentMutation = useMutation({
     mutationFn: () =>
@@ -48,7 +50,15 @@ export default function ManualPaymentDialog({
       toast.success('Ghi nhận thanh toán thành công! Gói học đã được cập nhật/kích hoạt.')
       onClose()
     },
-    onError: (err) => showError(err),
+    onError: (err) => {
+      // 002 FR-S23: chưa có giáo viên hoặc giáo viên đã ngừng → không thu được, báo ngay trong hộp
+      // thoại (thông điệp của máy chủ nói rõ trường hợp nào)
+      if (err instanceof ApiError && err.code === 'ENROLLMENT_TEACHER_REQUIRED') {
+        setTeacherRequired(errorMessage(err).replace(/\.?$/, '.'))
+        return
+      }
+      showError(err)
+    },
     onSettled: () => setConfirmOverpay(false),
   })
 
@@ -85,6 +95,14 @@ export default function ManualPaymentDialog({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {teacherRequired && (
+            <p
+              role="alert"
+              className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-800"
+            >
+              {teacherRequired} Hãy phân công hoặc đổi giáo viên rồi ghi nhận lại.
+            </p>
+          )}
           {debtVnd > 0 && (
             <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs flex justify-between items-center text-amber-900">
               <span>Công nợ hiện tại của ghi danh:</span>

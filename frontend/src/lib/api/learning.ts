@@ -87,10 +87,20 @@ export interface RecentReport {
   comment?: string | null
 }
 
+/** Bài kiểm tra được giao đã chấm xong (002 FR-S26), mới nộp trước. */
+export interface ProgressTestResultDto {
+  assignmentId: string
+  title: string
+  submittedAt: string
+  score10: number | null
+  late: boolean
+}
+
 export interface ProgressDto {
   skillSeries: SkillPoint[]
   pathCompletion?: number | null
   recentReports: RecentReport[]
+  testResults?: ProgressTestResultDto[]
 }
 
 export function fetchProgress(studentId: string): Promise<ProgressDto> {

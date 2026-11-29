@@ -2,14 +2,18 @@ import { http, HttpResponse, type RequestHandler } from 'msw'
 import type {
   AnswerInput,
   AudioUpload,
+  Cefr,
   PaperView,
   PlacementSetting,
   PreviewScoreResult,
   TestDetail,
   TestDraft,
   TestDraftGroup,
+  TestDraftQuestion,
+  TestKnowledge,
   TestPurpose,
   TestSkill,
+  TestTopic,
   ValidationIssue,
 } from '@/lib/api/types'
 
@@ -68,11 +72,40 @@ function emptyDraft(): TestDraft {
   }
 }
 
+/** Danh mục chủ đề mẫu (FR-S29); "Thì tương lai gần" đã ngừng dùng để thử trạng thái. */
+function seedTopics(): TestTopic[] {
+  return [
+    { id: 'topic-to-be', name: 'Động từ to be', active: true },
+    { id: 'topic-gioi-tu', name: 'Giới từ', active: true },
+    { id: 'topic-htht', name: 'Hiện tại hoàn thành', active: true },
+    { id: 'topic-qkd', name: 'Quá khứ đơn', active: true },
+    { id: 'topic-dieu-kien', name: 'Câu điều kiện', active: true },
+    { id: 'topic-mao-tu', name: 'Mạo từ', active: true },
+    { id: 'topic-so-sanh', name: 'So sánh', active: true },
+    { id: 'topic-du-lich', name: 'Từ vựng du lịch', active: true },
+    { id: 'topic-doc-hieu', name: 'Đọc hiểu chi tiết', active: true },
+    { id: 'topic-nghe-hieu', name: 'Nghe hiểu ý chính', active: true },
+    { id: 'topic-viet', name: 'Viết đoạn văn', active: true },
+    { id: 'topic-tuong-lai-gan', name: 'Thì tương lai gần', active: false },
+  ]
+}
+
+let topics = seedTopics()
+
+type Labels = Pick<TestDraftQuestion, 'level' | 'knowledge' | 'topicIds'>
+
+const labels = (level: Cefr, knowledge: TestKnowledge, ...topicIds: string[]): Labels => ({
+  level,
+  knowledge,
+  topicIds,
+})
+
 const single = (
   prompt: string,
   options: string[],
   correct: number,
   skill: TestSkill = 'GRAMMAR_VOCAB',
+  label?: Labels,
 ): TestDraftGroup => ({
   kind: 'SINGLE',
   passage: null,
@@ -88,6 +121,7 @@ const single = (
       rubric: null,
       wordLimit: null,
       options: options.map((text, i) => ({ text, correct: i === correct })),
+      ...label,
     },
   ],
 })
@@ -98,8 +132,20 @@ const placementContent: TestDraft = withIds({
   cefrBands: [20, 40, 60, 75, 90],
   shuffleOptions: true,
   groups: [
-    single('She ___ a teacher.', ['is', 'are', 'am'], 0),
-    single('I have lived here ___ 2019.', ['for', 'since', 'from'], 1),
+    single(
+      'She ___ a teacher.',
+      ['is', 'are', 'am'],
+      0,
+      'GRAMMAR_VOCAB',
+      labels('A1', 'GRAMMAR', 'topic-to-be'),
+    ),
+    single(
+      'I have lived here ___ 2019.',
+      ['for', 'since', 'from'],
+      1,
+      'GRAMMAR_VOCAB',
+      labels('B1', 'GRAMMAR', 'topic-htht', 'topic-gioi-tu'),
+    ),
     {
       kind: 'LISTENING',
       passage: 'Nghe đoạn hội thoại giữa hai người bạn.',
@@ -118,6 +164,7 @@ const placementContent: TestDraft = withIds({
             { text: 'Ở thư viện', correct: true },
             { text: 'Ở quán cà phê', correct: false },
           ],
+          ...labels('A2', 'COMPREHENSION', 'topic-nghe-hieu'),
         },
       ],
     },
@@ -136,6 +183,7 @@ const placementContent: TestDraft = withIds({
           rubric: 'Đủ ý, đúng ngữ pháp cơ bản.',
           wordLimit: 120,
           options: [],
+          ...labels('B1', 'VOCAB', 'topic-viet'),
         },
       ],
     },
@@ -209,6 +257,7 @@ let placement: PlacementSetting = { testId: 'test-placement', testTitle: 'Test �
 /** Đặt lại dữ liệu mock (dùng trong test). */
 export function resetTestsAuthoringMock() {
   store = seed()
+  topics = seedTopics()
   placement = { testId: 'test-placement', testTitle: 'Test đầu vào tổng hợp' }
 }
 
@@ -238,6 +287,24 @@ export function validateDraft(draft: TestDraft, purpose: TestPurpose): Validatio
       if (!q.prompt.trim()) add(`${qp}.prompt`, 'PROMPT_REQUIRED', 'Câu hỏi chưa có nội dung.')
       if (!(typeof q.points === 'number' && q.points > 0)) {
         add(`${qp}.points`, 'POINTS_REQUIRED', 'Điểm phải lớn hơn 0.')
+      }
+      // Nhãn chẩn đoán (FR-S29): bắt buộc với bài Test đầu vào/Cả hai
+      const topicIds = q.topicIds ?? []
+      if (purpose !== 'TEACHING') {
+        if (!q.level) add(`${qp}.level`, 'QUESTION_LEVEL_MISSING', 'Câu hỏi chưa gán mức CEFR')
+        if (!q.knowledge) {
+          add(`${qp}.knowledge`, 'QUESTION_KNOWLEDGE_MISSING', 'Câu hỏi chưa chọn loại kiến thức')
+        }
+        if (topicIds.length === 0) {
+          add(`${qp}.topicIds`, 'QUESTION_TOPIC_MISSING', 'Câu hỏi chưa gắn chủ đề nào')
+        }
+      }
+      if (topicIds.some((id) => topics.find((t) => t.id === id)?.active === false)) {
+        add(
+          `${qp}.topicIds`,
+          'TOPIC_INACTIVE',
+          'Câu hỏi gắn chủ đề đã ngừng dùng, hãy chọn chủ đề khác',
+        )
       }
       if (q.type === 'ESSAY') return
       q.options.forEach((o, oi) => {
@@ -598,6 +665,52 @@ export const testsAuthoringHandlers: RequestHandler[] = [
       },
     }),
   ),
+
+  // Danh mục chủ đề (FR-S29): A, T đọc; chỉ A thêm/sửa; trùng tên → 409 TOPIC_NAME_TAKEN
+  http.get(`${API}/test-topics`, ({ request }) => {
+    const active = new URL(request.url).searchParams.get('active')
+    const list = topics
+      .filter((t) => active === null || String(t.active) === active)
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+    return HttpResponse.json(list)
+  }),
+
+  http.post(`${API}/test-topics`, async ({ request }) => {
+    if (caller(request).role !== 'ADMIN') return problem(403, 'FORBIDDEN', 'Không có quyền')
+    const { name } = (await request.json()) as { name?: string }
+    const clean = name?.trim() ?? ''
+    if (!clean) return problem(400, 'VALIDATION_FAILED', 'Chưa nhập tên chủ đề')
+    if (topics.some((t) => t.name.toLowerCase() === clean.toLowerCase())) {
+      return problem(409, 'TOPIC_NAME_TAKEN', 'Đã có chủ đề cùng tên')
+    }
+    const topic: TestTopic = { id: newId('topic'), name: clean, active: true }
+    topics = [...topics, topic]
+    return HttpResponse.json(topic, { status: 201 })
+  }),
+
+  http.patch(`${API}/test-topics/:id`, async ({ params, request }) => {
+    if (caller(request).role !== 'ADMIN') return problem(403, 'FORBIDDEN', 'Không có quyền')
+    const topic = topics.find((t) => t.id === params.id)
+    if (!topic) return problem(404, 'NOT_FOUND', 'Không tìm thấy')
+    const patch = (await request.json()) as { name?: string; active?: boolean }
+    const name = patch.name?.trim()
+    if (patch.name !== undefined && !name) {
+      return problem(400, 'VALIDATION_FAILED', 'Chưa nhập tên chủ đề')
+    }
+    if (
+      name &&
+      topics.some((t) => t.id !== topic.id && t.name.toLowerCase() === name.toLowerCase())
+    ) {
+      return problem(409, 'TOPIC_NAME_TAKEN', 'Đã có chủ đề cùng tên')
+    }
+    const updated: TestTopic = {
+      ...topic,
+      ...(name ? { name } : {}),
+      ...(patch.active === undefined ? {} : { active: patch.active }),
+    }
+    topics = topics.map((t) => (t.id === topic.id ? updated : t))
+    return HttpResponse.json(updated)
+  }),
 
   http.get(`${API}/placement/setting`, () => HttpResponse.json(placement)),
 

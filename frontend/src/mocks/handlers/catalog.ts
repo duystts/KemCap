@@ -157,6 +157,37 @@ let mockStatements: Record<string, StatementDto> = {
   },
 }
 
+/** Giáo viên chung của các ghi danh chưa hủy của học viên (FR-S32). */
+function currentTeacherOf(studentId: string): string | null {
+  return (
+    mockEnrollments.find(
+      (e) => e.studentId === studentId && e.status !== 'CANCELLED' && e.teacherId,
+    )?.teacherId ?? null
+  )
+}
+
+function changeTeacherForStudent(
+  studentId: string,
+  teacherId: string,
+  reason?: string,
+): EnrollmentDetail[] {
+  const open = mockEnrollments.filter((e) => e.studentId === studentId && e.status !== 'CANCELLED')
+  for (const e of open) {
+    if (e.teacherId === teacherId) continue
+    const history = mockTeacherHistory[e.id] || []
+    history.push({
+      fromTeacherId: e.teacherId,
+      toTeacherId: teacherId,
+      changedBy: 'user-admin-1',
+      reason: reason ?? null,
+      changedAt: new Date().toISOString(),
+    })
+    mockTeacherHistory[e.id] = history
+    e.teacherId = teacherId
+  }
+  return open
+}
+
 export const catalogHandlers = [
   // Courses
   http.get('*/api/v1/courses', () => {
@@ -239,8 +270,31 @@ export const catalogHandlers = [
       bio: body.bio,
       specialties: body.specialties || [],
       certificates: body.certificates,
+      meetingUrl: mockTeacherProfiles[params.id as string]?.meetingUrl ?? null,
     }
     mockTeacherProfiles[params.id as string] = p
+    return HttpResponse.json(p)
+  }),
+
+  http.put('*/api/v1/teachers/:id/meeting-url', async ({ params, request }) => {
+    const body = (await request.json()) as { meetingUrl: string | null }
+    const url = body.meetingUrl?.trim() || null
+    if (url && !/^https:\/\/\S+$/.test(url)) {
+      return HttpResponse.json(
+        {
+          code: 'VALIDATION_FAILED',
+          message: 'Dữ liệu không hợp lệ',
+          errors: [{ field: 'meetingUrl', message: 'Link phải bắt đầu bằng https://' }],
+        },
+        { status: 400 },
+      )
+    }
+    const id = params.id as string
+    const p: TeacherProfile = {
+      ...(mockTeacherProfiles[id] || { userId: id, specialties: [] }),
+      meetingUrl: url,
+    }
+    mockTeacherProfiles[id] = p
     return HttpResponse.json(p)
   }),
 
@@ -327,11 +381,35 @@ export const catalogHandlers = [
 
   http.post('*/api/v1/enrollments', async ({ request }) => {
     const body = (await request.json()) as any
+    // FR-S32: học viên đã có giáo viên thì ghi danh mới nhận giáo viên đó
+    const current = currentTeacherOf(body.studentId)
+    if (current && body.teacherId && body.teacherId !== current) {
+      return HttpResponse.json(
+        {
+          status: 409,
+          code: 'TEACHER_MISMATCH',
+          detail: 'Học viên đã có giáo viên phụ trách; hãy đổi giáo viên ở trang học viên',
+          currentTeacherId: current,
+        },
+        { status: 409 },
+      )
+    }
+    const teacherId = current ?? body.teacherId
+    if (!teacherId) {
+      return HttpResponse.json(
+        {
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'teacherId', message: 'Cần chọn giáo viên phụ trách' }],
+        },
+        { status: 400 },
+      )
+    }
     const pkg = mockPackages.find((p) => p.id === body.packageId)
     const newEnr: EnrollmentDetail = {
       id: `enr-${Date.now()}`,
       studentId: body.studentId,
-      teacherId: body.teacherId,
+      teacherId,
       packageId: body.packageId,
       sessionsTotal: pkg ? pkg.sessionCount : 10,
       sessionsReserved: 0,
@@ -349,7 +427,7 @@ export const catalogHandlers = [
     mockTeacherHistory[newEnr.id] = [
       {
         fromTeacherId: null,
-        toTeacherId: body.teacherId,
+        toTeacherId: teacherId,
         changedBy: 'user-admin-1',
         reason: 'Phân công ban đầu khi tạo ghi danh',
         changedAt: new Date().toISOString(),
@@ -367,23 +445,24 @@ export const catalogHandlers = [
     return HttpResponse.json(newEnr, { status: 201 })
   }),
 
+  // Giữ để tương thích: đổi cho cả học viên của ghi danh này (R-22)
   http.put('*/api/v1/enrollments/:id/teacher', async ({ params, request }) => {
     const body = (await request.json()) as any
     const e = mockEnrollments.find((item) => item.id === params.id)
     if (!e) return new HttpResponse(null, { status: 404 })
-
-    const history = mockTeacherHistory[e.id] || []
-    history.push({
-      fromTeacherId: e.teacherId,
-      toTeacherId: body.teacherId,
-      changedBy: 'user-admin-1',
-      reason: body.reason,
-      changedAt: new Date().toISOString(),
-    })
-    mockTeacherHistory[e.id] = history
-
-    e.teacherId = body.teacherId
+    changeTeacherForStudent(e.studentId, body.teacherId, body.reason)
     return HttpResponse.json(e)
+  }),
+
+  // FR-S32: đổi giáo viên theo học viên, mọi ghi danh chưa hủy
+  http.put('*/api/v1/students/:id/teacher', async ({ params, request }) => {
+    const body = (await request.json()) as any
+    const studentId = params.id as string
+    const changed = changeTeacherForStudent(studentId, body.teacherId, body.reason)
+    if (changed.length === 0) {
+      return HttpResponse.json({ status: 409, code: 'INVALID_STATE_TRANSITION' }, { status: 409 })
+    }
+    return HttpResponse.json({ studentId, teacherId: body.teacherId, enrollments: changed })
   }),
 
   http.get('*/api/v1/enrollments/:id/teacher-history', ({ params }) => {

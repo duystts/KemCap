@@ -4,7 +4,7 @@
 - **Profile**: classic
 - **Workspace**: brownfield (mở rộng feature 001: backend/, frontend/)
 - **Created**: 2026-11-19
-- **Current stage**: Construction — B2 (U2, U3, U4 song song)
+- **Current stage**: Construction — U1–U11 xong (U2 sửa ở U10); còn U12 deploy (chờ VPS), verify --all, converge; hạn báo cáo 2026-12-10
 
 ## Stage progress
 
@@ -24,13 +24,17 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 | Unit | Plan approved | Implemented | Verified | Verdict |
 |------|---------------|-------------|----------|---------|
 | U1 (B1) | [x] | [x] | [x] | PASS_WITH_NOTES |
-| U2 (B2) | [x] | [x] | [ ] | |
+| U2 (B2) | [x] | [x] | [ ] | FAIL (F1) — sửa ở U10 (T215, T219) |
 | U3 (B2) | [x] | [x] | [x] | PASS_WITH_NOTES |
 | U4 (B2) | [x] | [x] | [x] | PASS_WITH_NOTES (T105, T106 mở) |
-| U5 (B3) | [x] | [ ] | [ ] | |
-| U6 (B3) | [x] | [ ] | [ ] | |
-| U7 (B3) | [ ] | [ ] | [ ] | |
-| U8 (B4) | [ ] | [ ] | [ ] | |
+| U5 (B3b) | [x] | [x] 2026-11-26 | [x] 2026-11-27 | PASS_WITH_NOTES (review-B3b.md: F1–F11 sửa, F12–F13 ghi rủi ro); BE 399 unit + 306 IT xanh |
+| U6 (B3b) | [x] | [x] 2026-11-26 | [x] 2026-11-27 | PASS_WITH_NOTES (review-B3b.md); T147 xong; FE 301/301, lint/prettier/build sạch |
+| U7 (B4) | [x] 2026-11-25 | [x] 2026-11-27 | [x] 2026-11-29 | PASS_WITH_NOTES (review-U7.md: F1–F12 sửa) |
+| U8 (B5) | [x] 2026-11-25 | [x] 2026-11-27 | [x] 2026-11-29 | PASS_WITH_NOTES (review-U8.md: F1 chặn đã sửa, F2–F7 sửa, F8 chấp nhận, F9 backlog); BE 418 unit + 350 IT, FE 345/345 |
+| U9 (B3a) | [x] 2026-11-25 | [x] 2026-11-25 | [x] 2026-11-25 | PASS_WITH_NOTES (review-B3a.md) |
+| U10 (B3a) | [x] 2026-11-25 | [x] 2026-11-25 | [x] 2026-11-25 | PASS_WITH_NOTES (review-B3a.md) — T243 xong (gộp thông báo) |
+| U11 (B3a) | [x] 2026-11-25 | [x] 2026-11-25 | [x] 2026-11-25 | PASS_WITH_NOTES (review-B3a.md) |
+| U12 (B3a/B3b) | [x] 2026-11-25 | [ ] | [ ] | |
 
 ### Construction (once)
 - [ ] 3.6 Build & Test toàn bộ (`verify --all`)
@@ -38,4 +42,4 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 
 ## Next step
 
-B2: U2, U3, U4 song song trên worktree; sau đó verify từng unit
+2026-11-29: U7, U8 PASS_WITH_NOTES. Cây chính còn toàn bộ thay đổi U5–U8 chưa commit, chờ người dùng commit một lượt. Sau đó: U12 (T240–T242 deploy, chờ VPS), `verify --all` (3.6), `/speckit-converge`, Polish.

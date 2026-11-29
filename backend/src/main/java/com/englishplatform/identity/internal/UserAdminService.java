@@ -125,6 +125,11 @@ public class UserAdminService {
         if (user.getStatus() == UserStatus.INACTIVE) {
           return user;
         }
+        if (user.getStatus() == UserStatus.PENDING_EMAIL_VERIFICATION) {
+          // review U2 F1: kích hoạt lại sẽ bỏ qua bước xác thực email; tài khoản chưa xác thực
+          // không đăng nhập được nên không cần ngừng
+          throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
         deactivationGuards.forEach(guard -> guard.check(user.getId(), user.getRole()));
         user.setStatus(UserStatus.INACTIVE);
         authService.revokeAll(user.getId());
@@ -154,13 +159,14 @@ public class UserAdminService {
     invitations.issueInvite(user);
   }
 
-  /** Chưa đặt mật khẩu thì quay về bước trước đó, không vòng qua đồng ý người giám hộ (FR-030). */
+  /**
+   * Quay về bước còn thiếu, không vòng qua đồng ý người giám hộ (FR-030). Kiểm đồng ý trước mật
+   * khẩu: tài khoản tự đăng ký đã có mật khẩu ngay từ lúc đăng ký (review U2 F1).
+   */
   private UserStatus reactivatedStatus(UserAccount user) {
-    if (user.getPasswordHash() != null) {
-      return UserStatus.ACTIVE;
+    if (invitations.missingGuardianConsent(user)) {
+      return UserStatus.AWAITING_GUARDIAN_CONSENT;
     }
-    return invitations.missingGuardianConsent(user)
-        ? UserStatus.AWAITING_GUARDIAN_CONSENT
-        : UserStatus.INVITED;
+    return user.getPasswordHash() != null ? UserStatus.ACTIVE : UserStatus.INVITED;
   }
 }
