@@ -179,7 +179,7 @@ const WEAK_OBJECTIVE = 'ôn và luyện đến khi làm đúng ổn định'
 
 /** Nháp mẫu 3 chặng theo luật sinh (data-model.md của 003). */
 function sampleDraft(studentId: string, generatedBy: string | null): DraftDto {
-  const topic = (position: number, title: string, objective: string) => ({
+  const topic = (position: number, title: string, objective: string | null) => ({
     id: nextId('dtop'),
     position,
     title,
@@ -209,7 +209,7 @@ function sampleDraft(studentId: string, generatedBy: string | null): DraftDto {
       {
         id: nextId('dms'),
         position: 1,
-        title: 'Mở rộng từ vựng đến mức B1',
+        title: 'Từ vựng mức B1',
         targetDate: null,
         topics: [
           topic(0, 'Từ vựng A1', 'Từ cần học: family'),
@@ -223,11 +223,13 @@ function sampleDraft(studentId: string, generatedBy: string | null): DraftDto {
         title: 'Nâng kỹ năng lên B1',
         targetDate: null,
         topics: [
-          topic(0, 'Kỹ năng Nghe: A1 → B1', 'Nâng kỹ năng Nghe từ A1 lên B1'),
-          topic(1, 'Kỹ năng Đọc: A2 → B1', 'Nâng kỹ năng Đọc từ A2 lên B1'),
-          topic(2, 'Kỹ năng Viết: A2 → B1', 'Nâng kỹ năng Viết từ A2 lên B1'),
-          topic(3, 'Đánh giá kỹ năng Nói trong buổi học đầu', 'Test đầu vào chưa có câu Nói'),
-          topic(4, 'Củng cố Ngữ pháp', 'Đạt 3/8 điểm câu Ngữ pháp ở test đầu vào'),
+          // FR-P06: kỹ năng dưới mức mục tiêu (mức tăng dần rồi thứ tự enum), kỹ năng chưa đánh
+          // giá, rồi loại kiến thức dưới ngưỡng ở cuối; luật không đặt mục tiêu cho các mục này
+          topic(0, 'Nghe: A1 → B1', null),
+          topic(1, 'Đọc: A2 → B1', null),
+          topic(2, 'Viết: A2 → B1', null),
+          topic(3, 'Đánh giá kỹ năng Nói trong buổi học đầu', null),
+          topic(4, 'Củng cố Ngữ pháp', null),
         ],
       },
     ],
@@ -235,12 +237,14 @@ function sampleDraft(studentId: string, generatedBy: string | null): DraftDto {
 }
 
 /** Lượt test đầu vào đã chấm xong gần nhất theo học viên; không có → không sinh lại được. */
-const mockLatestPlacement: Record<string, DraftState['latestPlacement']> = {
+const initialLatestPlacement: Record<string, DraftState['latestPlacement']> = {
   'user-student-1': {
     attemptId: sampleDiagnosis.attemptId,
     submittedAt: sampleDiagnosis.submittedAt,
   },
 }
+const mockLatestPlacement: Record<string, DraftState['latestPlacement']> =
+  structuredClone(initialLatestPlacement)
 
 const mockDrafts: Record<string, DraftDto> = {
   'user-student-1': sampleDraft('user-student-1', null),
@@ -249,13 +253,37 @@ const mockDrafts: Record<string, DraftDto> = {
 const mockArchived: Record<string, LearningPathDto[]> = {}
 
 const initialPaths = structuredClone(mockPaths)
+const initialRevisions = structuredClone(mockRevisions)
 
-/** Đưa dữ liệu nháp/lộ trình mẫu về ban đầu (dùng giữa các test Vitest). */
+/** Đưa dữ liệu nháp/lộ trình/lịch sử mẫu về ban đầu (dùng giữa các test Vitest; review-U1 F10). */
 export function resetPathDraftMock() {
   for (const key of Object.keys(mockDrafts)) delete mockDrafts[key]
   for (const key of Object.keys(mockArchived)) delete mockArchived[key]
+  for (const key of Object.keys(mockLatestPlacement)) delete mockLatestPlacement[key]
+  Object.assign(mockLatestPlacement, structuredClone(initialLatestPlacement))
   mockDrafts['user-student-1'] = sampleDraft('user-student-1', null)
   mockPaths = structuredClone(initialPaths)
+  mockRevisions = structuredClone(initialRevisions)
+}
+
+/**
+ * Dựng tình huống cho test: học viên `studentId` (chưa có lộ trình đang dùng) có/không có kết quả
+ * test đầu vào và bản nháp. Gọi sau `resetPathDraftMock()`.
+ */
+export function seedPathDraftMock(
+  studentId: string,
+  options: { placement: boolean; draft: boolean },
+) {
+  if (options.placement) {
+    mockLatestPlacement[studentId] = {
+      attemptId: sampleDiagnosis.attemptId,
+      submittedAt: sampleDiagnosis.submittedAt,
+    }
+  } else {
+    delete mockLatestPlacement[studentId]
+  }
+  if (options.draft) mockDrafts[studentId] = sampleDraft(studentId, null)
+  else delete mockDrafts[studentId]
 }
 
 function findDraft(pathId: string): DraftDto | undefined {
@@ -278,6 +306,15 @@ function applySpec(draft: DraftDto, spec: PathSpecInput) {
     })),
   }))
 }
+
+/** dd/MM/yyyy theo giờ Việt Nam, như lý do duyệt mặc định của backend (T027). */
+const vnDate = (iso: string) =>
+  new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(iso))
 
 const draftNotFound = () => problem(404, 'NOT_FOUND', 'Không tìm thấy dữ liệu')
 const versionConflict = () =>
@@ -376,7 +413,9 @@ const pathDraftHandlers = [
       {
         id: nextId('rev'),
         changedBy: 'user-teacher-1',
-        reason: body.reason?.trim() || 'Duyệt lộ trình lập từ test đầu vào',
+        reason:
+          body.reason?.trim() ||
+          `Duyệt lộ trình lập từ test đầu vào ngày ${vnDate(draft.diagnosis.submittedAt)}`,
         summary:
           'Duyệt bản nháp từ test đầu vào' + (old ? `; lưu trữ lộ trình "${old.title}"` : ''),
         changedAt: now,

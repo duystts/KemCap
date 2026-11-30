@@ -1,7 +1,7 @@
 package com.englishplatform.learning.internal.web;
 
+import com.englishplatform.learning.internal.path.DiagnosisSnapshot;
 import com.englishplatform.learning.internal.path.LearningPath;
-import com.englishplatform.learning.internal.path.draft.DiagnosisSnapshot;
 import com.englishplatform.learning.internal.path.draft.PathDraftService;
 import com.englishplatform.learning.internal.test.delivery.PlacementDiagnosisReader.LatestPlacement;
 import com.englishplatform.learning.internal.web.LearningPathController.MilestoneDto;

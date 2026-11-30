@@ -4,7 +4,7 @@
 - **Profile**: classic
 - **Workspace**: brownfield (mở rộng feature 001 lộ trình + 002 chẩn đoán: backend/, frontend/)
 - **Created**: 2026-11-30
-- **Current stage**: Construction — U1
+- **Current stage**: Construction — U2 ‖ U4 (bolt B2)
 - **Hạn**: báo cáo cuối 2026-12-10
 
 ## Stage progress
@@ -25,8 +25,8 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 | Unit | Plan approved | Implemented | Verified | Verdict |
 |------|---------------|-------------|----------|---------|
 | U1 (B1) nền BE + skeleton | [x] 2026-12-01 | [x] 2026-12-01 | [x] 2026-12-01 | PASS_WITH_NOTES (review-U1 F1–F2 sửa tài liệu; F3–F5 sửa ở U2; F6–F10 info); BE 427 unit + 363 IT xanh |
-| U2 (B2) bộ sinh + tự sinh | [ ] | [ ] | [ ] | |
-| U4 (B2) FE nháp | [ ] | [ ] | [ ] | |
+| U2 (B2) bộ sinh + tự sinh | [x] 2026-12-01 | [x] 2026-12-01 | [x] 2026-12-01 | PASS_WITH_NOTES (review-U2 F1–F5, F7 chuyển sang U3); BE 454 unit + 369 IT xanh |
+| U4 (B2) FE nháp | [x] 2026-12-01 | [x] 2026-12-01 | [x] 2026-12-01 | PASS_WITH_NOTES (review-U4 F1–F6 đã sửa); FE 383/384 (1 timeout AttemptPage 002, chạy riêng xanh) |
 | U3 (B3) API nháp | [ ] | [ ] | [ ] | |
 | U5 (B4) tích hợp + kiểm chứng | [ ] | [ ] | [ ] | |
 

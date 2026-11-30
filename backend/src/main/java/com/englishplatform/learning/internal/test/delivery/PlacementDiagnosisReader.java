@@ -1,6 +1,6 @@
 package com.englishplatform.learning.internal.test.delivery;
 
-import com.englishplatform.learning.internal.path.draft.DiagnosisSnapshot;
+import com.englishplatform.learning.internal.path.DiagnosisSnapshot;
 import com.englishplatform.learning.internal.test.authoring.Skill;
 import com.englishplatform.learning.internal.test.scoring.Diagnosis;
 import com.englishplatform.learning.internal.test.vocab.VocabLevel;

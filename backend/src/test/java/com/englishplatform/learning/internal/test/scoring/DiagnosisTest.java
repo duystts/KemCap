@@ -266,6 +266,52 @@ class DiagnosisTest {
       assertThat(run().weakTopics()).isEmpty();
     }
 
+    /**
+     * 003 review-U1 F3 (NFR-TEST-03): ca hòa tỷ lệ sai — 1/2, 2/4, 3/6 cùng 0,50 → nhiều câu sai
+     * hơn đứng trước; cùng sai/tổng → theo {@code topicId}. Kết quả lúc chấm và {@code TOPIC_ORDER}
+     * (bộ đọc lại kết quả đã lưu dùng) trùng nhau.
+     */
+    @Test
+    void tiedWrongRatioOrdersByWrongThenTotalThenTopicId() {
+      UUID low = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+      UUID high = UUID.fromString("00000000-0000-0000-0000-00000000000b");
+      UUID[] order = {PREP, PAST, TRAVEL, low, high};
+      // PREP 1/2, PAST 3/6, TRAVEL 2/4, low 2/4, high 2/4
+      int[][] wrongTotal = {{1, 2}, {3, 6}, {2, 4}, {2, 4}, {2, 4}};
+      for (int i = 0; i < order.length; i++) {
+        for (int k = 0; k < wrongTotal[i][1]; k++) {
+          q(Skill.GRAMMAR_VOCAB, CefrLevel.A1, k >= wrongTotal[i][0], order[i]);
+        }
+      }
+      List<Diagnosis.TopicScore> weak = run().weakTopics();
+      // ba chủ đề 2/4 hòa hoàn toàn → theo topicId tăng dần
+      List<UUID> twoOfFour = new ArrayList<>(List.of(TRAVEL, low, high));
+      twoOfFour.sort(null);
+      assertThat(weak)
+          .extracting(Diagnosis.TopicScore::topicId)
+          .containsExactly(PAST, twoOfFour.get(0), twoOfFour.get(1), twoOfFour.get(2), PREP);
+
+      // comparator dùng chung cho dữ liệu đọc lại (thứ tự đầu vào bất kỳ) cho cùng thứ tự
+      List<Diagnosis.TopicScore> stored = new ArrayList<>(weak.reversed());
+      stored.sort(Diagnosis.TOPIC_ORDER);
+      assertThat(stored).isEqualTo(weak);
+    }
+
+    @Test
+    void topicOrderComparesRatiosByCrossMultiplication() {
+      Diagnosis.TopicScore half = new Diagnosis.TopicScore(PREP, 1, 2, true);
+      Diagnosis.TopicScore twoOfFour = new Diagnosis.TopicScore(PAST, 2, 4, true);
+      Diagnosis.TopicScore twoThirds = new Diagnosis.TopicScore(TRAVEL, 2, 3, true);
+      Diagnosis.TopicScore sameAsHalf = new Diagnosis.TopicScore(PAST, 1, 2, true);
+      List<Diagnosis.TopicScore> sorted =
+          new ArrayList<>(List.of(half, twoOfFour, twoThirds))
+              .stream().sorted(Diagnosis.TOPIC_ORDER).toList();
+      assertThat(sorted).containsExactly(twoThirds, twoOfFour, half);
+      // cùng sai/tổng → topicId quyết định, không bao giờ "bằng nhau" với chủ đề khác
+      assertThat(Integer.signum(Diagnosis.TOPIC_ORDER.compare(half, sameAsHalf)))
+          .isEqualTo(Integer.signum(PREP.compareTo(PAST)));
+    }
+
     @Test
     void questionWithManyTopicsCountsForEach() {
       q(Skill.GRAMMAR_VOCAB, CefrLevel.A1, false, PREP, PAST);

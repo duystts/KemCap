@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, Link } from 'react-router'
+import { useParams, useSearchParams, Link } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuth } from '@/app/AuthProvider'
@@ -17,6 +17,9 @@ import { StatusBadge } from '@/components/StatusBadge'
 import ProficiencyPanel from '@/features/learning/proficiency/ProficiencyPanel'
 import GoalsPanel from '@/features/learning/proficiency/GoalsPanel'
 import LearningPathView from '@/features/learning/path/LearningPathView'
+import PathDraftPanel from '@/features/learning/path/draft/PathDraftPanel'
+import { pathDraftKey } from '@/features/learning/path/draft/draftState'
+import { fetchPathDraft } from '@/lib/api/learning'
 import ProgressPage from '@/features/learning/progress/ProgressPage'
 import CreateEnrollmentDialog from '@/features/catalog/enrollments/CreateEnrollmentDialog'
 import GuardianConsentDialog from '@/features/admin/users/GuardianConsentDialog'
@@ -29,6 +32,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
 
 type TabType = 'info' | 'proficiency' | 'path' | 'progress' | 'tests' | 'enrollments'
+const TABS: TabType[] = ['info', 'proficiency', 'path', 'progress', 'tests', 'enrollments']
 
 const CEFR_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
@@ -42,7 +46,30 @@ export default function StudentProfilePage() {
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
 
-  const [activeTab, setActiveTab] = useState<TabType>('info')
+  // `?tab=path` từ link thông báo bản nháp (003 T023) mở thẳng tab Lộ trình
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') as TabType | null
+  const activeTab: TabType = tabParam && TABS.includes(tabParam) ? tabParam : 'info'
+  // Bản nháp lộ trình có thay đổi chưa lưu → hỏi trước khi rời tab (review-U4 F1)
+  const [draftDirty, setDraftDirty] = useState(false)
+  const setActiveTab = (tab: TabType) => {
+    if (
+      draftDirty &&
+      tab !== activeTab &&
+      !window.confirm('Bản nháp lộ trình có thay đổi chưa lưu. Rời tab và bỏ các thay đổi đó?')
+    ) {
+      return
+    }
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (tab === 'info') next.delete('tab')
+        else next.set('tab', tab)
+        return next
+      },
+      { replace: true },
+    )
+  }
   const [editProfileOpen, setEditProfileOpen] = useState(false)
   const [createEnrollmentOpen, setCreateEnrollmentOpen] = useState(false)
   const [guardianOpen, setGuardianOpen] = useState(false)
@@ -70,6 +97,15 @@ export default function StudentProfilePage() {
   const fullName = user?.fullName ?? summary?.fullName
   const email = user?.email ?? summary?.email
   const status = user?.status ?? summary?.status
+
+  // 003 FR-P17: báo có bản nháp chờ duyệt (chỉ giáo vụ/giáo viên; học viên không gọi, không thấy)
+  const { data: draftState } = useQuery({
+    queryKey: pathDraftKey(id!),
+    queryFn: () => fetchPathDraft(id!),
+    enabled: !!id && canEdit,
+    retry: false,
+  })
+  const hasPendingDraft = canEdit && Boolean(draftState?.draft)
 
   const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: ['student-profile', id],
@@ -137,6 +173,15 @@ export default function StudentProfilePage() {
                   {fullName || 'Hồ sơ học viên'}
                 </h1>
                 {status && <StatusBadge status={status} />}
+                {hasPendingDraft && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('path')}
+                    className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 hover:underline"
+                  >
+                    Có lộ trình chờ duyệt
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                 <span className="flex items-center gap-1">{email}</span>
@@ -333,7 +378,13 @@ export default function StudentProfilePage() {
       )}
 
       {/* Tab 3: Learning Path */}
-      {activeTab === 'path' && <LearningPathView studentId={id!} canEdit={canEdit} />}
+      {activeTab === 'path' && (
+        <div className="space-y-6">
+          {/* 003: bản nháp phía trên lộ trình đang dùng; chỉ giáo vụ/giáo viên (FR-P10) */}
+          {canEdit && <PathDraftPanel studentId={id!} onDirtyChange={setDraftDirty} />}
+          <LearningPathView studentId={id!} canEdit={canEdit} />
+        </div>
+      )}
 
       {activeTab === 'progress' && <ProgressPage studentId={id!} />}
 

@@ -250,6 +250,64 @@ class LearningNotificationListener {
             });
   }
 
+  /**
+   * Có bản nháp lộ trình từ test đầu vào (003 FR-P09, R-08, OQ-7): email + trong hệ thống cho giáo
+   * viên phụ trách (nếu có) và mọi giáo vụ, mỗi người một link theo vai trò. Học viên không được
+   * báo (FR-P10). Học viên đã ẩn danh thì không gửi.
+   */
+  @ApplicationModuleListener
+  void on(LearningEvents.PathDraftReady event) {
+    UserView student = userDirectory.find(event.studentId()).orElse(null);
+    if (student == null || student.anonymized()) {
+      return;
+    }
+    String title =
+        "Có bản nháp lộ trình cho "
+            + student.fullName()
+            + (event.replaced() ? " (đã thay bản cũ)" : "");
+    if (event.teacherId() != null) {
+      userDirectory
+          .find(event.teacherId())
+          .ifPresent(
+              teacher ->
+                  notifyPathDraft(
+                      event, teacher, student, title, "/teacher/students/" + student.id()));
+    }
+    for (UserView admin : userDirectory.findAdmins()) {
+      notifyPathDraft(event, admin, student, title, "/admin/students/" + student.id());
+    }
+  }
+
+  private void notifyPathDraft(
+      LearningEvents.PathDraftReady event,
+      UserView recipient,
+      UserView student,
+      String title,
+      String profilePath) {
+    String link = profilePath + "?tab=path";
+    Map<String, Object> model = new HashMap<>();
+    model.put("fullName", recipient.fullName());
+    model.put("studentName", student.fullName());
+    model.put("replaced", event.replaced());
+    model.put("link", frontendUrl + link);
+
+    dispatchService.notify(
+        "path-draft:" + event.pathId() + ":" + recipient.id(),
+        recipient.id(),
+        recipient.email(),
+        title,
+        "path-draft-ready",
+        model,
+        new DispatchService.InApp(
+            "PATH_DRAFT_READY",
+            title,
+            event.replaced()
+                ? "Kết quả test đầu vào mới đã thay bản nháp cũ. Bấm để xem, sửa và duyệt."
+                : "Hệ thống đã lập bản nháp từ kết quả test đầu vào. Bấm để xem, sửa và duyệt.",
+            link,
+            student.id()));
+  }
+
   @ApplicationModuleListener
   void on(LearningEvents.AssignmentGraded event) {
     userDirectory

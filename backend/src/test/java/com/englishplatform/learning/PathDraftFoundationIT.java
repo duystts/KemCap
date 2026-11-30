@@ -11,10 +11,10 @@ import com.englishplatform.catalog.internal.course.CoursePackage;
 import com.englishplatform.catalog.internal.course.CourseService;
 import com.englishplatform.catalog.internal.enrollment.EnrollmentService;
 import com.englishplatform.identity.Role;
+import com.englishplatform.learning.internal.path.DiagnosisSnapshot;
 import com.englishplatform.learning.internal.path.LearningPath;
 import com.englishplatform.learning.internal.path.LearningPathRepository;
 import com.englishplatform.learning.internal.path.PathSpec;
-import com.englishplatform.learning.internal.path.draft.DiagnosisSnapshot;
 import com.englishplatform.learning.internal.test.authoring.Knowledge;
 import com.englishplatform.learning.internal.test.authoring.Skill;
 import com.englishplatform.learning.internal.test.delivery.PlacementDiagnosisReader;
@@ -160,12 +160,16 @@ class PathDraftFoundationIT extends AttemptTestSupport {
     }
     call(get("/api/v1/students/" + student.id() + "/learning-path"), student)
         .andExpect(status().isNotFound());
-    // sửa bản nháp qua đường của lộ trình đang dùng bị chặn
-    call(
-            put("/api/v1/learning-paths/" + draft.getId()),
-            teacher,
-            "{\"version\":0,\"title\":\"X\",\"milestones\":[],\"reason\":\"Thử\"}")
-        .andExpect(status().isConflict());
+    // sửa bản nháp qua đường của lộ trình đang dùng bị chặn, không lộ sự tồn tại (review-U1 F4)
+    for (TestUser staff : List.of(admin, teacher)) {
+      call(
+              put("/api/v1/learning-paths/" + draft.getId()),
+              staff,
+              "{\"version\":0,\"title\":\"X\",\"milestones\":[],\"reason\":\"Thử\"}")
+          .andExpect(status().isNotFound());
+    }
+    assertThat(paths.findById(draft.getId()).orElseThrow().getTitle())
+        .isEqualTo("Lộ trình A2 → B1");
 
     // tối đa một bản nháp mỗi học viên (FR-P02)
     assertThatThrownBy(
@@ -197,6 +201,18 @@ class PathDraftFoundationIT extends AttemptTestSupport {
     // lượt chưa nộp chưa có chẩn đoán
     assertThat(reader.snapshot(attemptId)).isEmpty();
     submit(prospect, attemptId).andExpect(status().isOk());
+    // U2: bộ sinh tự tạo bản nháp sau khi nộp (bất đồng bộ) → chờ xong rồi bỏ để test phần đọc
+    org.awaitility.Awaitility.await()
+        .atMost(java.time.Duration.ofSeconds(15))
+        .untilAsserted(
+            () ->
+                assertThat(
+                        supportJdbc.queryForObject(
+                            "select count(*) from event_publication where serialized_event like ?",
+                            Long.class,
+                            "%" + prospect.id() + "%"))
+                    .isZero());
+    supportJdbc.update("delete from learning_path where student_id = ?", prospect.id());
 
     // thêm một chủ đề yếu 1/2 (xếp sau 3/3) và một chủ đề đã bị xóa khỏi danh mục (bị bỏ)
     UUID second = UUID.randomUUID();

@@ -39,7 +39,7 @@ Thay đổi endpoint 001:
 - `GET /learning-paths/{pathId}/revisions`: nháp → 404.
 - `GET /students/{studentId}/learning-path`: không đổi (chỉ ACTIVE); `PathDto` có thêm trường nguồn ở trên. FE hiện "Lập từ kết quả test đầu vào ngày …" khi `source = 'PLACEMENT'`.
 
-FE xử lý 404 và 409 `CONCURRENT_MODIFICATION` trên nháp bằng cùng thông điệp "Bản nháp vừa thay đổi, vui lòng tải lại" (P-3, M-4).
+FE xử lý 404, 409 `CONCURRENT_MODIFICATION` và 409 `PATH_DRAFT_EXISTS` (sinh chen nhau) trên nháp bằng cùng thông điệp "Bản nháp vừa thay đổi, vui lòng tải lại" (P-3, M-4). Nút Duyệt vô hiệu khi còn thay đổi chưa lưu hoặc nháp rỗng; nút "Sinh bản nháp" ẩn khi lộ trình đang dùng đã lập từ lượt test gần nhất (review-U4).
 
 ## Mã lỗi mới (`ErrorCode`)
 

@@ -1,4 +1,4 @@
-package com.englishplatform.learning.internal.path.draft;
+package com.englishplatform.learning.internal.path;
 
 import com.englishplatform.learning.internal.test.authoring.Knowledge;
 import com.englishplatform.learning.internal.test.authoring.Skill;

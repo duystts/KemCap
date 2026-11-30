@@ -358,6 +358,150 @@ class LearningNotificationListenerTest {
     return engine;
   }
 
+  // ---- 003 U2 (T026): bản nháp lộ trình
+
+  private UserView admin() {
+    UUID adminId = UUID.randomUUID();
+    UserView admin =
+        new UserView(
+            adminId,
+            "admin@test.local",
+            "Giáo Vụ",
+            Role.ADMIN,
+            UserStatus.ACTIVE,
+            "Asia/Ho_Chi_Minh");
+    when(userDirectory.findAdmins()).thenReturn(java.util.List.of(admin));
+    return admin;
+  }
+
+  @Test
+  void onPathDraftReady_notifiesAssignedTeacherAndAdminsNotStudent() {
+    UserView admin = admin();
+    UUID pathId = UUID.randomUUID();
+    listener.on(
+        new LearningEvents.PathDraftReady(pathId, studentId, teacherId, UUID.randomUUID(), false));
+
+    verify(dispatchService)
+        .notify(
+            eq("path-draft:" + pathId + ":" + teacherId),
+            eq(teacherId),
+            eq("teacher@test.local"),
+            eq("Có bản nháp lộ trình cho Học Viên"),
+            eq("path-draft-ready"),
+            org.mockito.ArgumentMatchers.argThat(
+                m ->
+                    ("http://localhost:5173/teacher/students/" + studentId + "?tab=path")
+                            .equals(m.get("link"))
+                        && "Học Viên".equals(m.get("studentName"))
+                        && Boolean.FALSE.equals(m.get("replaced"))),
+            org.mockito.ArgumentMatchers.argThat(
+                inApp ->
+                    "PATH_DRAFT_READY".equals(inApp.type())
+                        && ("/teacher/students/" + studentId + "?tab=path").equals(inApp.link())
+                        && studentId.equals(inApp.aboutStudentId())));
+    verify(dispatchService)
+        .notify(
+            eq("path-draft:" + pathId + ":" + admin.id()),
+            eq(admin.id()),
+            eq("admin@test.local"),
+            eq("Có bản nháp lộ trình cho Học Viên"),
+            eq("path-draft-ready"),
+            anyMap(),
+            org.mockito.ArgumentMatchers.argThat(
+                inApp ->
+                    ("/admin/students/" + studentId + "?tab=path").equals(inApp.link())
+                        && studentId.equals(inApp.aboutStudentId())));
+    // học viên không nhận thông báo này (FR-P09, NFR-SEC-04)
+    verify(dispatchService, org.mockito.Mockito.never())
+        .notify(any(), eq(studentId), any(), any(), any(), anyMap(), any());
+    verify(dispatchService, org.mockito.Mockito.times(2))
+        .notify(any(), any(), any(), any(), any(), anyMap(), any());
+  }
+
+  @Test
+  void onPathDraftReady_withoutTeacher_notifiesAdminsOnly() {
+    UserView admin = admin();
+    UUID pathId = UUID.randomUUID();
+    listener.on(
+        new LearningEvents.PathDraftReady(pathId, studentId, null, UUID.randomUUID(), false));
+
+    verify(dispatchService)
+        .notify(
+            eq("path-draft:" + pathId + ":" + admin.id()),
+            eq(admin.id()),
+            any(),
+            any(),
+            eq("path-draft-ready"),
+            anyMap(),
+            any());
+    verify(dispatchService, org.mockito.Mockito.times(1))
+        .notify(any(), any(), any(), any(), any(), anyMap(), any());
+  }
+
+  @Test
+  void onPathDraftReady_replacedChangesTitle() {
+    admin();
+    UUID pathId = UUID.randomUUID();
+    listener.on(
+        new LearningEvents.PathDraftReady(pathId, studentId, teacherId, UUID.randomUUID(), true));
+
+    verify(dispatchService)
+        .notify(
+            eq("path-draft:" + pathId + ":" + teacherId),
+            eq(teacherId),
+            any(),
+            eq("Có bản nháp lộ trình cho Học Viên (đã thay bản cũ)"),
+            eq("path-draft-ready"),
+            org.mockito.ArgumentMatchers.argThat(m -> Boolean.TRUE.equals(m.get("replaced"))),
+            org.mockito.ArgumentMatchers.argThat(
+                inApp ->
+                    inApp.title().equals("Có bản nháp lộ trình cho Học Viên (đã thay bản cũ)")
+                        && inApp.body().contains("thay bản nháp cũ")));
+  }
+
+  @Test
+  void onPathDraftReady_anonymizedStudent_sendsNothing() {
+    admin();
+    UUID anonymized = UUID.randomUUID();
+    when(userDirectory.find(anonymized))
+        .thenReturn(
+            Optional.of(
+                new UserView(
+                    anonymized,
+                    "anon@test.local",
+                    "Ẩn danh",
+                    Role.STUDENT,
+                    UserStatus.INACTIVE,
+                    "Asia/Ho_Chi_Minh",
+                    true)));
+    listener.on(
+        new LearningEvents.PathDraftReady(
+            UUID.randomUUID(), anonymized, teacherId, UUID.randomUUID(), false));
+
+    org.mockito.Mockito.verifyNoInteractions(dispatchService);
+  }
+
+  @Test
+  void pathDraftReadyTemplate_mentionsReplacementOnlyWhenReplaced() {
+    java.util.function.Function<Boolean, String> render =
+        replaced -> {
+          var ctx = new org.thymeleaf.context.Context();
+          ctx.setVariable("fullName", "Giáo Viên");
+          ctx.setVariable("studentName", "Học Viên A");
+          ctx.setVariable("replaced", replaced);
+          ctx.setVariable("link", "http://x/teacher/students/1?tab=path");
+          return templates().process("path-draft-ready", ctx);
+        };
+    org.assertj.core.api.Assertions.assertThat(render.apply(false))
+        .contains("Học Viên A")
+        .contains("Có bản nháp lộ trình mới")
+        .contains("http://x/teacher/students/1?tab=path")
+        .doesNotContain("đã được thay");
+    org.assertj.core.api.Assertions.assertThat(render.apply(true))
+        .contains("Bản nháp lộ trình đã được thay")
+        .contains("kết quả test đầu vào mới");
+  }
+
   @Test
   void onTestAttemptCompletedWithoutEssay_sendsNothing() {
     listener.on(

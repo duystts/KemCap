@@ -17,6 +17,12 @@ public interface LearningPathRepository extends JpaRepository<LearningPath, UUID
    */
   Optional<LearningPath> findByStudentIdAndStatus(UUID studentId, LearningPath.Status status);
 
+  /**
+   * Đã có lộ trình (nháp, đang dùng hoặc đã lưu trữ) sinh từ lượt test {@code attemptId} — chống
+   * sinh trùng khi event được phát lại (003 NFR-REL-01).
+   */
+  boolean existsBySourceAttemptId(UUID attemptId);
+
   /** Lộ trình đã lưu trữ ({@code ARCHIVED}) của học viên, mới lưu trữ trước (003 FR-P13). */
   List<LearningPath> findByStudentIdAndStatusOrderByArchivedAtDesc(
       UUID studentId, LearningPath.Status status);

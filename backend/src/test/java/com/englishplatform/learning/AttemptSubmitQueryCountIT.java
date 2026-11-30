@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.learning.internal.path.draft.PathDraftListener;
 import com.englishplatform.learning.internal.test.vocab.VocabService;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
@@ -16,17 +17,22 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * T114 (NFR-PERF-01): nộp bài 60 câu đã trả lời đủ chạy ≤ 10 câu SQL qua Hibernate (tính cả 2 câu
  * kiểm tài khoản/đồng ý của bộ lọc bảo mật có ở mọi request). Bản ghi event của Spring Modulith đi
  * qua JDBC riêng nên không nằm trong số đếm.
+ *
+ * <p>003 P-2: bộ sinh bản nháp lộ trình nghe {@code TestAttemptCompleted} bất đồng bộ và có thể
+ * chạy chen vào lúc đếm (thống kê Hibernate là toàn cục) → thay bằng mock để chỉ đếm phần nộp bài.
  */
 @TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 class AttemptSubmitQueryCountIT extends AttemptTestSupport {
 
   @Autowired EntityManagerFactory emf;
   @Autowired VocabService vocab;
+  @MockitoBean PathDraftListener pathDraftListener;
 
   private String sixtyQuestionDraft(UUID topic) {
     return IntStream.range(0, 60)

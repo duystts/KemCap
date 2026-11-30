@@ -166,3 +166,110 @@ describe('StudentProfilePage: yêu cầu tư vấn (S-US1.9, review U7 F3)', () 
     expect(calls.some((u) => u.includes('/consultation-requests'))).toBe(false)
   })
 })
+
+describe('StudentProfilePage: bản nháp lộ trình (003 FR-P17, S-X.1)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const draftState = {
+    draft: {
+      id: 'draft-1',
+      studentId: 'stu-1',
+      title: 'Lộ trình A2 → B1',
+      version: 0,
+      generatedAt: '2026-11-28T03:05:00Z',
+      generatedBy: null,
+      sourceAttemptId: 'att-1',
+      diagnosis: {
+        attemptId: 'att-1',
+        submittedAt: '2026-11-28T03:00:00Z',
+        overallCefr: 'A2',
+        skills: [],
+        notAssessed: [],
+        knowledge: [],
+        weakTopics: [],
+        vocabLevel: null,
+        unknownWords: [],
+      },
+      milestones: [
+        {
+          id: 'm-1',
+          position: 0,
+          title: 'Lên mức B1',
+          targetDate: null,
+          topics: [
+            {
+              id: 't-1',
+              position: 0,
+              title: 'Mục tiêu học tập (giáo viên điền)',
+              objective: null,
+              status: 'PLANNED',
+            },
+          ],
+        },
+      ],
+    },
+    latestPlacement: { attemptId: 'att-1', submittedAt: '2026-11-28T03:00:00Z' },
+    hasActivePath: false,
+  }
+
+  function renderAt(url: string) {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname
+      if (path.endsWith('/path-draft')) {
+        return new Response(JSON.stringify(draftState), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (path.endsWith('/learning-path')) return new Response(null, { status: 404 })
+      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/students/:id" element={<StudentProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('giáo viên mở ?tab=path: thấy báo chờ duyệt và panel bản nháp phía trên lộ trình', async () => {
+    auth.role = 'TEACHER'
+    renderAt('/students/stu-1?tab=path')
+    expect(await screen.findByRole('button', { name: 'Có lộ trình chờ duyệt' })).toBeInTheDocument()
+    const panel = await screen.findByRole('region', { name: 'Bản nháp lộ trình: Lộ trình A2 → B1' })
+    expect(within(panel).getByText('Bản nháp — học viên chưa thấy')).toBeInTheDocument()
+    expect(await screen.findByText('Chưa có lộ trình học tập cá nhân')).toBeInTheDocument()
+  })
+
+  it('nháp có thay đổi chưa lưu: đổi tab phải xác nhận (review-U4 F1)', async () => {
+    auth.role = 'TEACHER'
+    renderAt('/students/stu-1?tab=path')
+    const panel = await screen.findByRole('region', { name: 'Bản nháp lộ trình: Lộ trình A2 → B1' })
+    await userEvent.type(within(panel).getByLabelText('Tên chủ đề 1.1'), ' x')
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Tiến bộ' }))
+    expect(confirm).toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: /Bản nháp lộ trình:/ })).toBeInTheDocument()
+
+    confirm.mockReturnValue(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Tiến bộ' }))
+    expect(screen.queryByRole('region', { name: /Bản nháp lộ trình:/ })).not.toBeInTheDocument()
+  })
+
+  it('học viên: không gọi API bản nháp, không thấy nhãn hay panel', async () => {
+    auth.role = 'STUDENT'
+    renderAt('/students/stu-1?tab=path')
+    expect(await screen.findByText('Chưa có lộ trình học tập cá nhân')).toBeInTheDocument()
+    expect(screen.queryByText('Có lộ trình chờ duyệt')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Bản nháp/)).not.toBeInTheDocument()
+    const calls = vi.mocked(globalThis.fetch).mock.calls.map(([input]) => String(input))
+    expect(calls.some((u) => u.includes('path-draft'))).toBe(false)
+  })
+})

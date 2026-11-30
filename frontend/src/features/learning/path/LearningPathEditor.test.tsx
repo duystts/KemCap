@@ -97,4 +97,33 @@ describe('LearningPathEditor', () => {
     expect(String(url)).toContain('/students/stu-1/learning-path')
     expect(init?.method).toBe('POST')
   })
+
+  it('onSave + askReason=false (bản nháp 003): lưu ngay, không hỏi lý do, không gọi API 001', async () => {
+    const fetchSpy = mockSave()
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const onClose = vi.fn()
+    render(
+      <QueryClientProvider client={client}>
+        <LearningPathEditor
+          studentId="stu-1"
+          existingPath={path}
+          open
+          onClose={onClose}
+          onSave={onSave}
+          askReason={false}
+        />
+      </QueryClientProvider>,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu lộ trình' }))
+
+    expect(screen.queryByLabelText(/Lý do điều chỉnh/)).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+    const [spec, reason] = onSave.mock.calls[0]
+    expect(reason).toBeUndefined()
+    expect(spec.title).toBe('Lộ trình giao tiếp')
+    expect(spec.milestones.map((m: { id: string }) => m.id)).toEqual(['m-1', 'm-2'])
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
 })

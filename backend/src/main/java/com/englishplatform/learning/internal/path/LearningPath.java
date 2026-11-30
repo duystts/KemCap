@@ -1,6 +1,5 @@
 package com.englishplatform.learning.internal.path;
 
-import com.englishplatform.learning.internal.path.draft.DiagnosisSnapshot;
 import com.englishplatform.shared.persistence.BaseEntity;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;

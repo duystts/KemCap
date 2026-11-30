@@ -71,8 +71,13 @@ public class LearningPathService {
   @Transactional
   public LearningPath update(
       CurrentUser actor, UUID pathId, PathSpec spec, String reason, Long version) {
+    // bản nháp (003) không sửa qua đường của lộ trình đang dùng và không lộ sự tồn tại → 404 như
+    // revisions (review-U1 F4, NFR-REL-05)
     LearningPath path =
-        paths.findById(pathId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        paths
+            .findById(pathId)
+            .filter(p -> p.getStatus() != LearningPath.Status.DRAFT)
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     guard.requireWrite(actor, path.getStudentId());
     if (reason == null || reason.isBlank()) {
       throw BusinessException.validation("reason", "Cần ghi lý do điều chỉnh lộ trình");

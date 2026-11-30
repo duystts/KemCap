@@ -21,7 +21,7 @@ Ngày 2026-11-30. Căn cứ: `spec.md` (gồm Clarifications 2026-11-30), `aidlc
 
 - **Decision**: hàm thuần `PathDraftGenerator.generate(DiagnosisSnapshot, PathDraftProperties) → PathSpec`, không I/O, như `Diagnosis` (RE §2). Unit test bảng ca ≥ 8 ca (SC-P02).
 - Tham số `app.learning.path-draft.*`: `max-weak-topics=10`, `max-words-per-item=30`, `knowledge-reinforce-ratio=0.50`; `@ConfigurationProperties` có validate theo mẫu `DiagnosisProperties`.
-- Nhãn tiếng Việt kỹ năng/loại kiến thức/mức nằm trong bộ sinh (hằng số), khớp nhãn FE hiện có: Nghe, Nói, Đọc, Viết, Ngữ pháp/Từ vựng; Ngữ pháp, Từ vựng, Hiểu nghĩa; "Dưới A1", "trên B2".
+- Nhãn tiếng Việt kỹ năng/loại kiến thức/mức nằm trong bộ sinh (hằng số), khớp nhãn FE hiện có: Nghe, Nói, Đọc, Viết, Ngữ pháp và từ vựng; Ngữ pháp, Từ vựng, Hiểu nghĩa; "Dưới A1", "trên B2".
 - Thứ tự kỹ năng cùng mức: theo thứ tự enum `Skill` (tất định).
 
 ## R-04 Đọc kết quả chẩn đoán

@@ -3,7 +3,6 @@ package com.englishplatform.learning.internal.path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.englishplatform.learning.internal.path.draft.DiagnosisSnapshot;
 import com.englishplatform.shared.web.BusinessException;
 import java.time.Instant;
 import java.util.List;

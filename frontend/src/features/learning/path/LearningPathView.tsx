@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchLearningPath, type MilestoneItem, type TopicItem } from '@/lib/api/learning'
 import LearningPathEditor from './LearningPathEditor'
 import RevisionHistory from './RevisionHistory'
+import ArchivedPaths from './ArchivedPaths'
+import { formatVnDate } from './vnDate'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -76,6 +78,11 @@ export default function LearningPathView({ studentId, canEdit = true }: Learning
                 Lộ trình học tập cá nhân hóa
               </div>
               <h2 className="text-xl font-bold text-slate-900">{path.title}</h2>
+              {path.source === 'PLACEMENT' && path.sourceSubmittedAt && (
+                <p className="text-xs text-slate-500 mt-1">
+                  Lập từ kết quả test đầu vào ngày {formatVnDate(path.sourceSubmittedAt)}
+                </p>
+              )}
             </div>
             {/* Lịch sử điều chỉnh chỉ giáo vụ, giáo viên xem được (API trả 403 với học viên) */}
             {canEdit && (
@@ -165,6 +172,8 @@ export default function LearningPathView({ studentId, canEdit = true }: Learning
           </div>
         ))}
       </div>
+
+      <ArchivedPaths studentId={studentId} />
 
       {/* Dialogs */}
       {editorOpen && (
