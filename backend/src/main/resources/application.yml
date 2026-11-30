@@ -104,6 +104,13 @@ app:
       weak-topic-ratio: 0.50   # chủ đề yếu khi sai ≥ 50 % …
       min-questions: 2         # … trên ít nhất 2 câu đã chấm
       vocab-known-ratio: 0.90  # mức từ vựng: không đánh dấu ≥ 90 % số từ đã gặp ở mức đó
+  learning:
+    # bản nháp lộ trình sinh theo luật từ kết quả test đầu vào (003 FR-P08, data-model.md);
+    # ngoài khoảng → ứng dụng không khởi động
+    path-draft:
+      max-weak-topics: 10              # 1–50: số mục tối đa của chặng "Khắc phục chủ đề yếu"
+      max-words-per-item: 30           # 1–200: số từ tối đa liệt kê trong một mục từ vựng
+      knowledge-reinforce-ratio: 0.50  # (0, 1]: loại kiến thức đạt dưới tỷ lệ này → mục "Củng cố"
   enrollment:
     payment-instructions: >-
       Chuyển khoản tới tài khoản 0123456789, Ngân hàng ABC, chủ tài khoản Trung tâm English 1-1.

@@ -964,6 +964,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
         .notFound(OT)
         .forbidden(S, OS);
     get("/api/v1/learning-paths/{pathId}/revisions", pathId).ok(A, T).notFound(OT).forbidden(S, OS);
+    // 003 U1: bản nháp lộ trình — học viên (kể cả chính chủ) nhận 404 như người lạ (FR-P10)
+    get("/api/v1/students/{studentId}/path-draft", s).ok(A, T).notFound(OT, S, OS);
     get("/api/v1/session-reports").ok(A, T, OT).forbidden(S, OS);
     get("/api/v1/sessions/{sessionId}/report", done).ok(A, T, S).notFound(OT, OS);
     putJson(

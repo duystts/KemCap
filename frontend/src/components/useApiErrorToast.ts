@@ -53,6 +53,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   TOPIC_NAME_TAKEN: 'Đã có chủ đề cùng tên (không phân biệt chữ hoa, chữ thường).',
   TEACHER_MISMATCH:
     'Học viên đã có giáo viên phụ trách. Mọi gói học dùng chung một giáo viên; muốn đổi, hãy đổi giáo viên ở trang học viên.',
+  // 003 — bản nháp lộ trình
+  PATH_DRAFT_EXISTS: 'Học viên đang có bản nháp lộ trình. Hãy xác nhận nếu muốn thay bản nháp đó.',
+  NO_PLACEMENT_RESULT: 'Học viên chưa có kết quả test đầu vào đã chấm xong.',
+  PATH_DRAFT_EMPTY: 'Bản nháp chưa có chặng nào nên chưa duyệt được.',
 }
 
 export function errorMessage(error: unknown): string {

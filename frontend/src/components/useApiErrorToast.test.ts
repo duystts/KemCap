@@ -48,6 +48,15 @@ describe('ERROR_MESSAGES', () => {
     expect(errorMessage(error)).toBe(ERROR_MESSAGES.TEACHER_MISMATCH)
   })
 
+  // 003 — bản nháp lộ trình (contracts/rest-api.md của 003, "Mã lỗi mới")
+  it.each(['PATH_DRAFT_EXISTS', 'NO_PLACEMENT_RESULT', 'PATH_DRAFT_EMPTY'])(
+    '%s (003) có thông điệp tiếng Việt',
+    (code) => {
+      expect(ERROR_MESSAGES[code]?.trim()).toBeTruthy()
+      expect(errorMessage(new ApiError(422, code, code))).toBe(ERROR_MESSAGES[code])
+    },
+  )
+
   it('dùng bảng thông điệp khi server chỉ trả mã', () => {
     const error = new ApiError(429, 'RATE_LIMITED', 'RATE_LIMITED')
     expect(errorMessage(error)).toBe(ERROR_MESSAGES.RATE_LIMITED)

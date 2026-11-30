@@ -57,7 +57,14 @@ public enum ErrorCode {
       HttpStatus.UNPROCESSABLE_CONTENT, "Chỉ bài mục đích Dạy học mới được cho xem đáp án"),
   TOPIC_NAME_TAKEN(HttpStatus.CONFLICT, "Đã có chủ đề cùng tên"),
   TEACHER_MISMATCH(
-      HttpStatus.CONFLICT, "Học viên đã có giáo viên phụ trách khác cho các gói đang học");
+      HttpStatus.CONFLICT, "Học viên đã có giáo viên phụ trách khác cho các gói đang học"),
+
+  // 003 — bản nháp lộ trình sinh theo luật (contracts/rest-api.md, Mã lỗi mới)
+  PATH_DRAFT_EXISTS(
+      HttpStatus.CONFLICT, "Học viên đang có bản nháp lộ trình; xác nhận để thay bản nháp"),
+  NO_PLACEMENT_RESULT(
+      HttpStatus.UNPROCESSABLE_CONTENT, "Học viên chưa có kết quả test đầu vào đã chấm xong"),
+  PATH_DRAFT_EMPTY(HttpStatus.UNPROCESSABLE_CONTENT, "Bản nháp chưa có chặng nào, chưa thể duyệt");
 
   private final HttpStatus status;
   private final String defaultMessage;

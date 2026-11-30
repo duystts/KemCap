@@ -39,4 +39,15 @@ public final class LearningEvents {
    * không có hạn làm.
    */
   public record TestAssigned(UUID assignmentId, UUID studentId, String testTitle, Instant dueAt) {}
+
+  /**
+   * Có bản nháp lộ trình mới sinh từ test đầu vào (003 FR-P09, R-08): báo giáo viên phụ trách và
+   * giáo vụ, không báo học viên. {@code teacherId} null khi học viên chưa có giáo viên
+   * (notification không cần gọi catalog). {@code replaced=true} khi bản nháp này thay bản nháp cũ.
+   */
+  public record PathDraftReady(
+      UUID pathId, UUID studentId, UUID teacherId, UUID attemptId, boolean replaced) {}
+
+  /** Bản nháp lộ trình được duyệt thành lộ trình đang dùng (003 FR-P13): báo học viên. */
+  public record LearningPathApproved(UUID pathId, UUID studentId) {}
 }

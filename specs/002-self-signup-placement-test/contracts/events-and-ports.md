@@ -58,3 +58,14 @@ Quyết định 2026-10-21: một lần đổi giáo viên chỉ tạo **một**
 - `SessionCancelled(cause = TEACHER_REASSIGNED)` vẫn không gửi email hủy từng buổi (giữ như 001).
 - Chiều phụ thuộc không đổi: scheduling → catalog, notification → catalog/scheduling. Scheduling chuyển listener từ `TeacherReassigned` sang `StudentTeacherChanged` (một listener duy nhất, tránh hai giao dịch song song cùng hủy một buổi).
 - Đồng ý người giám hộ và địa chỉ đã ẩn danh hóa vẫn do `DispatchService` chặn như cũ.
+
+## Bổ sung 003 — bản nháp lộ trình theo luật (2026-11-30)
+
+Chi tiết ở `specs/003-rule-based-learning-path/data-model.md` (mục Event mới) và `research.md` R-08.
+
+| Module phát | Event | Payload | Ai nghe | Việc làm |
+|---|---|---|---|---|
+| learning | `PathDraftReady` | `pathId, studentId, teacherId (null khi chưa có giáo viên), attemptId, replaced` | notification | Báo giáo viên phụ trách (nếu có) và mọi giáo vụ có bản nháp lộ trình; không báo học viên |
+| learning | `LearningPathApproved` | `pathId, studentId` | notification | Báo học viên lộ trình đã sẵn sàng |
+
+- Learning tự nghe `TestAttemptCompleted` có `source = PLACEMENT` để sinh bản nháp; không nghe `TestAttemptResultUpdated`.

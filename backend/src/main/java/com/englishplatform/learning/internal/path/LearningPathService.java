@@ -96,11 +96,23 @@ public class LearningPathService {
     return path;
   }
 
+  /** Bản nháp không có lịch sử điều chỉnh và không lộ qua đường này → 404 (003 NFR-REL-05). */
   @Transactional(readOnly = true)
   public List<PathRevision> revisions(CurrentUser actor, UUID pathId) {
     LearningPath path =
-        paths.findById(pathId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        paths
+            .findById(pathId)
+            .filter(p -> p.getStatus() != LearningPath.Status.DRAFT)
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     guard.requireRead(actor, path.getStudentId());
     return revisions.findByPathIdOrderByCreatedAtDesc(pathId);
+  }
+
+  /** Lộ trình đã lưu trữ, mới lưu trữ trước; học viên xem được của mình (003 FR-P13, R-09). */
+  @Transactional(readOnly = true)
+  public List<LearningPath> archived(CurrentUser actor, UUID studentId) {
+    guard.requireRead(actor, studentId);
+    return paths.findByStudentIdAndStatusOrderByArchivedAtDesc(
+        studentId, LearningPath.Status.ARCHIVED);
   }
 }

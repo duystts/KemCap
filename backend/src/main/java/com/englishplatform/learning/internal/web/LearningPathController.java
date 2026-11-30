@@ -47,6 +47,10 @@ class LearningPathController {
       Milestone.Status status,
       List<TopicDto> topics) {}
 
+  /**
+   * 003: thêm nguồn ({@code source}: {@code TEACHER} | {@code PLACEMENT}), ngày làm test nguồn,
+   * người và lúc duyệt, lúc lưu trữ — FE hiện "Lập từ kết quả test đầu vào ngày …".
+   */
   record PathDto(
       UUID id,
       UUID studentId,
@@ -54,7 +58,12 @@ class LearningPathController {
       LearningPath.Status status,
       int completionPercent,
       List<MilestoneDto> milestones,
-      long version) {
+      long version,
+      LearningPath.Source source,
+      Instant sourceSubmittedAt,
+      Instant approvedAt,
+      UUID approvedBy,
+      Instant archivedAt) {
 
     static PathDto of(LearningPath p) {
       return new PathDto(
@@ -63,27 +72,37 @@ class LearningPathController {
           p.getTitle(),
           p.getStatus(),
           p.completionPercent(),
-          p.getMilestones().stream()
-              .map(
-                  m ->
-                      new MilestoneDto(
-                          m.getId(),
-                          m.getPosition(),
-                          m.getTitle(),
-                          m.getTargetDate(),
-                          m.getStatus(),
-                          m.getTopics().stream()
-                              .map(
-                                  t ->
-                                      new TopicDto(
-                                          t.getId(),
-                                          t.getPosition(),
-                                          t.getTitle(),
-                                          t.getObjective(),
-                                          t.getStatus()))
-                              .toList()))
-              .toList(),
-          p.getVersion());
+          milestones(p),
+          p.getVersion(),
+          p.getSource(),
+          p.getSourceSubmittedAt(),
+          p.getApprovedAt(),
+          p.getApprovedBy(),
+          p.getArchivedAt());
+    }
+
+    /** Cây chặng → chủ đề theo thứ tự hiển thị (dùng chung cho bản nháp, 003). */
+    static List<MilestoneDto> milestones(LearningPath p) {
+      return p.getMilestones().stream()
+          .map(
+              m ->
+                  new MilestoneDto(
+                      m.getId(),
+                      m.getPosition(),
+                      m.getTitle(),
+                      m.getTargetDate(),
+                      m.getStatus(),
+                      m.getTopics().stream()
+                          .map(
+                              t ->
+                                  new TopicDto(
+                                      t.getId(),
+                                      t.getPosition(),
+                                      t.getTitle(),
+                                      t.getObjective(),
+                                      t.getStatus()))
+                          .toList()))
+          .toList();
     }
   }
 

@@ -35,6 +35,17 @@ public final class Diagnosis {
 
   public static final String BELOW_A1 = "BELOW_A1";
 
+  /**
+   * Thứ tự chủ đề: tỷ lệ sai giảm dần (so bằng nhân chéo, không làm tròn) → số câu sai giảm dần →
+   * số câu giảm dần → {@code topicId}. Dùng chung cho kết quả lúc chấm và bộ đọc lại kết quả đã lưu
+   * (003 R-04, NFR-TEST-03) để hai nơi không lệch ở ca hòa.
+   */
+  public static final Comparator<TopicScore> TOPIC_ORDER =
+      byWrongRatioDesc()
+          .thenComparing(TopicScore::wrong, Comparator.reverseOrder())
+          .thenComparing(TopicScore::total, Comparator.reverseOrder())
+          .thenComparing(TopicScore::topicId);
+
   private Diagnosis() {}
 
   /**
@@ -171,11 +182,6 @@ public final class Diagnosis {
         a[1] += 1;
       }
     }
-    Comparator<TopicScore> byWrongRatio =
-        (x, y) ->
-            BigDecimal.valueOf(y.wrong())
-                .multiply(BigDecimal.valueOf(x.total()))
-                .compareTo(BigDecimal.valueOf(x.wrong()).multiply(BigDecimal.valueOf(y.total())));
     return acc.entrySet().stream()
         .map(
             e -> {
@@ -189,11 +195,7 @@ public final class Diagnosis {
                           props.weakTopicRatio());
               return new TopicScore(e.getKey(), wrong, total, weak);
             })
-        .sorted(
-            byWrongRatio
-                .thenComparing(TopicScore::wrong, Comparator.reverseOrder())
-                .thenComparing(TopicScore::total, Comparator.reverseOrder())
-                .thenComparing(TopicScore::topicId))
+        .sorted(TOPIC_ORDER)
         .toList();
   }
 
@@ -224,6 +226,13 @@ public final class Diagnosis {
       achieved = level.name();
     }
     return achieved;
+  }
+
+  private static Comparator<TopicScore> byWrongRatioDesc() {
+    return (x, y) ->
+        BigDecimal.valueOf(y.wrong())
+            .multiply(BigDecimal.valueOf(x.total()))
+            .compareTo(BigDecimal.valueOf(x.wrong()).multiply(BigDecimal.valueOf(y.total())));
   }
 
   /** {@code part / whole ≥ ratio}, so sánh bằng nhân chéo để không làm tròn. */

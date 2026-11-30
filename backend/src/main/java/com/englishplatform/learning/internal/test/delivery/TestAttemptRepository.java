@@ -47,6 +47,20 @@ public interface TestAttemptRepository extends JpaRepository<TestAttempt, UUID> 
     return findSubmittedPlacements(studentId, Limit.of(1)).stream().findFirst();
   }
 
+  /**
+   * Lượt test đầu vào đã chấm xong ({@code COMPLETED}), nộp gần nhất trước — nguồn cho "Sinh lại"
+   * bản nháp lộ trình (003 M-5). Khác {@link #findSubmittedPlacements}: bỏ lượt còn chờ chấm.
+   */
+  @Query(
+      """
+      select a from TestAttempt a
+      where a.studentId = :studentId
+        and a.source = com.englishplatform.learning.internal.test.delivery.AttemptSource.PLACEMENT
+        and a.status = com.englishplatform.learning.internal.test.delivery.AttemptStatus.COMPLETED
+      order by a.submittedAt desc, a.id
+      """)
+  List<TestAttempt> findCompletedPlacements(@Param("studentId") UUID studentId, Limit limit);
+
   /** Lượt đang mở đã quá {@code deadline + 30 s} ({@code threshold = now − 30 s}, nfr P-3). */
   @Query(
       """
