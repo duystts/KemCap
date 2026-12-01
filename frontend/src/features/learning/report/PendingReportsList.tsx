@@ -1,10 +1,19 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '@/app/AuthProvider'
 import { fetchSessionReports } from '@/lib/api/learning'
 import { DateTimeText } from '@/components/DateTimeText'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { filterPendingReports } from './pendingFilter'
 
 /** Trang chủ giáo viên: các phiếu đánh giá chưa nộp, phiếu sắp hết hạn trước. */
 export default function PendingReportsList() {
+  const { me } = useAuth()
+  const timeZone = me?.timezone ?? 'Asia/Ho_Chi_Minh'
+  const [query, setQuery] = useState('')
+  const [day, setDay] = useState('')
   const {
     data: reports = [],
     isLoading,
@@ -15,6 +24,8 @@ export default function PendingReportsList() {
   })
 
   const sorted = [...reports].sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+  const filtering = !!query.trim() || !!day
+  const visible = filterPendingReports(sorted, { query, day }, timeZone)
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6">
@@ -24,6 +35,46 @@ export default function PendingReportsList() {
           Mỗi buổi đã hoàn thành có một phiếu, hạn nộp 24 giờ sau khi buổi kết thúc.
         </p>
       </div>
+
+      {/* TCH-004: tìm theo tên học viên và ngày dạy, lọc ngay trên danh sách đã tải */}
+      {sorted.length > 0 && (
+        <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-end gap-3">
+          <label className="text-xs font-medium text-slate-700 grow sm:grow-0 sm:w-72">
+            Tên học viên
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Gõ một phần tên, không cần dấu"
+              className="mt-1 font-normal"
+            />
+          </label>
+          <label className="text-xs font-medium text-slate-700">
+            Ngày dạy
+            <Input
+              type="date"
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+              className="mt-1 font-normal"
+            />
+          </label>
+          {filtering && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setQuery('')
+                setDay('')
+              }}
+            >
+              Xóa lọc
+            </Button>
+          )}
+          <p className="text-xs text-slate-500 sm:ml-auto" aria-live="polite">
+            {filtering ? `${visible.length}/${sorted.length} phiếu` : `${sorted.length} phiếu`}
+          </p>
+        </div>
+      )}
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
         {isLoading ? (
@@ -36,9 +87,13 @@ export default function PendingReportsList() {
           <div className="p-12 text-center text-sm text-slate-500">
             Bạn đã nộp đủ phiếu đánh giá.
           </div>
+        ) : visible.length === 0 ? (
+          <div className="p-12 text-center text-sm text-slate-500">
+            Không có phiếu nào khớp bộ lọc.
+          </div>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {sorted.map((r) => (
+            {visible.map((r) => (
               <li key={r.sessionId}>
                 <Link
                   to={`/sessions/${r.sessionId}`}

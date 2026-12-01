@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { useAuth } from '@/app/AuthProvider'
 import { HOME_BY_ROLE } from '@/app/RequireRole'
+import { safeRedirect } from '@/app/loginRedirect'
 import { Button } from '@/components/ui/button'
 import { FieldError, Input, Label } from '@/components/ui/input'
 import { authApi } from '@/lib/api/auth'
@@ -33,7 +34,13 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
-  if (status === 'authenticated' && me) return <Navigate to={HOME_BY_ROLE[me.role]} replace />
+  // PUB-004: ưu tiên ?redirect= trên URL, rồi tới state của RequireRole; chỉ nhận đường dẫn nội bộ
+  const redirectTarget =
+    safeRedirect(new URLSearchParams(location.search).get('redirect')) ??
+    safeRedirect((location.state as { from?: string } | null)?.from)
+
+  if (status === 'authenticated' && me)
+    return <Navigate to={redirectTarget ?? HOME_BY_ROLE[me.role]} replace />
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null)
@@ -41,8 +48,7 @@ export default function LoginPage() {
     setResendNote(null)
     try {
       const current = await login(values.email, values.password)
-      const from = (location.state as { from?: string } | null)?.from
-      navigate(from ?? HOME_BY_ROLE[current.role], { replace: true })
+      navigate(redirectTarget ?? HOME_BY_ROLE[current.role], { replace: true })
     } catch (error) {
       if (error instanceof ApiError && error.code === 'GUARDIAN_CONSENT_PENDING') {
         navigate('/guardian-pending')

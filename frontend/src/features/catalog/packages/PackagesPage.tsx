@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -16,7 +17,11 @@ export default function PackagesPage() {
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
 
-  const [selectedCourseId, setSelectedCourseId] = useState('')
+  // ADM-004: khóa học đang lọc nằm trên URL (?courseId=) để nút "Gói học" ở trang khóa học mở đúng bộ lọc
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedCourseId = searchParams.get('courseId') ?? ''
+  const setSelectedCourseId = (courseId: string) =>
+    setSearchParams(courseId ? { courseId } : {}, { replace: true })
   const [formDialogOpen, setFormDialogOpen] = useState(false)
   const [editingPackage, setEditingPackage] = useState<PackageItem | null>(null)
 
@@ -84,8 +89,11 @@ export default function PackagesPage() {
 
       {/* Filter by course */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3">
-        <label className="text-xs font-semibold text-slate-600">Lọc theo khóa học:</label>
+        <label htmlFor="package-course-filter" className="text-xs font-semibold text-slate-600">
+          Lọc theo khóa học:
+        </label>
         <select
+          id="package-course-filter"
           value={selectedCourseId}
           onChange={(e) => setSelectedCourseId(e.target.value)}
           className="px-3 py-1.5 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"

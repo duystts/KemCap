@@ -3,19 +3,30 @@ import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { RequireRole } from './RequireRole'
 
-const auth = vi.hoisted(() => ({ role: 'STUDENT' as 'STUDENT' | 'ADMIN' }))
+const auth = vi.hoisted(() => ({
+  role: 'STUDENT' as 'STUDENT' | 'ADMIN',
+  status: 'authenticated' as 'authenticated' | 'anonymous',
+}))
 
 vi.mock('./AuthProvider', () => ({
   useAuth: () => ({
-    status: 'authenticated',
-    me: { id: 'u-1', role: auth.role, consentRequired: false },
+    status: auth.status,
+    me:
+      auth.status === 'authenticated'
+        ? { id: 'u-1', role: auth.role, consentRequired: false }
+        : null,
   }),
 }))
 
 let prospect = true
+
+function LoginProbe() {
+  const location = useLocation()
+  return <p>Đăng nhập {location.pathname + location.search}</p>
+}
 
 const server = setupServer(
   http.get('*/api/v1/me/student-status', () =>
@@ -28,6 +39,7 @@ afterEach(() => {
   server.resetHandlers()
   prospect = true
   auth.role = 'STUDENT'
+  auth.status = 'authenticated'
 })
 afterAll(() => server.close())
 
@@ -45,6 +57,7 @@ function renderAt(url: string) {
             <Route path="/student/attempts/:id" element={<p>Trang làm bài</p>} />
           </Route>
           <Route path="/admin" element={<p>Trang giáo vụ</p>} />
+          <Route path="/login" element={<LoginProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -85,5 +98,15 @@ describe('RequireRole — học viên tiềm năng (002 FR-S05)', () => {
     auth.role = 'ADMIN'
     renderAt('/student')
     expect(await screen.findByText('Trang giáo vụ')).toBeInTheDocument()
+  })
+})
+
+describe('RequireRole — chưa đăng nhập (PUB-004)', () => {
+  it('chuyển về /login kèm ?redirect= là trang đang mở', async () => {
+    auth.status = 'anonymous'
+    renderAt('/student/book')
+    expect(
+      await screen.findByText('Đăng nhập /login?redirect=%2Fstudent%2Fbook'),
+    ).toBeInTheDocument()
   })
 })

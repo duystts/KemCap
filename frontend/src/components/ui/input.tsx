@@ -17,7 +17,11 @@ export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElem
   return <label className={cn('text-sm font-medium', className)} {...props} />
 }
 
-export function FieldError({ message }: { message?: string }) {
+export function FieldError({ message, id }: { message?: string; id?: string }) {
   if (!message) return null
-  return <p className="text-sm text-destructive">{message}</p>
+  return (
+    <p id={id} className="text-sm text-destructive">
+      {message}
+    </p>
+  )
 }

@@ -58,4 +58,24 @@ describe('ForgotPasswordPage — giới hạn tần suất (002 NFR-SEC-05, UX-0
 
     expect(await screen.findByText(/Nếu email tồn tại trong hệ thống/)).toBeInTheDocument()
   })
+
+  it('PUB-003: rời ô email khi sai định dạng thì báo ngay, sửa đúng thì hết báo', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const email = screen.getByLabelText('Email')
+
+    await user.type(email, 'not-an-email')
+    await user.tab()
+
+    expect(
+      await screen.findByText('Email không hợp lệ (ví dụ: ten@domain.com)'),
+    ).toBeInTheDocument()
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+
+    await user.clear(email)
+    await user.type(email, 'ten@domain.com')
+
+    expect(screen.queryByText(/Email không hợp lệ/)).not.toBeInTheDocument()
+    expect(email).toHaveAttribute('aria-invalid', 'false')
+  })
 })

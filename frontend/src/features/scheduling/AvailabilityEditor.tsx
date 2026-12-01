@@ -18,6 +18,7 @@ import { useApiErrorToast } from '@/components/useApiErrorToast'
 import { DateTimeText } from '@/components/DateTimeText'
 import { ApiError } from '@/lib/api/client'
 import { fetchStudents } from '@/lib/api/catalog'
+import { utcOffsetLabel } from '@/lib/timeZone'
 import { Link } from 'react-router'
 
 interface OverlappingSession {
@@ -40,6 +41,14 @@ const DAYS: { key: DayOfWeek; label: string }[] = [
 export default function AvailabilityEditor({ teacherIdOverride }: { teacherIdOverride?: string }) {
   const { me } = useAuth()
   const teacherId = teacherIdOverride || me?.id || ''
+  const timeZone = me?.timezone || 'Asia/Ho_Chi_Minh'
+  const [offset] = useState(() => utcOffsetLabel(timeZone))
+  // TCH-002: nhắc múi giờ ngay cạnh tiêu đề từng phần, không chỉ một dòng ở đầu trang
+  const timeZoneBadge = (
+    <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-slate-700">
+      Giờ {offset} · {timeZone}
+    </span>
+  )
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
 
@@ -181,16 +190,17 @@ export default function AvailabilityEditor({ teacherIdOverride }: { teacherIdOve
         </h1>
         <p className="text-sm text-slate-500 mt-1">
           Học viên sẽ chỉ có thể đặt lịch học vào các khung giờ bạn đã cấu hình bên dưới. Múi giờ áp
-          dụng: <strong>{me?.timezone || 'Asia/Ho_Chi_Minh'}</strong>.
+          dụng: <strong>{timeZone}</strong> ({offset}).
         </p>
       </div>
 
       {/* 1. Lịch rảnh tuần */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-4 border-b">
-          <CardTitle className="text-lg flex items-center gap-2">
-            Khung giờ rảnh lặp lại hàng tuần
-          </CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-lg">Khung giờ rảnh lặp lại hàng tuần</CardTitle>
+            {timeZoneBadge}
+          </div>
           <Button
             onClick={handleSaveRules}
             disabled={saveMutation.isPending || loadingRules}
@@ -254,14 +264,17 @@ export default function AvailabilityEditor({ teacherIdOverride }: { teacherIdOve
                     className="flex items-center justify-between p-3 rounded-lg border bg-slate-50 hover:bg-white transition-colors"
                   >
                     <span className="text-sm font-medium text-slate-800">
-                      {rule.startTime.slice(0, 5)} - {rule.endTime.slice(0, 5)}
+                      {rule.startTime.slice(0, 5)} - {rule.endTime.slice(0, 5)}{' '}
+                      <span className="text-xs font-normal text-slate-500">({offset})</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveRule(rule.originalIndex)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded"
-                      title="Xóa khung giờ"
-                    ></button>
+                      className="px-2 py-1 text-xs text-slate-500 hover:text-red-600 hover:bg-red-50 rounded"
+                      aria-label={`Xóa khung giờ ${rule.startTime.slice(0, 5)} - ${rule.endTime.slice(0, 5)}`}
+                    >
+                      Xóa
+                    </button>
                   </div>
                 ))}
               </div>
@@ -301,9 +314,10 @@ export default function AvailabilityEditor({ teacherIdOverride }: { teacherIdOve
       {/* 2. Ngày nghỉ ngoại lệ */}
       <Card>
         <CardHeader className="border-b pb-4">
-          <CardTitle className="text-lg flex items-center gap-2">
-            Ngày nghỉ ngoại lệ (Nghỉ phép / Nghỉ lễ)
-          </CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-lg">Ngày nghỉ ngoại lệ (Nghỉ phép / Nghỉ lễ)</CardTitle>
+            {timeZoneBadge}
+          </div>
         </CardHeader>
         <CardContent className="pt-6 space-y-6">
           <p className="text-sm text-slate-500">
@@ -428,9 +442,11 @@ export default function AvailabilityEditor({ teacherIdOverride }: { teacherIdOve
                       <button
                         type="button"
                         onClick={() => deleteExceptionMutation.mutate(ex.id!)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded"
-                        title="Xóa ngày nghỉ này"
-                      ></button>
+                        className="px-2 py-1 text-xs text-slate-500 hover:text-red-600 hover:bg-red-50 rounded"
+                        aria-label={`Xóa ngày nghỉ ${ex.date}`}
+                      >
+                        Xóa
+                      </button>
                     )}
                   </div>
                 ))}

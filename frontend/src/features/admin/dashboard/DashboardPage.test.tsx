@@ -105,7 +105,11 @@ describe('DashboardPage', () => {
 
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2099-01-01' } })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Ngày bắt đầu phải trước ngày kết thúc.')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.',
+    )
+    expect(screen.getByLabelText('Từ ngày')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Đến ngày')).toHaveAttribute('aria-invalid', 'true')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

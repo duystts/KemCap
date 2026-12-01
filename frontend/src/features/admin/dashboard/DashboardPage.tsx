@@ -23,6 +23,8 @@ export default function DashboardPage() {
   // Chuỗi YYYY-MM-DD so sánh được theo thứ tự chữ
   const complete = !!range.from && !!range.to
   const valid = complete && range.from <= range.to
+  // ADM-001: khoảng ngày đảo ngược thì tô đỏ cả hai ô, không chỉ hiện dòng báo lỗi
+  const reversed = complete && !valid
 
   const revenue = useQuery({
     queryKey: ['reports', 'revenue', range],
@@ -74,6 +76,9 @@ export default function DashboardPage() {
             <Input
               type="date"
               value={range.from}
+              max={range.to || undefined}
+              aria-invalid={reversed}
+              aria-describedby={reversed ? 'range-error' : undefined}
               onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
               className="mt-1 font-normal"
             />
@@ -83,6 +88,9 @@ export default function DashboardPage() {
             <Input
               type="date"
               value={range.to}
+              min={range.from || undefined}
+              aria-invalid={reversed}
+              aria-describedby={reversed ? 'range-error' : undefined}
               onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
               className="mt-1 font-normal"
             />
@@ -91,8 +99,10 @@ export default function DashboardPage() {
       </div>
 
       {!valid ? (
-        <p role="alert" className="text-sm text-rose-600">
-          {complete ? 'Ngày bắt đầu phải trước ngày kết thúc.' : 'Hãy chọn đủ từ ngày và đến ngày.'}
+        <p id="range-error" role="alert" className="text-sm text-rose-600">
+          {complete
+            ? 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.'
+            : 'Hãy chọn đủ từ ngày và đến ngày.'}
         </p>
       ) : (
         <>

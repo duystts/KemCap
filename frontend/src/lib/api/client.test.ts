@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, getAccessToken, setAccessToken } from './client'
+import { api, ApiError, getAccessToken, hasSessionHint, setAccessToken } from './client'
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -50,5 +50,24 @@ describe('api client', () => {
     await api('/students').catch(() => undefined)
     expect(listener).toHaveBeenCalledOnce()
     window.removeEventListener('api:consent-required', listener)
+  })
+
+  it('PUB-001: có token thì ghi dấu phiên, xóa token thì xóa dấu', () => {
+    setAccessToken(null)
+    expect(hasSessionHint()).toBe(false)
+    setAccessToken('abc')
+    expect(hasSessionHint()).toBe(true)
+    expect(localStorage.getItem('ep.hasSession')).toBe('1')
+    setAccessToken(null)
+    expect(hasSessionHint()).toBe(false)
+  })
+
+  it('PUB-001: refresh thất bại thì xóa dấu phiên', async () => {
+    setAccessToken('old')
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json(401, { status: 401, code: 'TOKEN_EXPIRED' }))
+      .mockResolvedValueOnce(json(401, { status: 401, code: 'UNAUTHENTICATED' }))
+    await api('/me').catch(() => undefined)
+    expect(hasSessionHint()).toBe(false)
   })
 })

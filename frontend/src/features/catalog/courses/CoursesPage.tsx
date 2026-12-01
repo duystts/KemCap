@@ -91,9 +91,15 @@ export default function CoursesPage() {
             với các gói học.
           </p>
         </div>
-        <Button onClick={openCreateDialog} className="shrink-0">
-          Tạo khóa học mới
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            to="/admin/packages"
+            className="inline-flex h-10 items-center rounded-[var(--radius)] border border-border bg-white px-4 text-sm font-medium hover:bg-muted"
+          >
+            Tất cả gói học
+          </Link>
+          <Button onClick={openCreateDialog}>Tạo khóa học mới</Button>
+        </div>
       </div>
 
       {/* Course List */}

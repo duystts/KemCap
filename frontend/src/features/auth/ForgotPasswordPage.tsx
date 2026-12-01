@@ -11,7 +11,7 @@ import { ApiError } from '@/lib/api/client'
 import { AuthCard } from './AuthCard'
 
 const schema = z.object({
-  email: z.string().trim().min(1, 'Nhập email').email('Email không hợp lệ'),
+  email: z.string().trim().min(1, 'Nhập email').email('Email không hợp lệ (ví dụ: ten@domain.com)'),
 })
 type FormValues = z.infer<typeof schema>
 
@@ -31,11 +31,12 @@ function forgotErrorMessage(error: unknown): string {
 export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+  // PUB-003: kiểm định dạng ngay khi rời ô (rồi theo từng phím), không đợi bấm gửi
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) })
+  } = useForm<FormValues>({ resolver: zodResolver(schema), mode: 'onTouched' })
 
   const onSubmit = handleSubmit(async ({ email }) => {
     setServerError(null)
@@ -62,10 +63,12 @@ export default function ForgotPasswordPage() {
               id="email"
               type="email"
               autoComplete="email"
+              placeholder="ten@domain.com"
               aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? 'email-error' : undefined}
               {...register('email')}
             />
-            <FieldError message={errors.email?.message} />
+            <FieldError id="email-error" message={errors.email?.message} />
           </div>
           {serverError && (
             <p role="alert" className="text-sm text-destructive">

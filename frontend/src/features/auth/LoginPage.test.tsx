@@ -44,11 +44,13 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-function renderPage() {
+function renderPage(url = '/login') {
   return render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/student" element={<p>Trang chủ học viên</p>} />
+        <Route path="/sessions/:id/classroom" element={<p>Phòng học</p>} />
         <Route path="/guardian-pending" element={<p>Trang chờ người giám hộ</p>} />
       </Routes>
     </MemoryRouter>,
@@ -91,5 +93,28 @@ describe('LoginPage — tài khoản tự đăng ký chưa hoạt động (002 F
     await submit('other@test.local')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Gửi lại email xác thực' })).toBeNull()
+  })
+})
+
+describe('LoginPage — quay lại trang đang mở sau khi đăng nhập (PUB-004)', () => {
+  const okLogin = () =>
+    server.use(
+      http.post('*/api/v1/auth/login', () =>
+        HttpResponse.json({ accessToken: 't', expiresIn: 900 }),
+      ),
+    )
+
+  it('?redirect= nội bộ: đăng nhập xong về đúng phòng học', async () => {
+    okLogin()
+    renderPage('/login?redirect=%2Fsessions%2Fses-1%2Fclassroom')
+    await submit('hv@test.local')
+    expect(await screen.findByText('Phòng học')).toBeInTheDocument()
+  })
+
+  it('?redirect= trỏ ra trang ngoài: bỏ qua, về trang chủ theo vai trò', async () => {
+    okLogin()
+    renderPage('/login?redirect=%2F%2Fevil.example')
+    await submit('hv@test.local')
+    expect(await screen.findByText('Trang chủ học viên')).toBeInTheDocument()
   })
 })

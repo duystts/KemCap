@@ -52,10 +52,10 @@ export default function SessionFeedbackPrompt({ session }: { session: SessionIte
     return (
       <div className="bg-white rounded-xl border p-5 space-y-1">
         <h2 className="text-base text-slate-900">Đánh giá của bạn</h2>
-        <span aria-label={`${given.stars} sao`} className="text-indigo-600">
-          {'★'.repeat(given.stars)}
-          <span className="text-slate-300">{'★'.repeat(5 - given.stars)}</span>
-        </span>
+        {/* STU-002: số sao ghi bằng chữ, không dùng ký tự sao trang trí */}
+        <p className="text-sm text-slate-900">
+          Mức chấm: <strong>{given.stars}/5 sao</strong>
+        </p>
         {given.comment && (
           <p className="text-sm text-slate-700 whitespace-pre-wrap">{given.comment}</p>
         )}

@@ -4,6 +4,7 @@ import type { Role } from '@/lib/api/types'
 import { getStudentStatus } from '@/lib/api/catalog'
 import { ConsentGatePage } from '@/features/auth/ConsentGatePage'
 import { useAuth } from './AuthProvider'
+import { loginPath } from './loginRedirect'
 
 export const HOME_BY_ROLE: Record<Role, string> = {
   ADMIN: '/admin',
@@ -53,7 +54,14 @@ export function RequireRole({ roles }: { roles: Role[] }) {
     return <div className="p-8 text-sm text-muted-foreground">Đang tải…</div>
   }
   if (status === 'anonymous' || !me) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    // PUB-004: đích quay lại nằm trên URL để tải lại trang đăng nhập vẫn giữ được
+    return (
+      <Navigate
+        to={loginPath(location.pathname + location.search)}
+        replace
+        state={{ from: location.pathname }}
+      />
+    )
   }
   if (me.consentRequired) {
     return <ConsentGatePage />
