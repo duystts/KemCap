@@ -4,7 +4,7 @@
 - **Profile**: classic
 - **Workspace**: brownfield (mở rộng feature 001: backend/, frontend/)
 - **Created**: 2026-11-19
-- **Current stage**: Construction — U1–U11 xong (U2 sửa ở U10); còn U12 deploy (chờ VPS), verify --all, converge; hạn báo cáo 2026-12-10
+- **Current stage**: Construction — code xong (U1–U11, Polish, Converge); còn U12 deploy + phiên thử (chờ VPS); hạn báo cáo 2026-12-10
 
 ## Stage progress
 
@@ -34,12 +34,12 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 | U9 (B3a) | [x] 2026-11-25 | [x] 2026-11-25 | [x] 2026-11-25 | PASS_WITH_NOTES (review-B3a.md) |
 | U10 (B3a) | [x] 2026-11-25 | [x] 2026-11-25 | [x] 2026-11-25 | PASS_WITH_NOTES (review-B3a.md) — T243 xong (gộp thông báo) |
 | U11 (B3a) | [x] 2026-11-25 | [x] 2026-11-25 | [x] 2026-11-25 | PASS_WITH_NOTES (review-B3a.md) |
-| U12 (B3a/B3b) | [x] 2026-11-25 | [ ] | [ ] | |
+| U12 (B3a/B3b) | [x] 2026-11-25 | [~] T238 xong; T240–T242 chờ VPS | [ ] | |
 
 ### Construction (once)
-- [ ] 3.6 Build & Test toàn bộ (`verify --all`)
-- [ ] Converge (`/speckit-converge`)
+- [x] 3.6 Build & Test toàn bộ (`verify --all`) — 2026-11-29 T212/T213, build-test-002-all.md
+- [x] Converge (`/speckit-converge`) — 2026-11-29, Phase 11 T244–T255 xong (38fc489)
 
 ## Next step
 
-2026-11-29: U7, U8 PASS_WITH_NOTES. Cây chính còn toàn bộ thay đổi U5–U8 chưa commit, chờ người dùng commit một lượt. Sau đó: U12 (T240–T242 deploy, chờ VPS), `verify --all` (3.6), `/speckit-converge`, Polish.
+2026-11-30: code 002 xong (U1–U11, Polish, Converge). Còn U12: T240 deploy (người dùng thuê VPS + Brevo/R2), T241 đo tải trên VPS (gồm đo lại T207), T242 + T106 phiên thử với nhóm. Push nhánh + PR vào main do người dùng quyết.
