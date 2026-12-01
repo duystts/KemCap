@@ -27,7 +27,9 @@ const server = setupServer(
       ? 'EMAIL_NOT_VERIFIED'
       : email.startsWith('child')
         ? 'GUARDIAN_CONSENT_PENDING'
-        : null
+        : email.startsWith('deactivated')
+          ? 'ACCOUNT_DEACTIVATED'
+          : null
     if (code) return HttpResponse.json({ status: 403, code }, { status: 403 })
     return HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })
   }),
@@ -86,6 +88,15 @@ describe('LoginPage — tài khoản tự đăng ký chưa hoạt động (002 F
     renderPage()
     await submit('child@test.local')
     expect(await screen.findByText('Trang chờ người giám hộ')).toBeInTheDocument()
+  })
+
+  it('403 ACCOUNT_DEACTIVATED: báo rõ tài khoản bị ngừng, không nhầm với sai mật khẩu (CRS-001)', async () => {
+    renderPage()
+    await submit('deactivated@test.local')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để được hỗ trợ.',
+    )
+    expect(screen.queryByRole('button', { name: 'Gửi lại email xác thực' })).toBeNull()
   })
 
   it('sai mật khẩu vẫn là lỗi chung, không có nút gửi lại', async () => {

@@ -134,6 +134,49 @@ class SingleTeacherIT extends ApiTestSupport {
     assertThat(teachersOf(student.id())).containsExactly(teacherA.id());
   }
 
+  /** BUG-STU-005: học viên xem tóm tắt giáo viên phụ trách hiện tại; đổi giáo viên thì đổi theo. */
+  @Test
+  void studentSeesCurrentTeacherSummary() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser teacherA = user(Role.TEACHER);
+    TestUser teacherB = user(Role.TEACHER);
+    TestUser student = user(Role.STUDENT);
+    call(get("/api/v1/me/teacher"), student)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    call(
+            put("/api/v1/teachers/" + teacherA.id() + "/profile"),
+            admin,
+            "{\"bio\":\"8 năm dạy IELTS\",\"specialties\":[\"IELTS\",\"GIAO_TIEP\"]}")
+        .andExpect(status().isOk());
+    enroll(admin, student.id(), teacherA.id());
+    String nameA =
+        jdbc.queryForObject(
+            "select full_name from user_account where id = ?", String.class, teacherA.id());
+    call(get("/api/v1/me/teacher"), student)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.teacherId").value(teacherA.id().toString()))
+        .andExpect(jsonPath("$.fullName").value(nameA))
+        .andExpect(jsonPath("$.bio").value("8 năm dạy IELTS"))
+        .andExpect(jsonPath("$.specialties[0]").value("IELTS"))
+        .andExpect(jsonPath("$.specialties[1]").value("GIAO_TIEP"))
+        .andExpect(jsonPath("$.email").doesNotExist())
+        .andExpect(jsonPath("$.meetingUrl").doesNotExist());
+
+    // giáo viên chưa có hồ sơ: vẫn trả tên, bio null, specialties rỗng
+    call(
+            put("/api/v1/students/" + student.id() + "/teacher"),
+            admin,
+            "{\"teacherId\":\"" + teacherB.id() + "\",\"reason\":\"Đổi lịch\"}")
+        .andExpect(status().isOk());
+    call(get("/api/v1/me/teacher"), student)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.teacherId").value(teacherB.id().toString()))
+        .andExpect(jsonPath("$.bio").doesNotExist())
+        .andExpect(jsonPath("$.specialties.length()").value(0));
+  }
+
   @Test
   void firstEnrollmentWithoutTeacherIsRejected() throws Exception {
     TestUser admin = user(Role.ADMIN);

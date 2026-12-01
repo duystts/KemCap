@@ -96,3 +96,7 @@ app:
     renewal-low-sessions: 2
     renewal-expiring-days: 7
 ```
+
+## Bổ sung 2026-12-01 (sửa bug BUG-TCH-001)
+
+- `LearningEvents.AssignmentGraded(UUID assignmentId, UUID studentId, BigDecimal score)` — điểm bài tập đổi từ `int` sang `BigDecimal` scale 1, khoảng 0–10, bước 0,5 (cột `submission.score NUMERIC(3,1)`, migration `V202612011000__learning_submission_score_half.sql`).

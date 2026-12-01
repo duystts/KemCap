@@ -7,6 +7,7 @@ import { useAuth } from '@/app/AuthProvider'
 import { HOME_BY_ROLE } from '@/app/RequireRole'
 import { safeRedirect } from '@/app/loginRedirect'
 import { Button } from '@/components/ui/button'
+import { ERROR_MESSAGES } from '@/components/useApiErrorToast'
 import { FieldError, Input, Label } from '@/components/ui/input'
 import { authApi } from '@/lib/api/auth'
 import { ApiError } from '@/lib/api/client'
@@ -52,6 +53,11 @@ export default function LoginPage() {
     } catch (error) {
       if (error instanceof ApiError && error.code === 'GUARDIAN_CONSENT_PENDING') {
         navigate('/guardian-pending')
+        return
+      }
+      // CRS-001: đúng mật khẩu nhưng tài khoản bị giáo vụ ngừng → nói rõ, không để tưởng gõ sai
+      if (error instanceof ApiError && error.code === 'ACCOUNT_DEACTIVATED') {
+        setServerError(ERROR_MESSAGES.ACCOUNT_DEACTIVATED)
         return
       }
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {

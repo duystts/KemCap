@@ -556,6 +556,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
             f.s())
         .ok(A)
         .forbidden(T, S, OT, OS, P, G);
+    // BUG-STU-005: học viên xem giáo viên phụ trách của mình; chưa có giáo viên → 404
+    get("/api/v1/me/teacher").ok(S).notFound(OS, P).forbidden(A, T, OT, G);
   }
 
   /**

@@ -34,6 +34,9 @@ public enum ErrorCode {
   EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "Email chưa được xác thực"),
   GUARDIAN_CONSENT_PENDING(
       HttpStatus.FORBIDDEN, "Tài khoản đang chờ đồng ý của cha mẹ/người giám hộ"),
+  ACCOUNT_DEACTIVATED(
+      HttpStatus.FORBIDDEN,
+      "Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để được hỗ trợ."),
   TOKEN_INVALID(HttpStatus.GONE, "Liên kết không hợp lệ, đã hết hạn hoặc đã được sử dụng"),
   SELF_ENROLLMENT_PENDING_EXISTS(HttpStatus.CONFLICT, "Bạn đã có một gói đang chờ thanh toán"),
   PACKAGE_NOT_OPEN(HttpStatus.UNPROCESSABLE_CONTENT, "Gói học không mở cho tự đăng ký"),

@@ -103,6 +103,10 @@ public class AuthService {
         && user.getSignupSource() == SignupSource.SELF) {
       throw new BusinessException(ErrorCode.GUARDIAN_CONSENT_PENDING);
     }
+    // BUG-CRS-001: chỉ người đã đúng mật khẩu mới biết tài khoản bị giáo vụ ngừng kích hoạt
+    if (user.getStatus() == UserStatus.INACTIVE && !user.isAnonymized()) {
+      throw new BusinessException(ErrorCode.ACCOUNT_DEACTIVATED);
+    }
     if (!user.isActive()) {
       throw invalidCredentials();
     }

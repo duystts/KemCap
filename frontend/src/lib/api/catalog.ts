@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, ApiError } from './client'
 import type {
   ConsultationRequest,
   ConsultationStatus,
@@ -378,4 +378,22 @@ export function assignTeacher(
   data: { teacherId: string; reason?: string },
 ): Promise<EnrollmentDto> {
   return api<EnrollmentDto>(`/enrollments/${enrollmentId}/teacher`, { method: 'PUT', body: data })
+}
+
+/** Tóm tắt giáo viên phụ trách hiện tại của học viên đang đăng nhập (STU-005, FR-S32). */
+export interface MyTeacher {
+  teacherId: string
+  fullName: string
+  bio?: string | null
+  specialties: string[]
+}
+
+/** Chưa có giáo viên phụ trách thì backend trả 404; trả về null thay vì lỗi. */
+export async function fetchMyTeacher(): Promise<MyTeacher | null> {
+  try {
+    return await api<MyTeacher>('/me/teacher')
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null
+    throw err
+  }
 }

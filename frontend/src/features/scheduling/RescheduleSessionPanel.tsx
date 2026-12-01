@@ -6,11 +6,13 @@ import { rescheduleSession, type SessionItem, type Slot } from '@/lib/api/schedu
 import { ApiError } from '@/lib/api/client'
 import { Button } from '@/components/ui/button'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
+import { useAuth } from '@/app/AuthProvider'
 import SlotPicker from './SlotPicker'
 
 /** Đổi lịch: backend hủy đúng hạn buổi cũ và đặt buổi mới trong một transaction. */
 export default function RescheduleSessionPanel({ session }: { session: SessionItem }) {
   const navigate = useNavigate()
+  const { me } = useAuth()
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
 
@@ -50,7 +52,12 @@ export default function RescheduleSessionPanel({ session }: { session: SessionIt
   return (
     <div className="p-4 rounded-xl border space-y-4">
       <h3 className="text-sm font-semibold text-slate-900">Đổi lịch buổi học</h3>
-      <SlotPicker enrollmentId={session.enrollmentId} selectedSlot={slot} onSelectSlot={setSlot} />
+      <SlotPicker
+        enrollmentId={session.enrollmentId}
+        selectedSlot={slot}
+        onSelectSlot={setSlot}
+        timeZone={me?.timezone}
+      />
       <div className="flex items-center justify-end gap-2 pt-2 border-t">
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
           Giữ lịch cũ

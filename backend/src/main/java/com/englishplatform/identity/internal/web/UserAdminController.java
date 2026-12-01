@@ -71,10 +71,7 @@ class UserAdminController {
       @NotBlank @Email @Size(max = 255) String email,
       @NotBlank @Size(max = 150) String fullName,
       @NotNull Role role,
-      @Size(max = 20)
-          @Pattern(
-              regexp = "^$|^(0|\\+84)\\d{9,10}$",
-              message = "Số điện thoại gồm 10–11 chữ số, bắt đầu bằng 0 hoặc +84")
+      @Size(max = 20) @Pattern(regexp = PhoneFormat.REGEX, message = PhoneFormat.MESSAGE)
           String phone,
       LocalDate dateOfBirth) {}
 

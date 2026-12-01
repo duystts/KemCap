@@ -1,5 +1,6 @@
 package com.englishplatform.learning;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -14,7 +15,8 @@ public final class LearningEvents {
 
   public record AssignmentSubmitted(UUID assignmentId, UUID studentId, UUID teacherId) {}
 
-  public record AssignmentGraded(UUID assignmentId, UUID studentId, int score) {}
+  /** {@code score}: 0–10, bước 0,5, scale 1 (vd. 8.5). */
+  public record AssignmentGraded(UUID assignmentId, UUID studentId, BigDecimal score) {}
 
   /** Giáo vụ giao một lượt làm cho giáo viên chấm tự luận (002 FR-S18, R-16). */
   public record EssayGradingRequested(UUID attemptId, UUID graderId) {}

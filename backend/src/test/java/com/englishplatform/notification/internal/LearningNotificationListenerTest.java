@@ -2,6 +2,7 @@ package com.englishplatform.notification.internal;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import com.englishplatform.identity.UserDirectory;
 import com.englishplatform.identity.UserStatus;
 import com.englishplatform.identity.UserView;
 import com.englishplatform.learning.LearningEvents;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -104,17 +106,37 @@ class LearningNotificationListenerTest {
 
   @Test
   void onAssignmentGraded_notifiesStudent() {
-    listener.on(new LearningEvents.AssignmentGraded(assignmentId, studentId, 10));
+    listener.on(
+        new LearningEvents.AssignmentGraded(assignmentId, studentId, new BigDecimal("10.0")));
 
     verify(dispatchService)
         .notify(
             eq("learning:assignment-graded:" + assignmentId),
             eq(studentId),
             any(),
-            any(),
+            eq("Bài tập của bạn đã được chấm điểm (10/10)"),
             eq("assignment-graded"),
             anyMap(),
             any());
+  }
+
+  /** BUG-TCH-001: điểm lẻ 0,5 hiện dấu phẩy thập phân trong tiêu đề email, thông báo và mẫu. */
+  @Test
+  void onAssignmentGraded_halfPointUsesDecimalComma() {
+    listener.on(
+        new LearningEvents.AssignmentGraded(assignmentId, studentId, new BigDecimal("8.5")));
+
+    verify(dispatchService)
+        .notify(
+            eq("learning:assignment-graded:" + assignmentId),
+            eq(studentId),
+            any(),
+            eq("Bài tập của bạn đã được chấm điểm (8,5/10)"),
+            eq("assignment-graded"),
+            argThat(model -> "8,5".equals(model.get("score"))),
+            argThat(
+                (DispatchService.InApp inApp) ->
+                    inApp.body().equals("Bài tập của bạn đạt 8,5/10 điểm. Bấm để xem nhận xét.")));
   }
 
   // ---- 002 U5 (T117): giao chấm và kết quả hoàn tất

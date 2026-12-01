@@ -8,11 +8,10 @@ import { Button } from '@/components/ui/button'
 import { FieldError, Input, Label } from '@/components/ui/input'
 import { authApi } from '@/lib/api/auth'
 import { ApiError } from '@/lib/api/client'
+import { normalizePhone, PHONE_ERROR, PHONE_PATTERN } from '@/lib/phone'
 import { AuthCard, passwordSchema } from './AuthCard'
 import { PolicyLink } from './PolicyLink'
 import { signupErrorMessage } from './signupErrors'
-
-const PHONE_PATTERN = /^(0|\+84)\d{9,10}$/
 
 function todayIso() {
   const now = new Date()
@@ -30,11 +29,8 @@ const schema = z.object({
   password: passwordSchema,
   phone: z
     .string()
-    .transform((v) => v.replace(/[\s.-]/g, ''))
-    .refine(
-      (v) => v === '' || PHONE_PATTERN.test(v),
-      'Số điện thoại gồm 10–11 chữ số, bắt đầu bằng 0 hoặc +84',
-    ),
+    .transform(normalizePhone)
+    .refine((v) => v === '' || PHONE_PATTERN.test(v), PHONE_ERROR),
   accepted: z.boolean().refine((v) => v, 'Bạn cần đồng ý điều khoản và chính sách dữ liệu'),
 })
 type FormInput = z.input<typeof schema>

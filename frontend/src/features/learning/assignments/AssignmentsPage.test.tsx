@@ -149,6 +149,37 @@ describe('AssignmentsPage', () => {
     )
   })
 
+  it('chấm điểm lẻ 0,5 (TCH-001): 8.3 bị chặn, 8.5 gửi đúng và hiện 8,5', async () => {
+    const fetchMock = mockApi([{ ...base, status: 'SUBMITTED', submission }])
+    renderPage('TEACHER')
+    const user = userEvent.setup()
+
+    await screen.findByText(/Lê Hoàng An/)
+    const score = screen.getByLabelText('Điểm (0–10)')
+    expect(score).toHaveAttribute('step', '0.5')
+    await user.type(score, '8.3')
+    expect(screen.getByText('Điểm từ 0 đến 10, bước 0,5.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Chấm bài' })).toBeDisabled()
+    await user.clear(score)
+    await user.type(score, '10.5')
+    expect(screen.getByRole('button', { name: 'Chấm bài' })).toBeDisabled()
+    await user.clear(score)
+    await user.type(score, '8.5')
+    expect(screen.queryByText('Điểm từ 0 đến 10, bước 0,5.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Chấm bài' }))
+    const dialog = screen.getByRole('dialog', { hidden: true })
+    expect(within(dialog).getByText('Chấm 8,5/10?')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Chấm bài', hidden: true }))
+
+    await waitFor(() => expect(requestBody(fetchMock, '/a-1/grade')).toEqual({ score: 8.5 }))
+  })
+
+  it('bài đã chấm điểm lẻ hiện dấu phẩy', async () => {
+    mockApi([{ ...base, status: 'GRADED', submission: { ...submission, score: 8.5 } }])
+    renderPage('STUDENT')
+    expect(await screen.findByText('Điểm: 8,5/10')).toBeInTheDocument()
+  })
+
   it('giáo viên không chấm được bài chưa nộp, học viên không có form chấm', async () => {
     mockApi([base])
     const first = renderPage('TEACHER')

@@ -20,6 +20,7 @@ import com.englishplatform.support.ApiTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -162,7 +163,28 @@ class CatalogFlowIT extends ApiTestSupport {
                 + uniqueEmail()
                 + "\",\"fullName\":\"GV\",\"role\":\"TEACHER\",\"phone\":\"abc-invalid-phone\"}")
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         .andExpect(jsonPath("$.errors[0].field").value("phone"));
+    // BUG-ADM-002: đúng 10 số bắt đầu 0 (hoặc +84 + 9 số); 11 số bị từ chối
+    for (String bad : List.of("09123456789", "+849123456789", "912345678", "0912 345 678")) {
+      call(
+              post("/api/v1/users"),
+              admin,
+              "{\"email\":\""
+                  + uniqueEmail()
+                  + "\",\"fullName\":\"GV\",\"role\":\"TEACHER\",\"phone\":\""
+                  + bad
+                  + "\"}")
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("phone"));
+    }
+    call(
+            post("/api/v1/users"),
+            admin,
+            "{\"email\":\""
+                + uniqueEmail()
+                + "\",\"fullName\":\"GV\",\"role\":\"TEACHER\",\"phone\":\"0912345678\"}")
+        .andExpect(status().isCreated());
     call(
             post("/api/v1/users"),
             admin,

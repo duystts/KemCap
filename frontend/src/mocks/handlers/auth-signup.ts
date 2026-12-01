@@ -10,7 +10,7 @@ const problem = (status: number, code: string, detail: string) =>
  * Mock tự đăng ký và xác thực email (002, U2). Thử ở dev:
  * - `/verify-email?token=expired` → 410; `token=child` → chờ người giám hộ; token khác → ACTIVE.
  * - Đăng nhập bằng `chuaxacthuc@demo.local` → 403 `EMAIL_NOT_VERIFIED`, `duoi16@demo.local` → 403
- *   `GUARDIAN_CONSENT_PENDING`; email khác đi tiếp tới mock đăng nhập của 001.
+ *   `GUARDIAN_CONSENT_PENDING`, `ngung@demo.local` → 403 `ACCOUNT_DEACTIVATED`; email khác đi tiếp tới mock đăng nhập của 001.
  * - `GET /me/student-status`: `prospect: false` để menu học viên demo giữ nguyên.
  */
 export const authSignupHandlers = [
@@ -32,6 +32,13 @@ export const authSignupHandlers = [
     const { email } = (await request.clone().json()) as { email?: string }
     if (email === 'chuaxacthuc@demo.local') {
       return problem(403, 'EMAIL_NOT_VERIFIED', 'Email chưa được xác thực')
+    }
+    if (email === 'ngung@demo.local') {
+      return problem(
+        403,
+        'ACCOUNT_DEACTIVATED',
+        'Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để được hỗ trợ.',
+      )
     }
     if (email === 'duoi16@demo.local') {
       return problem(403, 'GUARDIAN_CONSENT_PENDING', 'Tài khoản đang chờ đồng ý của người giám hộ')

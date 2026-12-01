@@ -11,6 +11,7 @@ import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.DateTimeException;
 import java.time.ZoneId;
@@ -53,7 +54,10 @@ class MeController {
       SignupSource signupSource) {}
 
   record UpdateMeRequest(
-      @Size(max = 150) String fullName, @Size(max = 20) String phone, String timezone) {}
+      @Size(max = 150) String fullName,
+      @Size(max = 20) @Pattern(regexp = PhoneFormat.REGEX, message = PhoneFormat.MESSAGE)
+          String phone,
+      String timezone) {}
 
   record ConsentRequest(@NotBlank String policyVersion) {}
 

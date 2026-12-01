@@ -25,6 +25,7 @@ import { fetchUser, fetchUsers } from '@/lib/api/users'
 import { DateTimeText } from '@/components/DateTimeText'
 import { statusLabel } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { formatAssignmentScore } from '@/features/learning/assignments/assignmentScore'
 
 const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
   ACTIVE: 'Đang thực hiện',
@@ -448,7 +449,7 @@ export default function PersonalDataSummaryPage() {
                 a.title,
                 a.instructions,
                 a.submission?.textAnswer,
-                a.submission?.score,
+                a.submission?.score == null ? null : formatAssignmentScore(a.submission.score),
                 a.submission?.feedback,
               ])}
             />

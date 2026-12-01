@@ -3,6 +3,7 @@ package com.englishplatform.notification.internal;
 import com.englishplatform.identity.UserDirectory;
 import com.englishplatform.identity.UserView;
 import com.englishplatform.learning.LearningEvents;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -345,23 +346,29 @@ class LearningNotificationListener {
         .ifPresent(
             student -> {
               String link = frontendUrl + "/student/progress";
+              String score = formatScore(event.score());
               Map<String, Object> model = new HashMap<>();
               model.put("fullName", student.fullName());
-              model.put("score", event.score());
+              model.put("score", score);
               model.put("link", link);
 
               dispatchService.notify(
                   "learning:assignment-graded:" + event.assignmentId(),
                   student.id(),
                   student.email(),
-                  "Bài tập của bạn đã được chấm điểm (" + event.score() + "/10)",
+                  "Bài tập của bạn đã được chấm điểm (" + score + "/10)",
                   "assignment-graded",
                   model,
                   new DispatchService.InApp(
                       "ASSIGNMENT_GRADED",
                       "Bài tập đã chấm điểm",
-                      "Bài tập của bạn đạt " + event.score() + "/10 điểm. Bấm để xem nhận xét.",
+                      "Bài tập của bạn đạt " + score + "/10 điểm. Bấm để xem nhận xét.",
                       link));
             });
+  }
+
+  /** Điểm bài tập kiểu Việt Nam, dấu phẩy thập phân: 8.5 thành 8,5; 8.0 thành 8 (BUG-TCH-001). */
+  static String formatScore(BigDecimal score) {
+    return score.stripTrailingZeros().toPlainString().replace('.', ',');
   }
 }

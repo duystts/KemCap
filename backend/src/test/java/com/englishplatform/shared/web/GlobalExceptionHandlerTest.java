@@ -83,7 +83,8 @@ class GlobalExceptionHandlerTest {
             Map.entry("PLAY_LIMIT_REACHED", 409),
             Map.entry("REVEAL_NOT_ALLOWED", 422),
             Map.entry("TOPIC_NAME_TAKEN", 409),
-            Map.entry("TEACHER_MISMATCH", 409))
+            Map.entry("TEACHER_MISMATCH", 409),
+            Map.entry("ACCOUNT_DEACTIVATED", 403))
         .entrySet()
         .stream()
         .map(e -> Arguments.of(e.getKey(), e.getValue()));

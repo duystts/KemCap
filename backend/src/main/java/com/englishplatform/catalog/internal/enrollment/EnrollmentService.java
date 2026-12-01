@@ -282,6 +282,15 @@ public class EnrollmentService {
     return enrollment;
   }
 
+  /**
+   * Giáo viên phụ trách hiện tại của học viên (FR-S32, 0..1): giáo viên {@code ACTIVE} trên các ghi
+   * danh chưa hủy; null nếu chưa có (BUG-STU-005).
+   */
+  @Transactional(readOnly = true)
+  public UUID currentTeacherOf(UUID studentId) {
+    return currentTeacher.of(activeEnrollmentsOf(studentId));
+  }
+
   @Transactional(readOnly = true)
   public List<TeacherAssignmentHistory> history(UUID id) {
     return history.findByEnrollmentIdOrderByCreatedAt(id);

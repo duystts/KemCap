@@ -254,6 +254,17 @@ export const catalogHandlers = [
     return HttpResponse.json(p)
   }),
 
+  // STU-005: giáo viên phụ trách của học viên demo (mock luôn là giáo viên 1)
+  http.get('*/api/v1/me/teacher', () => {
+    const p = mockTeacherProfiles['user-teacher-1']
+    return HttpResponse.json({
+      teacherId: p.userId,
+      fullName: 'Nguyễn Văn Thầy',
+      bio: p.bio ?? null,
+      specialties: p.specialties,
+    })
+  }),
+
   // Profiles
   http.get('*/api/v1/teachers/:id/profile', ({ params }) => {
     const p = mockTeacherProfiles[params.id as string] || {

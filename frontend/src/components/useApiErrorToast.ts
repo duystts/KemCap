@@ -29,6 +29,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // 002 — tự đăng ký, test thử trình độ, bài kiểm tra
   RATE_LIMITED: 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.',
   EMAIL_NOT_VERIFIED: 'Email chưa được xác thực. Hãy mở link trong email chúng tôi đã gửi.',
+  ACCOUNT_DEACTIVATED:
+    'Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để được hỗ trợ.',
   GUARDIAN_CONSENT_PENDING:
     'Tài khoản đang chờ trung tâm ghi nhận đồng ý của cha mẹ hoặc người giám hộ.',
   TOKEN_INVALID: 'Link không hợp lệ, đã hết hạn hoặc đã được dùng. Hãy yêu cầu gửi lại link mới.',

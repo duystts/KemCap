@@ -184,7 +184,37 @@ class AuthFlowIT {
     UserAccount user = activeUser(Role.TEACHER, true);
     user.setStatus(UserStatus.INACTIVE);
     users.save(user);
-    login(user.getEmail(), PASSWORD).andExpect(status().isUnauthorized());
+    // BUG-CRS-001: đúng mật khẩu → báo rõ tài khoản bị ngừng, không cấp token
+    MvcResult result =
+        login(user.getEmail(), PASSWORD)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCOUNT_DEACTIVATED"))
+            .andExpect(
+                jsonPath("$.detail")
+                    .value(
+                        "Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để"
+                            + " được hỗ trợ."))
+            .andExpect(jsonPath("$.accessToken").doesNotExist())
+            .andReturn();
+    assertThat(result.getResponse().getCookie("refresh_token")).isNull();
+  }
+
+  @Test
+  void wrongPasswordOnDeactivatedAccountGetsTheGeneric401() throws Exception {
+    UserAccount user = activeUser(Role.STUDENT, true);
+    user.setStatus(UserStatus.INACTIVE);
+    users.save(user);
+    // không lộ trạng thái tài khoản cho người không biết mật khẩu
+    login(user.getEmail(), "SaiMatKhau1")
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    // lần sai vẫn được đếm vào giới hạn đăng nhập như cũ
+    for (int i = 0; i < 9; i++) {
+      login(user.getEmail(), "SaiMatKhau" + i).andExpect(status().isUnauthorized());
+    }
+    login(user.getEmail(), PASSWORD)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
   }
 
   @Test
@@ -517,6 +547,22 @@ class AuthFlowIT {
                 .content("{\"phone\":\"0900000000\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.consentRequired").value(false));
+    // BUG-ADM-002: tự sửa hồ sơ cũng kiểm định dạng số điện thoại; chuỗi rỗng = xóa số
+    mvc.perform(
+            patch("/api/v1/me")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"abc-invalid-phone\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[0].field").value("phone"));
+    mvc.perform(
+            patch("/api/v1/me")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.phone").isEmpty());
   }
 
   @Test

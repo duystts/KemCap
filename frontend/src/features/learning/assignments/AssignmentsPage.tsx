@@ -18,6 +18,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
+import { formatAssignmentScore, parseAssignmentScore, SCORE_HINT } from './assignmentScore'
 
 const MAX_ANSWER = 20000
 const MAX_FEEDBACK = 5000
@@ -106,11 +107,11 @@ function GradeForm({ assignmentId }: { assignmentId: string }) {
   const [feedback, setFeedback] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const value = Number(score)
-  const valid = score.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= 10
+  const value = parseAssignmentScore(score)
+  const valid = value !== null
 
   const gradeMutation = useMutation({
-    mutationFn: () => gradeAssignment(assignmentId, value, feedback.trim() || undefined),
+    mutationFn: () => gradeAssignment(assignmentId, value ?? 0, feedback.trim() || undefined),
     onSuccess: () => {
       setConfirmOpen(false)
       queryClient.invalidateQueries({ queryKey: ['assignments'] })
@@ -128,17 +129,16 @@ function GradeForm({ assignmentId }: { assignmentId: string }) {
         Điểm (0–10)
         <Input
           type="number"
+          inputMode="decimal"
           min={0}
           max={10}
-          step={1}
+          step={0.5}
           value={score}
           onChange={(e) => setScore(e.target.value)}
           className="w-24"
         />
       </label>
-      {score.trim() !== '' && !valid && (
-        <p className="text-xs text-rose-600">Điểm là số nguyên từ 0 đến 10.</p>
-      )}
+      {score.trim() !== '' && !valid && <p className="text-xs text-rose-600">{SCORE_HINT}</p>}
       <label className="block text-xs font-medium text-slate-700">
         Phản hồi (không bắt buộc)
         <textarea
@@ -156,7 +156,7 @@ function GradeForm({ assignmentId }: { assignmentId: string }) {
       </div>
       <ConfirmDialog
         open={confirmOpen}
-        title={`Chấm ${score}/10?`}
+        title={`Chấm ${value === null ? score : formatAssignmentScore(value)}/10?`}
         description="Bài đã chấm không chấm lại được và học viên sẽ nhận thông báo."
         confirmLabel="Chấm bài"
         busy={gradeMutation.isPending}
@@ -234,7 +234,9 @@ function AssignmentCard({
 
       {status === 'GRADED' && submission && (
         <div className="p-3 rounded-lg border space-y-1">
-          <p className="text-sm font-semibold text-slate-900">Điểm: {submission.score}/10</p>
+          <p className="text-sm font-semibold text-slate-900">
+            Điểm: {submission.score == null ? '—' : formatAssignmentScore(submission.score)}/10
+          </p>
           {submission.feedback && (
             <p className="text-sm text-slate-700 whitespace-pre-wrap">{submission.feedback}</p>
           )}
