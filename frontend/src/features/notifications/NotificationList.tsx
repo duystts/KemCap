@@ -7,6 +7,15 @@ interface NotificationListProps {
   isLoading?: boolean
 }
 
+/**
+ * Nhãn chữ theo loại thông báo (thay icon). Loại chưa có nhãn thì chỉ hiện tiêu đề/nội dung do
+ * máy chủ gửi. 003: bản nháp lộ trình (giáo viên/giáo vụ) và lộ trình đã duyệt (học viên).
+ */
+const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+  PATH_DRAFT_READY: 'Bản nháp lộ trình',
+  LEARNING_PATH_APPROVED: 'Lộ trình học',
+}
+
 function formatRelativeTime(dateStr: string): string {
   const date = new Date(dateStr)
   const now = new Date()
@@ -56,6 +65,7 @@ export function NotificationList({
         {!isLoading &&
           items.map((item) => {
             const isUnread = !item.readAt
+            const typeLabel = NOTIFICATION_TYPE_LABELS[item.type]
             return (
               <div
                 key={item.id}
@@ -80,6 +90,11 @@ export function NotificationList({
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
+                  {typeLabel && (
+                    <span className="mb-0.5 block text-[11px] font-medium uppercase tracking-wide text-primary">
+                      {typeLabel}
+                    </span>
+                  )}
                   <p
                     className={`text-xs ${isUnread ? 'font-semibold text-foreground' : 'text-foreground/90'}`}
                   >

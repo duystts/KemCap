@@ -4,7 +4,7 @@
 - **Profile**: classic
 - **Workspace**: brownfield (mở rộng feature 001 lộ trình + 002 chẩn đoán: backend/, frontend/)
 - **Created**: 2026-11-30
-- **Current stage**: Construction — U3 (bolt B3)
+- **Current stage**: Construction xong (U1–U5); còn verify --all
 - **Hạn**: báo cáo cuối 2026-12-10
 
 ## Stage progress
@@ -28,10 +28,10 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 | U2 (B2) bộ sinh + tự sinh | [x] 2026-12-01 | [x] 2026-12-01 | [x] 2026-12-01 | PASS_WITH_NOTES (review-U2 F1–F5, F7 chuyển sang U3); BE 454 unit + 369 IT xanh |
 | U4 (B2) FE nháp | [x] 2026-12-01 | [x] 2026-12-01 | [x] 2026-12-01 | PASS_WITH_NOTES (review-U4 F1–F6 đã sửa); FE 383/384 (1 timeout AttemptPage 002, chạy riêng xanh) |
 | U3 (B3) API nháp | [x] 2026-12-01 | [x] 2026-12-01 | [-] hoãn (nước rút) | developer: mvnw verify 464 unit + 382 IT xanh |
-| U5 (B4) tích hợp + kiểm chứng | [ ] | [ ] | [ ] | |
+| U5 (B4) tích hợp + kiểm chứng | [x] 2026-12-01 | [x] 2026-12-01 | [-] hoãn (nước rút) | Playwright 2/2, vitest 426/426; T047 k6 hoãn tới verify --all |
 
 ### Construction (once)
-- [ ] 3.6 Build & Test toàn bộ (`verify --all`)
+- [ ] 3.6 Build & Test toàn bộ (`verify --all`) — còn nợ: verify U3, U5, k6 T047 (chế độ nước rút)
 - [ ] Converge (`/speckit-converge`)
 
 ## Next step

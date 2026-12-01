@@ -1,7 +1,12 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 import {
+  apiCall,
+  apiToken,
   birthDateYearsAgo,
+  dialog,
+  ensureConsent,
   expectNoHorizontalScroll,
+  login,
   PASSWORD,
   RUN,
   verifyEmailLink,
@@ -15,6 +20,11 @@ import {
  * Cần backend profile `local,demo-seed`, Postgres, Mailpit và frontend dev (`VITE_USE_MOCKS=false`).
  * Mỗi lần chạy tạo 2 email mới (2 lần đăng ký/IP; giới hạn 5 lần/IP/giờ, khởi động lại backend để
  * xóa bộ đếm nếu chạy lại nhiều lần).
+ *
+ * 003 (T046, chỉ chạy ở khung máy tính): chấm xong test đầu vào thì hệ thống tự lập bản nháp lộ
+ * trình → giáo vụ nhận thông báo, mở tab Lộ trình → phân công giáo viên (seed `teacher1`) và thu học
+ * phí cho gói tự ghi danh → giáo viên thấy nhãn "Có lộ trình chờ duyệt", duyệt bản nháp → học viên
+ * thấy lộ trình có dòng "Lập từ kết quả test đầu vào ngày …" và thông báo lộ trình đã sẵn sàng.
  */
 const VIEWPORTS = [
   { label: 'máy tính', width: 1280, height: 900 },
@@ -109,6 +119,86 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByText(/Chuyển khoản/)).toBeVisible()
     await checkNoHorizontalScroll(page, narrow)
 
+    // 8–11. Bản nháp lộ trình từ test đầu vào (003)
+    if (!narrow) await draftPathFlow(browser, page, `Tự Đăng Ký ${RUN}`)
+
     await context.close()
   })
+}
+
+/** Mở chuông thông báo, chờ (thông báo gửi bất đồng bộ) rồi bấm thông báo có tiêu đề `title`. */
+async function openNotification(page: Page, title: string, label: string) {
+  const item = page.getByRole('button', { name: new RegExp(title) })
+  await expect(async () => {
+    await page.reload()
+    await page.getByRole('button', { name: 'Thông báo', exact: true }).click()
+    await expect(item.first()).toBeVisible({ timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+  await expect(item.first()).toContainText(label)
+  await item.first().click()
+}
+
+async function draftPathFlow(browser: Browser, studentPage: Page, studentName: string) {
+  // 8. Giáo vụ nhận thông báo bản nháp → mở hồ sơ học viên ở tab Lộ trình
+  // Database dev cũ có thể chưa đồng ý chính sách mới → đồng ý qua API để không vướng màn đồng ý
+  await ensureConsent(await apiToken('admin@demo.local'))
+  await ensureConsent(await apiToken('teacher1@demo.local'))
+  const admin = await login(browser, 'admin@demo.local')
+  await openNotification(admin, `Có bản nháp lộ trình cho ${studentName}`, 'Bản nháp lộ trình')
+  await admin.waitForURL(/\/admin\/students\/[0-9a-f-]{36}\?tab=path$/)
+  await expect(admin.getByText('Bản nháp — học viên chưa thấy')).toBeVisible()
+  await expect(admin.getByRole('heading', { name: /^Bản nháp lộ trình:/ })).toBeVisible()
+
+  // 9. Phân công giáo viên cho gói tự ghi danh rồi thu học phí → học viên hết là học viên tiềm năng
+  await admin.getByRole('button', { name: /Gói học & Ghi danh/ }).click()
+  await admin
+    .getByRole('link', { name: /Chi tiết & Học phí/ })
+    .first()
+    .click()
+  await admin.waitForURL(/\/admin\/enrollments\/[0-9a-f-]{36}$/)
+  const enrollmentId = admin.url().split('/').pop()!
+  await expect(async () => {
+    await admin.getByRole('button', { name: 'Phân công giáo viên', exact: true }).click()
+    await expect(admin.getByRole('heading', { name: 'Phân công giáo viên phụ trách' })).toBeVisible(
+      {
+        timeout: 3_000,
+      },
+    )
+  }).toPass({ timeout: 20_000 })
+  const teacherSelect = admin.locator('#change-teacher-select')
+  const teacherOption = teacherSelect.locator('option', { hasText: 'Nguyễn Thị Lan' })
+  await teacherSelect.selectOption((await teacherOption.getAttribute('value'))!)
+  await dialog(admin).getByRole('button', { name: 'Xác nhận', exact: true }).click()
+  await expect(admin.getByText('Chưa phân công')).toBeHidden()
+
+  const adminToken = await apiToken('admin@demo.local')
+  const statement = await apiCall(adminToken, `/enrollments/${enrollmentId}/payments`)
+  expect(statement.status, 'bảng kê học phí').toBe(200)
+  await admin.getByRole('button', { name: 'Thu học phí' }).first().click()
+  const payment = dialog(admin)
+  await payment.locator('input[type=number]').fill(String(statement.body.debtVnd))
+  await payment.getByRole('button', { name: 'Xác nhận thu học phí' }).click()
+  await expect(payment.getByRole('button', { name: 'Xác nhận thu học phí' })).toBeHidden()
+  await expect(admin.getByText('Đang dùng').first()).toBeVisible()
+  await admin.context().close()
+
+  // 10. Giáo viên phụ trách thấy nhãn chờ duyệt → duyệt bản nháp (chưa có lộ trình nên không hỏi lý do)
+  const teacher = await login(browser, 'teacher1@demo.local')
+  await teacher.goto('/teacher/students')
+  const row = teacher.locator('tbody tr', { hasText: studentName })
+  await row.getByRole('link', { name: 'Có lộ trình chờ duyệt' }).click()
+  await teacher.waitForURL(/\/teacher\/students\/[0-9a-f-]{36}\?tab=path$/)
+  await teacher.getByRole('button', { name: 'Duyệt', exact: true }).click()
+  await expect(teacher.getByText(/^Đã duyệt\./).first()).toBeVisible()
+  await expect(
+    teacher.getByText(/Lập từ kết quả test đầu vào ngày \d{2}\/\d{2}\/\d{4}/).first(),
+  ).toBeVisible()
+  await teacher.context().close()
+
+  // 11. Học viên nhận thông báo và thấy lộ trình có dòng nguồn
+  await openNotification(studentPage, 'Lộ trình học của bạn đã sẵn sàng', 'Lộ trình học')
+  await studentPage.waitForURL(/\/student\/learning-path$/)
+  await expect(
+    studentPage.getByText(/Lập từ kết quả test đầu vào ngày \d{2}\/\d{2}\/\d{4}/).first(),
+  ).toBeVisible()
 }
