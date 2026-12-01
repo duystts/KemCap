@@ -503,6 +503,61 @@ class LearningNotificationListenerTest {
   }
 
   @Test
+  void onLearningPathApproved_notifiesStudentOnly() {
+    UUID pathId = UUID.randomUUID();
+    listener.on(new LearningEvents.LearningPathApproved(pathId, studentId));
+
+    verify(dispatchService)
+        .notify(
+            eq("path:" + pathId + ":approved"),
+            eq(studentId),
+            eq("student@test.local"),
+            eq("Lộ trình học của bạn đã sẵn sàng"),
+            eq("learning-path-approved"),
+            org.mockito.ArgumentMatchers.argThat(
+                m -> "http://localhost:5173/student/learning-path".equals(m.get("link"))),
+            org.mockito.ArgumentMatchers.argThat(
+                inApp ->
+                    "LEARNING_PATH_APPROVED".equals(inApp.type())
+                        && "Lộ trình học của bạn đã sẵn sàng".equals(inApp.title())
+                        && "/student/learning-path".equals(inApp.link())
+                        && studentId.equals(inApp.aboutStudentId())));
+    verify(dispatchService, org.mockito.Mockito.times(1))
+        .notify(any(), any(), any(), any(), any(), anyMap(), any());
+  }
+
+  @Test
+  void onLearningPathApproved_anonymizedOrUnknownStudent_sendsNothing() {
+    UUID anonymized = UUID.randomUUID();
+    when(userDirectory.find(anonymized))
+        .thenReturn(
+            Optional.of(
+                new UserView(
+                    anonymized,
+                    "anon@test.local",
+                    "Ẩn danh",
+                    Role.STUDENT,
+                    UserStatus.INACTIVE,
+                    "Asia/Ho_Chi_Minh",
+                    true)));
+    listener.on(new LearningEvents.LearningPathApproved(UUID.randomUUID(), anonymized));
+    listener.on(new LearningEvents.LearningPathApproved(UUID.randomUUID(), UUID.randomUUID()));
+
+    org.mockito.Mockito.verifyNoInteractions(dispatchService);
+  }
+
+  @Test
+  void learningPathApprovedTemplate_rendersLink() {
+    var ctx = new org.thymeleaf.context.Context();
+    ctx.setVariable("fullName", "Học Viên A");
+    ctx.setVariable("link", "http://x/student/learning-path");
+    org.assertj.core.api.Assertions.assertThat(templates().process("learning-path-approved", ctx))
+        .contains("Học Viên A")
+        .contains("Lộ trình học của bạn đã sẵn sàng")
+        .contains("http://x/student/learning-path");
+  }
+
+  @Test
   void onTestAttemptCompletedWithoutEssay_sendsNothing() {
     listener.on(
         new LearningEvents.TestAttemptCompleted(UUID.randomUUID(), studentId, "PLACEMENT", false));

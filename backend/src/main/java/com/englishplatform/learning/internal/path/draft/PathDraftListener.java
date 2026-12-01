@@ -4,15 +4,23 @@ import com.englishplatform.learning.LearningEvents.TestAttemptCompleted;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Tự sinh bản nháp lộ trình khi một lượt test đầu vào chấm xong toàn bộ (003 FR-P01, R-05): nộp bài
  * không có tự luận, hoặc chấm xong câu tự luận cuối. Chạy bất đồng bộ sau commit nên không làm chậm
  * nộp/chấm bài (NFR-PERF-02). Không nghe {@code TestAttemptResultUpdated}: chấm lại không tự sinh
  * lại (M-1).
+ *
+ * <p>Không dùng {@code @ApplicationModuleListener} (async + transaction {@code REQUIRES_NEW}) vì
+ * transaction ngoài sẽ giữ một kết nối DB không dùng trong lúc service chạy transaction riêng
+ * (review-U2 F5): listener không có transaction, mỗi lần gọi {@link
+ * PathDraftService#generateFromAttempt} là đúng một transaction / một kết nối. Spring Modulith vẫn
+ * ghi và đánh dấu hoàn tất publication cho {@code @TransactionalEventListener} (sau commit), nên
+ * lỗi lọt ra vẫn được phát lại.
  *
  * <p>Public chỉ để test đếm câu SQL thay bằng mock (P-2).
  */
@@ -27,7 +35,8 @@ public class PathDraftListener {
     this.service = service;
   }
 
-  @ApplicationModuleListener
+  @Async
+  @TransactionalEventListener
   void on(TestAttemptCompleted event) {
     if (!"PLACEMENT".equals(event.source())) {
       return;

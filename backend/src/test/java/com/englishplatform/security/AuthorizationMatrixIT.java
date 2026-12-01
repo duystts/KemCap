@@ -9,6 +9,12 @@ import com.englishplatform.catalog.internal.course.CoursePackage;
 import com.englishplatform.catalog.internal.course.CourseService;
 import com.englishplatform.catalog.internal.enrollment.EnrollmentService;
 import com.englishplatform.identity.Role;
+import com.englishplatform.learning.internal.path.DiagnosisSnapshot;
+import com.englishplatform.learning.internal.path.LearningPath;
+import com.englishplatform.learning.internal.path.LearningPathRepository;
+import com.englishplatform.learning.internal.path.Milestone;
+import com.englishplatform.learning.internal.path.PathSpec;
+import com.englishplatform.learning.internal.test.authoring.Skill;
 import com.englishplatform.scheduling.internal.availability.AvailabilityRule;
 import com.englishplatform.scheduling.internal.availability.AvailabilityRuleRepository;
 import com.englishplatform.support.ApiTestSupport;
@@ -138,6 +144,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   @Autowired EnrollmentApi enrollmentApi;
   @Autowired AvailabilityRuleRepository rules;
   @Autowired JdbcTemplate jdbc;
+  @Autowired LearningPathRepository learningPaths;
   @Autowired PlatformTransactionManager txManager;
 
   @Autowired
@@ -188,6 +195,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     rowsAssignment002(f);
     rowsSingleTeacher002(f);
     rowsAudit002(f);
+    rowsPathDraft003(f);
   }
 
   /** Dòng 001: actor mới kỳ vọng như actor "người ngoài" cùng vai trò. */
@@ -548,6 +556,72 @@ class AuthorizationMatrixIT extends ApiTestSupport {
             f.s())
         .ok(A)
         .forbidden(T, S, OT, OS, P, G);
+  }
+
+  /**
+   * T044 (003 U3, SC-P04, NFR-SEC-01): bản nháp lộ trình — chỉ giáo vụ và giáo viên đang phụ trách;
+   * mọi người khác (kể cả học viên chính chủ) nhận 404, không lộ sự tồn tại. Danh sách nháp dành
+   * cho giáo vụ/giáo viên (giáo viên chỉ thấy học viên mình). Lộ trình đã lưu trữ đọc như lộ trình
+   * đang dùng (học viên chính chủ xem được).
+   */
+  private void rowsPathDraft003(Fixture f) {
+    DiagnosisSnapshot snapshot =
+        new DiagnosisSnapshot(
+            UUID.randomUUID(),
+            clock.instant(),
+            "A2",
+            List.of(),
+            List.of(Skill.SPEAKING),
+            List.of(),
+            List.of(),
+            null,
+            List.of());
+    UUID draft =
+        learningPaths
+            .saveAndFlush(
+                LearningPath.draftFromPlacement(
+                    f.s(),
+                    null,
+                    new PathSpec(
+                        "Nháp",
+                        List.of(
+                            new PathSpec.MilestoneSpec(
+                                null,
+                                "Chặng",
+                                null,
+                                Milestone.Status.PLANNED,
+                                List.of(new PathSpec.TopicSpec(null, "Mục", null))))),
+                    snapshot))
+            .getId();
+    post("/api/v1/students/{studentId}/path-draft", "{\"replace\":false}", f.s())
+        .ok(A, T)
+        .notFound(OT, S, OS, P, G);
+    putJson(
+            "/api/v1/path-drafts/{pathId}",
+            "{\"version\":0,\"spec\":{\"title\":\"X\",\"milestones\":[]}}",
+            draft)
+        .ok(A, T)
+        .notFound(OT, S, OS, P, G);
+    post("/api/v1/path-drafts/{pathId}/approve", "{\"version\":0}", draft)
+        .ok(A, T)
+        .notFound(OT, S, OS, P, G);
+    // DELETE kèm ?version= (khóa ma trận theo mẫu đường dẫn, không gồm query)
+    Row discard = row(HttpMethod.DELETE, "/api/v1/path-drafts/{pathId}", null, draft);
+    rows.remove(discard);
+    rows.add(
+        new Row(
+                discard.method(),
+                discard.template(),
+                discard.path() + "?version=0",
+                null,
+                discard.allowed(),
+                discard.denied())
+            .ok(A, T)
+            .notFound(OT, S, OS, P, G));
+    get("/api/v1/path-drafts").ok(A, T, OT, G).forbidden(S, OS, P);
+    get("/api/v1/students/{studentId}/learning-paths/archived", f.s())
+        .ok(A, T, S)
+        .notFound(OT, OS, P, G);
   }
 
   /**

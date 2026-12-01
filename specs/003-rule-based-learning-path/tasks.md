@@ -72,15 +72,15 @@ Viết tắt: `BE` = `backend/src/main/java/com/englishplatform`, `L` = `BE/lear
 
 ### Tests
 
-- [ ] T027 [US2] IT `TB/learning/PathDraftApprovalIT.java`: (a) PUT nháp đúng version → 200, không tạo `path_revision`; sai version → 409; nháp đã bị thay → 404; (b) duyệt khi chưa có ACTIVE → ACTIVE, `approved_by/at` đúng, 1 `path_revision` reason "Duyệt lộ trình lập từ test đầu vào ngày dd/MM/yyyy" (giờ VN); (c) có ACTIVE: thiếu reason → 400 `VALIDATION_FAILED` field `reason`; có reason → cũ ARCHIVED + `archived_at`, nháp ACTIVE, không vỡ unique index; (d) nháp không chặng → 422 `PATH_DRAFT_EMPTY`; (e) hai lần duyệt chen nhau → một thành công, một 409; (f) `LearningPathApproved` phát; GET archived trả lộ trình cũ cho học viên chính chủ (U3)
+- [x] T027 [US2] IT `TB/learning/PathDraftApprovalIT.java`: (a) PUT nháp đúng version → 200, không tạo `path_revision`; sai version → 409; nháp đã bị thay → 404; (b) duyệt khi chưa có ACTIVE → ACTIVE, `approved_by/at` đúng, 1 `path_revision` reason "Duyệt lộ trình lập từ test đầu vào ngày dd/MM/yyyy" (giờ VN); (c) có ACTIVE: thiếu reason → 400 `VALIDATION_FAILED` field `reason`; có reason → cũ ARCHIVED + `archived_at`, nháp ACTIVE, không vỡ unique index; (d) nháp không chặng → 422 `PATH_DRAFT_EMPTY`; (e) hai lần duyệt chen nhau → một thành công, một 409; (f) `LearningPathApproved` phát; GET archived trả lộ trình cũ cho học viên chính chủ (U3)
 
 ### Implementation BE (U3)
 
-- [ ] T028 [US2] `PathDraftService.update(actor, pathId, PathSpec, version)`: `PathDraftAccess.requireWrite`; chỉ DRAFT (khác/không có → 404); so version → 409; `apply(spec)` + `OPTIMISTIC_FORCE_INCREMENT` như `LearningPathService.update`; xóa topic bị bỏ; **không** ghi `PathRevision` (U3)
-- [ ] T029 [US2] `PathDraftService.approve(actor, pathId, version, reason)`: chỉ DRAFT; version; không chặng → `PATH_DRAFT_EMPTY`; có ACTIVE → reason bắt buộc (trim, không rỗng), `archive(now)` + **flush** trước; `approve(actor, now)`; ghi `PathRevision(reason = lý do nhập hoặc mặc định, summary "Duyệt bản nháp từ test đầu vào" [+ "; lưu trữ lộ trình \"<tên cũ>\""])`; bắt `DataIntegrityViolationException` → 409 `CONCURRENT_MODIFICATION`; phát `LearningPathApproved` (U3)
-- [ ] T030 [US2] `PathDraftController`: `PUT /api/v1/path-drafts/{pathId}` `{spec, version}` → `DraftDto`; `POST /api/v1/path-drafts/{pathId}/approve` `{version, reason?}` → `PathDto` (U3)
-- [ ] T031 [P] [US2] `LearningPathController`: `GET /api/v1/students/{studentId}/learning-paths/archived` → `PathDto[]` mới lưu trữ trước (`requireRead`) (U3)
-- [ ] T032 [P] [US2] `LearningNotificationListener`: handler `LearningPathApproved` → học viên, "Lộ trình học của bạn đã sẵn sàng", link `/student/learning-path`, dedupe `path:{pathId}:approved`; template `templates/email/learning-path-approved.html`; unit test thêm ca (U3)
+- [x] T028 [US2] `PathDraftService.update(actor, pathId, PathSpec, version)`: `PathDraftAccess.requireWrite`; chỉ DRAFT (khác/không có → 404); so version → 409; `apply(spec)` + `OPTIMISTIC_FORCE_INCREMENT` như `LearningPathService.update`; xóa topic bị bỏ; **không** ghi `PathRevision` (U3)
+- [x] T029 [US2] `PathDraftService.approve(actor, pathId, version, reason)`: chỉ DRAFT; version; không chặng → `PATH_DRAFT_EMPTY`; có ACTIVE → reason bắt buộc (trim, không rỗng), `archive(now)` + **flush** trước; `approve(actor, now)`; ghi `PathRevision(reason = lý do nhập hoặc mặc định, summary "Duyệt bản nháp từ test đầu vào" [+ "; lưu trữ lộ trình \"<tên cũ>\""])`; bắt `DataIntegrityViolationException` → 409 `CONCURRENT_MODIFICATION`; phát `LearningPathApproved` (U3)
+- [x] T030 [US2] `PathDraftController`: `PUT /api/v1/path-drafts/{pathId}` `{spec, version}` → `DraftDto`; `POST /api/v1/path-drafts/{pathId}/approve` `{version, reason?}` → `PathDto` (U3)
+- [x] T031 [P] [US2] `LearningPathController`: `GET /api/v1/students/{studentId}/learning-paths/archived` → `PathDto[]` mới lưu trữ trước (`requireRead`) (U3)
+- [x] T032 [P] [US2] `LearningNotificationListener`: handler `LearningPathApproved` → học viên, "Lộ trình học của bạn đã sẵn sàng", link `/student/learning-path`, dedupe `path:{pathId}:approved`; template `templates/email/learning-path-approved.html`; unit test thêm ca (U3)
 
 ### Implementation FE (U4)
 
@@ -100,16 +100,16 @@ Viết tắt: `BE` = `backend/src/main/java/com/englishplatform`, `L` = `BE/lear
 
 **Independent Test**: bỏ nháp → ACTIVE giữ nguyên; sinh lại → nháp giống lần đầu.
 
-- [ ] T040 [US3] IT `TB/learning/PathDraftRegenerateIT.java`: DELETE đúng version → 204, ACTIVE không đổi, sai version → 409; POST path-draft không có nháp → 201 (`created_by` = người bấm) giống nháp tự sinh cùng lượt; có nháp + `replace=false` → 409 `PATH_DRAFT_EXISTS`; `replace=true` → thay; chưa có lượt COMPLETED (chỉ AWAITING_GRADING; 002 không có trạng thái hủy lượt — review-U1 F2) → 422 `NO_PLACEMENT_RESULT`; hai POST chen nhau → một 201, một 409 (P-1); `GET /path-drafts`: giáo vụ thấy tất cả, GV chỉ học viên mình (U3)
-- [ ] T041 [US3] `PathDraftService.discard(actor, pathId, version)`, `regenerate(actor, studentId, replace)` (dùng `latestCompletedPlacement`, bắt `DataIntegrityViolationException` → `PATH_DRAFT_EXISTS`), `list(actor)` (ADMIN tất cả; TEACHER theo `EnrollmentApi.findAssignedStudentIds`) (U3)
-- [ ] T042 [US3] `PathDraftController` (endpoint theo học viên/pathId: `isAuthenticated()` + `PathDraftAccess`; `GET /path-drafts`: `hasAnyRole('ADMIN','TEACHER')`): `DELETE /api/v1/path-drafts/{pathId}?version=`, `POST /api/v1/students/{studentId}/path-draft` `{replace}`, `GET /api/v1/path-drafts` (U3)
+- [x] T040 [US3] IT `TB/learning/PathDraftRegenerateIT.java`: DELETE đúng version → 204, ACTIVE không đổi, sai version → 409; POST path-draft không có nháp → 201 (`created_by` = người bấm) giống nháp tự sinh cùng lượt; có nháp + `replace=false` → 409 `PATH_DRAFT_EXISTS`; `replace=true` → thay; chưa có lượt COMPLETED (chỉ AWAITING_GRADING; 002 không có trạng thái hủy lượt — review-U1 F2) → 422 `NO_PLACEMENT_RESULT`; hai POST chen nhau → một 201, một 409 (P-1); `GET /path-drafts`: giáo vụ thấy tất cả, GV chỉ học viên mình (U3)
+- [x] T041 [US3] `PathDraftService.discard(actor, pathId, version)`, `regenerate(actor, studentId, replace)` (dùng `latestCompletedPlacement`, bắt `DataIntegrityViolationException` → `PATH_DRAFT_EXISTS`), `list(actor)` (ADMIN tất cả; TEACHER theo `EnrollmentApi.findAssignedStudentIds`) (U3)
+- [x] T042 [US3] `PathDraftController` (endpoint theo học viên/pathId: `isAuthenticated()` + `PathDraftAccess`; `GET /path-drafts`: `hasAnyRole('ADMIN','TEACHER')`): `DELETE /api/v1/path-drafts/{pathId}?version=`, `POST /api/v1/students/{studentId}/path-draft` `{replace}`, `GET /api/v1/path-drafts` (U3)
 - [x] T043 [US3] `PathDraftPanel`: nút **Bỏ** (xác nhận), **Sinh lại** (cảnh báo mất chỉnh sửa khi đang có nháp; vô hiệu kèm giải thích khi `latestPlacement = null`); khi chưa có nháp mà có `latestPlacement` thì tab Lộ trình hiện nút "Sinh bản nháp từ test đầu vào"; thêm ca Vitest (U4)
 
 ---
 
 ## Phase 6: Polish & tích hợp (U5 + chung)
 
-- [ ] T044 [P] `TB/security/AuthorizationMatrixIT.java` (hoặc file ma trận hiện có): thêm 7 endpoint mới × vai trò (ADMIN, TEACHER phụ trách, TEACHER khác, STUDENT chính chủ, STUDENT khác, ẩn danh) — người không có quyền nhận 404/401 đúng contract (SC-P04) (U3)
+- [x] T044 [P] `TB/security/AuthorizationMatrixIT.java` (hoặc file ma trận hiện có): thêm 7 endpoint mới × vai trò (ADMIN, TEACHER phụ trách, TEACHER khác, STUDENT chính chủ, STUDENT khác, ẩn danh) — người không có quyền nhận 404/401 đúng contract (SC-P04) (U3)
 - [ ] T045 Chạy `./mvnw verify` (gồm `ModularityTests`) và `npm run lint && npm test && npm run build`; sửa đến khi xanh (U5)
 - [ ] T046 Playwright `frontend/e2e/self-signup-placement.spec.ts`: mở rộng tới giáo vụ phân công GV → GV thấy nhãn, duyệt nháp → học viên thấy lộ trình có dòng nguồn (U5)
 - [ ] T047 [P] Chạy lại `perf/placement-attempt.js` (nộp bài p95 < 500 ms không đổi, PERF-02), ghi `perf/results/` (U5)

@@ -154,6 +154,17 @@ class LearningPathController {
             r.version()));
   }
 
+  /**
+   * Lộ trình đã lưu trữ, mới lưu trữ trước (003 FR-P13, R-09): như lộ trình đang dùng, học viên
+   * chính chủ xem được.
+   */
+  @GetMapping("/students/{studentId}/learning-paths/archived")
+  @PreAuthorize("isAuthenticated()")
+  @Transactional(readOnly = true)
+  List<PathDto> archived(@PathVariable UUID studentId) {
+    return service.archived(CurrentUser.require(), studentId).stream().map(PathDto::of).toList();
+  }
+
   @GetMapping("/learning-paths/{pathId}/revisions")
   @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
   List<RevisionDto> revisions(@PathVariable UUID pathId) {

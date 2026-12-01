@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.englishplatform.identity.Role;
 import com.englishplatform.learning.LearningEvents.PathDraftReady;
 import com.englishplatform.learning.LearningEvents.TestAttemptCompleted;
 import com.englishplatform.learning.internal.path.LearningPath;
@@ -233,6 +234,66 @@ class PathDraftGenerationIT extends AssignmentTestSupport {
     assertThat(draftNotices(p.teacher().id()))
         .extracting(n -> n.get("title"))
         .contains("Có bản nháp lộ trình cho " + fullName(p.student().id()) + " (đã thay bản cũ)");
+  }
+
+  // ---- (d2) OQ-9 với lộ trình đã duyệt (review-U2 F3): lượt cũ hoàn tất muộn không sinh nháp
+
+  @Test
+  void olderAttemptCompletingAfterNewerPathApprovedDoesNotCreateDraft() throws Exception {
+    Pair p = pair();
+    placement(p.admin(), true, false, 20);
+    UUID older = start(p.student());
+    answerAllCorrectly(p.student(), older);
+    submit(p.student(), older).andExpect(status().isOk());
+    String essay = questions(attempt(p.student(), older), "ESSAY").getFirst();
+
+    placement(p.admin(), false, false, 20);
+    allowRetake(p);
+    submitWrong(p.student());
+    LearningPath fromNewer = awaitDraft(p.student().id());
+    awaitListenersDone(p.student().id());
+    call(
+            post("/api/v1/path-drafts/" + fromNewer.getId() + "/approve"),
+            p.teacher(),
+            "{\"version\":" + fromNewer.getVersion() + "}")
+        .andExpect(status().isOk());
+    awaitListenersDone(p.student().id());
+
+    grade(p.admin(), older, essay, "4")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("COMPLETED"));
+    awaitListenersDone(p.student().id());
+    assertThat(draftOf(p.student().id())).isEmpty();
+    assertThat(draftNotices(p.teacher().id())).hasSize(1);
+    events.clear();
+    assertThat(service.generateFromAttempt(older, null)).isEmpty();
+    assertThat(events.stream(PathDraftReady.class)).isEmpty();
+  }
+
+  // ---- (a2) học viên chưa có giáo viên (review-U2 F7): có nháp, chỉ giáo vụ được báo
+
+  @Test
+  void studentWithoutTeacherGetsDraftAndOnlyAdminsAreNotified() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser prospect = createProspect();
+    placement(admin, false, false, 20);
+    submitWrong(prospect);
+
+    LearningPath draft = awaitDraft(prospect.id());
+    assertThat(draft.getCreatedBy()).isNull();
+    awaitListenersDone(prospect.id());
+    List<Map<String, Object>> recipients =
+        supportJdbc.queryForList(
+            "select u.id, u.role from notification n join user_account u on u.id = n.user_id"
+                + " where n.type = 'PATH_DRAFT_READY' and n.about_student_id = ?",
+            prospect.id());
+    assertThat(recipients)
+        .isNotEmpty()
+        .allSatisfy(r -> assertThat(r.get("role")).isEqualTo("ADMIN"));
+    assertThat(recipients).extracting(r -> r.get("id")).contains(admin.id());
+    call(get("/api/v1/students/" + prospect.id() + "/path-draft"), admin)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.draft.id").value(draft.getId().toString()));
   }
 
   // ---- (e): bài được giao (kể cả mục đích Cả hai) → không sinh

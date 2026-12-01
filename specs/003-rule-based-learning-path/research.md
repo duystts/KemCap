@@ -37,6 +37,7 @@ Ngày 2026-11-30. Căn cứ: `spec.md` (gồm Clarifications 2026-11-30), `aidlc
 - Bỏ qua khi: học viên đã ẩn danh; nháp hiện tại đã từ đúng lượt này; nháp hiện tại từ lượt có `source_submitted_at` muộn hơn (OQ-9); lộ trình ACTIVE đã được duyệt từ đúng lượt này.
 - `TestAttemptResultUpdated` và đánh dấu từ sau khi hoàn tất: **không** sinh lại (M-1).
 - Thay nháp: xóa nháp cũ, `flush`, rồi tạo nháp mới (unique index không deferrable, RE R1).
+- (U3, review-U2 F5) Listener là `@Async @TransactionalEventListener` không có transaction riêng; `PathDraftService` `@Transactional` → một transaction/kết nối mỗi lần sinh. (review-U2 F1) Sinh nháp và `ProfileAnonymizationListener` cùng lấy advisory lock theo học viên nên chạy tuần tự.
 - Hai lần sinh chen nhau (P-1, nfr): nút Sinh lại bắt `DataIntegrityViolationException` → 409 `PATH_DRAFT_EXISTS`; listener chạy phần quyết định trong `REQUIRES_NEW` và thử lại **một** lần khi vi phạm unique index.
 - `AttemptSubmitQueryCountIT` đếm SQL toàn cục → test đó `@MockitoBean PathDraftListener` (P-2).
 

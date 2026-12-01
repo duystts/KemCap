@@ -114,13 +114,38 @@ public final class PathDraftGenerator {
               .limit(props.maxWordsPerItem())
               .toList();
       if (!words.isEmpty()) {
-        items.add(topic("Từ vựng " + label(level), "Từ cần học: " + String.join(", ", words)));
+        items.add(topic("Từ vựng " + label(level), wordsObjective(words)));
       }
     }
     if (items.isEmpty()) {
       items.add(topic("Mở rộng từ vựng mức " + label(m), null));
     }
     return items;
+  }
+
+  /** Độ dài tối đa của mục tiêu một mục (khớp {@code PathSpec.TopicSpec#objective}). */
+  static final int MAX_OBJECTIVE = 2000;
+
+  /**
+   * Mục tiêu dạng {@code Từ cần học: <từ 1>; <từ 2>…} (các từ cách nhau bởi dấu phẩy) — chỉ lấy
+   * trọn từ theo thứ tự cho tới khi vừa {@link #MAX_OBJECTIVE} ký tự, để bản nháp sinh ra luôn lưu
+   * lại được qua PUT (từ dài tới 64 ký tự × {@code maxWordsPerItem} tới 200 có thể vượt giới hạn).
+   */
+  static String wordsObjective(List<String> words) {
+    StringBuilder sb = new StringBuilder("Từ cần học: ");
+    boolean first = true;
+    for (String w : words) {
+      int extra = (first ? 0 : 2) + w.length();
+      if (sb.length() + extra > MAX_OBJECTIVE) {
+        break;
+      }
+      if (!first) {
+        sb.append(", ");
+      }
+      sb.append(w);
+      first = false;
+    }
+    return sb.toString();
   }
 
   /** Chữ cái không phân biệt hoa thường; hòa thì so nguyên dạng để thứ tự luôn xác định. */

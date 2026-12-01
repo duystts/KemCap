@@ -382,6 +382,27 @@ class PathDraftGeneratorTest {
         .containsExactly(t("Từ vựng A2", "Từ cần học: w00, w01, w02"));
   }
 
+  // ---- (9b) mục tiêu từ vựng không vượt 2000 ký tự (PUT không từ chối nội dung tự sinh)
+
+  @Test
+  void longWordListIsCutAtWholeWordsWithinObjectiveLimit() {
+    // 200 từ dài 60 ký tự → danh sách đầy đủ ~12 400 ký tự
+    List<String> all =
+        IntStream.range(0, 200).mapToObj(i -> String.format("w%03d", i) + "x".repeat(56)).toList();
+    List<DiagnosisSnapshot.UnknownWord> words =
+        all.stream().map(w -> word(w, VocabLevel.A1)).toList();
+    DiagnosisSnapshot s =
+        snapshot("A2", allSkills("B1"), List.of(), GOOD_KNOWLEDGE, List.of(), "A1", words);
+
+    PathSpec spec = PathDraftGenerator.generate(s, new PathDraftProperties(10, 200, dec("0.50")));
+    String objective = spec.milestones().getFirst().topics().getFirst().objective();
+    assertThat(objective.length()).isLessThanOrEqualTo(2000);
+    // trọn từ, đúng thứ tự, lấy được nhiều nhất có thể
+    List<String> listed = List.of(objective.substring("Từ cần học: ".length()).split(", "));
+    assertThat(listed).isEqualTo(all.subList(0, listed.size()));
+    assertThat(objective.length() + 2 + 60).isGreaterThan(2000);
+  }
+
   // ---- (10) vocab B2 / trên B2 → M = "trên B2"; không mức nào có từ → "Mở rộng từ vựng"
 
   @Test

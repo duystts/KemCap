@@ -25,7 +25,7 @@ public class PathRevision extends BaseEntity {
 
   protected PathRevision() {}
 
-  PathRevision(UUID pathId, UUID changedBy, String reason, String summary) {
+  public PathRevision(UUID pathId, UUID changedBy, String reason, String summary) {
     this.pathId = pathId;
     this.changedBy = changedBy;
     this.reason = reason;

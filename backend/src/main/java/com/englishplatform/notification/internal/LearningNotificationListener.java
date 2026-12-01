@@ -308,6 +308,36 @@ class LearningNotificationListener {
             student.id()));
   }
 
+  /**
+   * Bản nháp lộ trình được duyệt (003 FR-P14, R-08): email + trong hệ thống cho học viên, link tới
+   * trang lộ trình. Học viên đã ẩn danh thì không gửi.
+   */
+  @ApplicationModuleListener
+  void on(LearningEvents.LearningPathApproved event) {
+    UserView student = userDirectory.find(event.studentId()).orElse(null);
+    if (student == null || student.anonymized()) {
+      return;
+    }
+    String link = "/student/learning-path";
+    Map<String, Object> model = new HashMap<>();
+    model.put("fullName", student.fullName());
+    model.put("link", frontendUrl + link);
+
+    dispatchService.notify(
+        "path:" + event.pathId() + ":approved",
+        student.id(),
+        student.email(),
+        "Lộ trình học của bạn đã sẵn sàng",
+        "learning-path-approved",
+        model,
+        new DispatchService.InApp(
+            "LEARNING_PATH_APPROVED",
+            "Lộ trình học của bạn đã sẵn sàng",
+            "Giáo viên đã lập lộ trình học từ kết quả test đầu vào của bạn. Bấm để xem.",
+            link,
+            student.id()));
+  }
+
   @ApplicationModuleListener
   void on(LearningEvents.AssignmentGraded event) {
     userDirectory
