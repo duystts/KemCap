@@ -450,9 +450,9 @@ Khi ẩn danh hóa: xóa `notification` của học viên (và thông báo GV/ad
 | about_student_id | UUID, nullable | học viên được nhắc tới khi người nhận là GV/admin (R3, FR-031) |
 | subject | text | |
 | body_html | text | nội dung đã render để thử lại; **ghi đè thành `[đã xóa sau khi xử lý]` khi `SENT`/`FAILED`** (có thể chứa token một lần và họ tên — NFR-SEC-03) |
-| status | enum `PENDING`, `SENT`, `FAILED` | |
+| status | enum `PENDING`, `SENDING`, `SENT`, `FAILED` | T149: nhận `SENDING` và commit trước khi gửi, gửi sau commit; `SENDING` không gửi lại, quá hạn giữ chỗ 10 phút thì `FAILED` "không rõ kết quả" (tối đa 1 lần, NFR-REL-05) |
 | attempts | smallint | lần gửi đầu + tối đa 3 lần thử lại rồi `FAILED` (NFR-REL-06) |
-| next_attempt_at | timestamptz | backoff 1 phút → 5 phút → 15 phút |
+| next_attempt_at | timestamptz | backoff 1 phút → 5 phút → 15 phút; khi `SENDING` là hạn giữ chỗ |
 | error | text | |
 | sent_at | timestamptz | |
 

@@ -13,9 +13,17 @@ import com.englishplatform.identity.internal.UserAccountRepository;
 import com.englishplatform.support.PostgresContainerConfig;
 import com.englishplatform.support.TestClockConfig;
 import com.englishplatform.support.TestClockConfig.MutableClock;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +61,7 @@ class NotificationDispatchIT {
   @Autowired ApplicationEvents events;
   @Autowired ApplicationEventPublisher publisher;
   @Autowired PlatformTransactionManager txManager;
+  @Autowired DataSource dataSource;
 
   @BeforeEach
   void clearOutbox() {
@@ -162,6 +171,94 @@ class NotificationDispatchIT {
                 like,
                 like))
         .isZero();
+  }
+
+  /**
+   * T149: email chỉ rời ứng dụng khi dòng dispatch đã commit — đọc từ một kết nối khác đúng lúc gửi
+   * thấy bản ghi ở trạng thái SENDING; còn trong transaction ghi thì chưa gửi gì.
+   */
+  @Test
+  void emailLeavesOnlyAfterDispatchRowIsCommitted() {
+    String key = "test:" + UUID.randomUUID();
+    List<String> statusAtSend = new CopyOnWriteArrayList<>();
+    emailSender.onSend(m -> statusAtSend.add(committedStatus(key)));
+
+    new TransactionTemplate(txManager)
+        .executeWithoutResult(
+            s -> {
+              notify(key);
+              assertThat(emailSender.sent()).isEmpty();
+            });
+
+    assertThat(statusAtSend).containsExactly("SENDING");
+    assertThat(dispatch(key).getStatus()).isEqualTo(NotificationDispatch.Status.SENT);
+    assertThat(emailSender.sent()).hasSize(1);
+  }
+
+  /** T149: transaction ghi dispatch bị rollback thì không email nào được gửi. */
+  @Test
+  void rolledBackDispatchSendsNothing() {
+    String key = "test:" + UUID.randomUUID();
+
+    new TransactionTemplate(txManager)
+        .executeWithoutResult(
+            s -> {
+              notify(key);
+              s.setRollbackOnly();
+            });
+
+    assertThat(emailSender.sent()).isEmpty();
+    assertThat(dispatches.findByDedupeKey(key)).isEmpty();
+  }
+
+  /**
+   * T149: app chết sau khi đã nhận bản ghi (SENDING đã commit) và có thể đã gửi, trước khi ghi
+   * SENT. Event phát lại và job gửi lại đều không gửi lần hai; quá hạn giữ chỗ thì kết thúc FAILED
+   * "không rõ kết quả" để vận hành kiểm tra (NFR-REL-05: tối đa 1 lần).
+   */
+  @Test
+  void dispatchClaimedBeforeCrashIsNotResent() {
+    String key = "test:" + UUID.randomUUID();
+    emailSender.failNext(1);
+    notify(key);
+    clock.advance(Duration.ofMinutes(1));
+    // trạng thái để lại khi app chết giữa lúc gửi lại: đã nhận, chưa ghi kết quả
+    jdbc.update(
+        "update notification_dispatch set status = 'SENDING', attempts = 2, next_attempt_at = ?"
+            + " where dedupe_key = ?",
+        Timestamp.from(clock.instant().plus(DispatchService.SEND_LEASE)),
+        key);
+    emailSender.clear();
+
+    notify(key); // event phát lại sau khi khởi động lại
+    retryJob.run();
+    assertThat(emailSender.sent()).isEmpty();
+    assertThat(dispatch(key).getStatus()).isEqualTo(NotificationDispatch.Status.SENDING);
+
+    clock.advance(DispatchService.SEND_LEASE);
+    retryJob.run();
+    NotificationDispatch abandoned = dispatch(key);
+    assertThat(abandoned.getStatus()).isEqualTo(NotificationDispatch.Status.FAILED);
+    assertThat(abandoned.getError()).isEqualTo(NotificationDispatch.OUTCOME_UNKNOWN);
+    assertThat(abandoned.getBodyHtml()).isEqualTo(NotificationDispatch.SCRUBBED_BODY);
+
+    clock.advance(Duration.ofHours(1));
+    retryJob.run();
+    assertThat(emailSender.sent()).isEmpty();
+  }
+
+  /** Đọc trạng thái bằng kết nối riêng (không dùng transaction đang gắn với luồng). */
+  private String committedStatus(String key) {
+    try (Connection c = dataSource.getConnection();
+        PreparedStatement ps =
+            c.prepareStatement("select status from notification_dispatch where dedupe_key = ?")) {
+      ps.setString(1, key);
+      try (ResultSet rs = ps.executeQuery()) {
+        return rs.next() ? rs.getString(1) : "NONE";
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** FR-031 (review U5 R2): email mời/đặt lại mật khẩu cũng bị che sau ẩn danh hóa. */

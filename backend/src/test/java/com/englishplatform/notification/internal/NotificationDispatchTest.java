@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,6 +21,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.IContext;
 
@@ -35,14 +40,20 @@ class NotificationDispatchTest {
   private final EmailSender sender = mock(EmailSender.class);
   private final UserDirectory userDirectory = mock(UserDirectory.class);
   private final TemplateEngine templates = mock(TemplateEngine.class);
-  private final DispatchService service =
-      new DispatchService(
-          dispatches,
-          mock(NotificationRepository.class),
-          sender,
-          userDirectory,
-          templates,
-          Clock.fixed(T0, ZoneOffset.UTC));
+  private final PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+  private final TransactionStatus txStatus = mock(TransactionStatus.class);
+  private final DispatchService service = serviceAt(T0);
+
+  private DispatchService serviceAt(Instant now) {
+    return new DispatchService(
+        dispatches,
+        mock(NotificationRepository.class),
+        sender,
+        userDirectory,
+        templates,
+        Clock.fixed(now, ZoneOffset.UTC),
+        txManager);
+  }
 
   private final UUID minor = UUID.randomUUID();
 
@@ -113,22 +124,98 @@ class NotificationDispatchTest {
     verify(sender, never()).send(any());
   }
 
+  /**
+   * T149: nhận bản ghi (SENDING) trong transaction riêng và commit trước khi gửi; kết quả ghi trong
+   * transaction riêng sau khi gửi.
+   */
+  @Test
+  void deliverCommitsClaimBeforeSendingThenRecordsOutcome() {
+    when(txManager.getTransaction(any())).thenReturn(txStatus);
+    NotificationDispatch d =
+        new NotificationDispatch("k", null, "a@test.local", "s", "<p>x</p>", T0);
+    UUID id = UUID.randomUUID();
+    when(dispatches.findById(id)).thenReturn(Optional.of(d));
+    doAnswer(
+            inv -> {
+              assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.SENDING);
+              return null;
+            })
+        .when(sender)
+        .send(any());
+
+    service.deliver(id);
+
+    InOrder order = inOrder(txManager, sender);
+    order.verify(txManager).getTransaction(any());
+    order.verify(txManager).commit(txStatus);
+    order.verify(sender).send(any());
+    order.verify(txManager).getTransaction(any());
+    order.verify(txManager).commit(txStatus);
+    assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.SENT);
+    assertThat(d.getAttempts()).isEqualTo((short) 1);
+  }
+
+  /** T149: bản đang được gửi (đã nhận) không bị lượt khác gửi lại. */
+  @Test
+  void deliverSkipsDispatchAlreadyClaimed() {
+    NotificationDispatch d =
+        new NotificationDispatch("k", null, "a@test.local", "s", "<p>x</p>", T0);
+    d.claim(T0, DispatchService.SEND_LEASE);
+    UUID id = UUID.randomUUID();
+    when(dispatches.findById(id)).thenReturn(Optional.of(d));
+
+    service.deliver(id);
+
+    verify(sender, never()).send(any());
+    assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.SENDING);
+  }
+
+  /**
+   * T149: app chết sau khi nhận bản ghi — quá hạn giữ chỗ thì kết thúc {@code FAILED} với lỗi
+   * "không rõ kết quả", không gửi lại (NFR-REL-05 tối đa 1 lần).
+   */
+  @Test
+  void stuckClaimEndsFailedWithUnknownOutcomeWithoutResending() {
+    NotificationDispatch d =
+        new NotificationDispatch("k", null, "a@test.local", "s", "<p>x</p>", T0);
+    d.claim(T0, DispatchService.SEND_LEASE);
+    UUID id = UUID.randomUUID();
+    when(dispatches.findById(id)).thenReturn(Optional.of(d));
+
+    service.abandonIfStuck(id); // chưa hết hạn giữ chỗ
+    assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.SENDING);
+
+    serviceAt(T0.plus(DispatchService.SEND_LEASE)).abandonIfStuck(id);
+
+    verify(sender, never()).send(any());
+    assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.FAILED);
+    assertThat(d.getError()).isEqualTo(NotificationDispatch.OUTCOME_UNKNOWN);
+    assertThat(d.getNextAttemptAt()).isNull();
+    assertThat(d.getBodyHtml()).isEqualTo(NotificationDispatch.SCRUBBED_BODY);
+  }
+
   @Test
   void backsOffThenFailsAfterThreeRetries() {
     NotificationDispatch d =
         new NotificationDispatch("k", null, "a@test.local", "s", "<p>x</p>", T0);
 
+    d.claim(T0, DispatchService.SEND_LEASE);
+    assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.SENDING);
+    assertThat(d.getNextAttemptAt()).isEqualTo(T0.plus(DispatchService.SEND_LEASE));
     d.markFailed(T0, "lỗi 1");
     assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.PENDING);
     assertThat(d.getNextAttemptAt()).isEqualTo(T0.plus(Duration.ofMinutes(1)));
 
+    d.claim(T0, DispatchService.SEND_LEASE);
     d.markFailed(T0, "lỗi 2");
     assertThat(d.getNextAttemptAt()).isEqualTo(T0.plus(Duration.ofMinutes(5)));
 
+    d.claim(T0, DispatchService.SEND_LEASE);
     d.markFailed(T0, "lỗi 3");
     assertThat(d.getNextAttemptAt()).isEqualTo(T0.plus(Duration.ofMinutes(15)));
     assertThat(d.getBodyHtml()).isEqualTo("<p>x</p>");
 
+    d.claim(T0, DispatchService.SEND_LEASE);
     d.markFailed(T0, "lỗi 4");
     assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.FAILED);
     assertThat(d.getAttempts()).isEqualTo((short) 4);
@@ -142,7 +229,9 @@ class NotificationDispatchTest {
   void sentClearsBodyAndSchedule() {
     NotificationDispatch d =
         new NotificationDispatch("k", null, "a@test.local", "s", "<p>token</p>", T0);
+    d.claim(T0, DispatchService.SEND_LEASE);
     d.markFailed(T0, "lỗi");
+    d.claim(T0, DispatchService.SEND_LEASE);
     d.markSent(T0.plus(Duration.ofMinutes(1)));
 
     assertThat(d.getStatus()).isEqualTo(NotificationDispatch.Status.SENT);

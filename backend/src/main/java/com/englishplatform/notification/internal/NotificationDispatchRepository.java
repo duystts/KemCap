@@ -16,15 +16,15 @@ public interface NotificationDispatchRepository extends JpaRepository<Notificati
 
   /**
    * FR-031: che địa chỉ, tiêu đề, nội dung và lỗi (thường chứa email) của mọi email gửi cho học
-   * viên; bản PENDING thôi gửi. Cập nhật hàng loạt + tăng version để job gửi lại đang chạy song
-   * song không ghi đè (review U5 R2–R4).
+   * viên; bản PENDING/SENDING thôi gửi. Cập nhật hàng loạt + tăng version để job gửi lại đang chạy
+   * song song không ghi đè (review U5 R2–R4).
    */
   @Modifying
   @Query(
       value =
           "UPDATE notification_dispatch SET recipient = 'anonymized', subject = :scrubbed,"
               + " body_html = :scrubbed, error = NULL, next_attempt_at = NULL,"
-              + " status = CASE WHEN status = 'PENDING' THEN 'FAILED' ELSE status END,"
+              + " status = CASE WHEN status IN ('PENDING', 'SENDING') THEN 'FAILED' ELSE status END,"
               + " version = version + 1, updated_at = :now"
               + " WHERE user_id = :userId",
       nativeQuery = true)
@@ -32,15 +32,15 @@ public interface NotificationDispatchRepository extends JpaRepository<Notificati
       @Param("userId") UUID userId, @Param("scrubbed") String scrubbed, @Param("now") Instant now);
 
   /**
-   * FR-031 (R3): email cho GV/admin nhắc tới học viên — xóa nội dung, bản PENDING thôi gửi; giữ địa
-   * chỉ vì đó là của người nhận, không phải của học viên.
+   * FR-031 (R3): email cho GV/admin nhắc tới học viên — xóa nội dung, bản PENDING/SENDING thôi gửi;
+   * giữ địa chỉ vì đó là của người nhận, không phải của học viên.
    */
   @Modifying
   @Query(
       value =
           "UPDATE notification_dispatch SET subject = :scrubbed,"
               + " body_html = :scrubbed, error = NULL, next_attempt_at = NULL,"
-              + " status = CASE WHEN status = 'PENDING' THEN 'FAILED' ELSE status END,"
+              + " status = CASE WHEN status IN ('PENDING', 'SENDING') THEN 'FAILED' ELSE status END,"
               + " version = version + 1, updated_at = :now"
               + " WHERE about_student_id = :studentId",
       nativeQuery = true)
