@@ -136,7 +136,7 @@ app:
     api-secret: ${LIVEKIT_API_SECRET:}
   privacy:
     policy-version: ${POLICY_VERSION:2026-12}  # đổi giá trị → mọi người dùng phải đồng ý lại (FR-030)
-    guardian-consent-under-age: 16              # chờ pháp lý trung tâm xác nhận
+    guardian-consent-under-age: 16              # mốc 16 tuổi đã chốt ở phiên duyệt 2026-11-25 (FR-030, M-6)
   jobs:
     initial-delay: PT30S
     enrollment-lifecycle-cron: "0 5 0 * * *"  # giờ VN; hết hạn gói + nhắc gia hạn
