@@ -109,11 +109,11 @@ Constitution 1.1.0: đạt mọi MUST (ranh giới module, provider-agnostic, YA
 | R2 | non-blocking | Chưa đo tay NFR-UX-01 / SC-P03 (< 10 phút) | Để lại, đo cùng phiên thử T242 |
 | R3 | non-blocking | Thiếu IT ẩn danh hóa cho U3 (ARCHIVED + DRAFT, 409 `ANONYMIZED`) | **Đã sửa**: `PathDraftApprovalIT.anonymizationRemovesArchivedAndDraftAndBlocksWrites` (xanh). Bản nháp đã xóa → 404; sinh lại và ghi lên bản nháp lọt vào sau → 409 `ANONYMIZED` |
 | R4 | info | `GET /path-drafts` trả 403 cho học viên, `nfr.md:30` ghi 404 | Giữ hành vi (quyết định T042); sửa tài liệu sau |
-| R5 | info | Khóa chống đua ẩn danh hóa chưa có test song song | Không làm |
+| R5 | info | Khóa chống đua ẩn danh hóa chưa có test song song | **Đã sửa** 2026-12-09: `PathDraftApprovalIT.anonymizationWaitsForInFlightDraftAndRemovesIt` — giữ khóa + chèn nháp chưa commit, ẩn danh, khẳng định listener chờ khóa advisory rồi xóa hết (xanh) |
 | R6 | info | Thông báo duyệt luôn ghi "Giáo viên đã…" kể cả khi giáo vụ duyệt | **Đã sửa**: câu trung tính ở in-app + email, `NotificationBell.test.tsx` khớp theo |
-| R7 | info | `regenerate` khóa trước khi kiểm quyền | Không làm (ảnh hưởng không đáng kể) |
+| R7 | info | `regenerate` khóa trước khi kiểm quyền | **Đã sửa** 2026-12-09: `PathDraftService.regenerate` gọi `access.require` trước khóa, `requireNotAnonymized` sau khóa |
 | R8 | info | Văn bản T021/T023/T025 chưa khớp quyết định U2 | Không làm |
-| R9 | info | E2E chưa có bước sửa nháp | Không làm (IT đã phủ) |
+| R9 | info | E2E chưa có bước sửa nháp | **Đã sửa** 2026-12-09: `self-signup-placement.spec.ts` thêm bước học viên chưa thấy nháp trước khi duyệt, giáo viên sửa mục tiêu + lưu, học viên thấy bản đã sửa; Playwright 2/2 |
 
 ## 6. Verdict
 

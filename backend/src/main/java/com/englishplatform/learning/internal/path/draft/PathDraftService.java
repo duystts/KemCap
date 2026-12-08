@@ -153,9 +153,11 @@ public class PathDraftService {
    */
   @Transactional
   public LearningPath regenerate(CurrentUser actor, UUID studentId, boolean replace) {
-    // khóa trước mọi lần đọc học viên: kiểm ẩn danh phải thấy trạng thái mới nhất (F1)
+    // kiểm quyền trước khi khóa: người không có quyền không giữ khóa của học viên (verify R7);
+    // kiểm ẩn danh sau khóa để thấy trạng thái mới nhất (review-U2 F1)
+    access.require(actor, studentId);
     paths.lockStudentPaths(LearningPathRepository.lockKey(studentId));
-    access.requireWrite(actor, studentId);
+    userDirectory.requireNotAnonymized(studentId);
     PlacementDiagnosis diagnosis =
         reader
             .latestCompletedPlacement(studentId)

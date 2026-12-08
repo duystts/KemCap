@@ -188,6 +188,20 @@ async function draftPathFlow(browser: Browser, studentPage: Page, studentName: s
   const row = teacher.locator('tbody tr', { hasText: studentName })
   await row.getByRole('link', { name: 'Có lộ trình chờ duyệt' }).click()
   await teacher.waitForURL(/\/teacher\/students\/[0-9a-f-]{36}\?tab=path$/)
+
+  // trước khi duyệt học viên chưa thấy gì về bản nháp (FR-P10, verify R9)
+  await studentPage.goto('/student/learning-path')
+  await expect(studentPage.getByText('Chưa có lộ trình học tập cá nhân')).toBeVisible()
+  await expect(studentPage.getByText(/bản nháp/i)).toHaveCount(0)
+
+  // sửa bản nháp không cần lý do (FR-P12), lưu xong mới duyệt được
+  const objective = teacher.getByRole('textbox', { name: /^Mục tiêu chủ đề 1\.1$/ })
+  await objective.fill(`Giáo viên chỉnh ${RUN}`)
+  await expect(teacher.getByText('Lưu thay đổi trước khi duyệt.')).toBeVisible()
+  await teacher.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click()
+  await expect(teacher.getByText('Đã lưu bản nháp.')).toBeVisible()
+  await expect(teacher.getByText('Lưu thay đổi trước khi duyệt.')).toBeHidden()
+
   await teacher.getByRole('button', { name: 'Duyệt', exact: true }).click()
   await expect(teacher.getByText(/^Đã duyệt\./).first()).toBeVisible()
   await expect(
@@ -201,4 +215,6 @@ async function draftPathFlow(browser: Browser, studentPage: Page, studentName: s
   await expect(
     studentPage.getByText(/Lập từ kết quả test đầu vào ngày \d{2}\/\d{2}\/\d{4}/).first(),
   ).toBeVisible()
+  // lộ trình học viên thấy là bản giáo viên đã sửa
+  await expect(studentPage.getByText(`Giáo viên chỉnh ${RUN}`)).toBeVisible()
 }

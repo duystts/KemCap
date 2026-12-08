@@ -25,10 +25,16 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * T027 (003 U3): sửa và duyệt bản nháp — sửa không ghi lịch sử, chống sửa chồng bằng version (409),
@@ -338,6 +344,61 @@ class PathDraftApprovalIT extends AssignmentTestSupport {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("ANONYMIZED"));
     assertThat(statusOf(stray.getId())).isEqualTo("DRAFT");
+  }
+
+  // ---- verify --all R5 (review-U2 F1): ẩn danh hóa chờ lần sinh nháp đang giữ khóa commit
+
+  @Test
+  void anonymizationWaitsForInFlightDraftAndRemovesIt() throws Exception {
+    Pair p = pair();
+    String key = LearningPathRepository.lockKey(p.student().id());
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try {
+      // lần sinh nháp "đang chạy": giữ khóa học viên, đã chèn bản nháp nhưng chưa commit
+      Future<UUID> inFlight =
+          pool.submit(
+              () ->
+                  new TransactionTemplate(txManager)
+                      .execute(
+                          tx -> {
+                            paths.lockStudentPaths(key);
+                            UUID id = draft(p.student().id(), sampleSpec()).getId();
+                            locked.countDown();
+                            try {
+                              release.await(20, TimeUnit.SECONDS);
+                            } catch (InterruptedException e) {
+                              Thread.currentThread().interrupt();
+                            }
+                            return id;
+                          }));
+      assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+      anonymize(p.admin(), p.student().id());
+
+      // listener ẩn danh phải đứng chờ khóa tư vấn (advisory) thay vì xóa trước khi bản nháp commit
+      await()
+          .atMost(Duration.ofSeconds(15))
+          .untilAsserted(
+              () ->
+                  assertThat(
+                          supportJdbc.queryForObject(
+                              "select count(*) from pg_locks where locktype = 'advisory'"
+                                  + " and not granted",
+                              Long.class))
+                      .isPositive());
+      release.countDown();
+      UUID draftId = inFlight.get(20, TimeUnit.SECONDS);
+      assertThat(draftId).isNotNull();
+
+      await()
+          .atMost(Duration.ofSeconds(15))
+          .untilAsserted(() -> assertThat(statusCounts(p.student().id())).isEmpty());
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
   }
 
   // ---- hỗ trợ
