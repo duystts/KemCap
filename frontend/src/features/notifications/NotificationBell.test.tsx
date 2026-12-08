@@ -22,7 +22,7 @@ const items = [
     id: 'n-2',
     type: 'LEARNING_PATH_APPROVED',
     title: 'Lộ trình học của bạn đã sẵn sàng',
-    body: 'Giáo viên đã lập lộ trình học từ kết quả test đầu vào của bạn. Bấm để xem.',
+    body: 'Lộ trình học lập từ kết quả test đầu vào của bạn đã được duyệt. Bấm để xem.',
     link: '/student/learning-path',
     readAt: null,
     createdAt: new Date().toISOString(),

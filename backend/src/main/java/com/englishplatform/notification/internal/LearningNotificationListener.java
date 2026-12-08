@@ -334,7 +334,7 @@ class LearningNotificationListener {
         new DispatchService.InApp(
             "LEARNING_PATH_APPROVED",
             "Lộ trình học của bạn đã sẵn sàng",
-            "Giáo viên đã lập lộ trình học từ kết quả test đầu vào của bạn. Bấm để xem.",
+            "Lộ trình học lập từ kết quả test đầu vào của bạn đã được duyệt. Bấm để xem.",
             link,
             student.id()));
   }
