@@ -33,7 +33,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 | U6 Phiếu đánh giá, bài tập, tiến bộ, đánh giá sao (B6, 8–10/11; BE #1, FE #3) | [x] 2026-11-04 (người dùng ủy quyền tự duyệt, sẽ review sau) — BE T091–T100, T117, T119, T120 + mở rộng T125 (N6c, F6, F12 từ U7), chấm lại bài (R6 U5: chốt không cho chấm lại trong MVP) do Claude; FE T101–T103, T122 để #3 | [x] 2026-11-04 (T091–T100, T117, T119, T120 + mở rộng T125; migration V7, V9) | [x] 2026-11-04 **Verified** — PASS_WITH_NOTES (98 unit + 159 IT, smoke đạt), tự duyệt theo ủy quyền; ngoại lệ constitution V ở plan.md Complexity Tracking được leader chấp nhận 2026-11-04; FE xong do leader (T101 PR #14, T102 PR #18, T103 PR #20, T122 PR #19) | build-test-U6.md |
 
 ### Construction (once)
-- [~] 3.6 Build & Test toàn bộ (`verify --all`) — backend đạt 2026-11-04 (build-test-all.md, báo cáo này chưa chạy lại sau khi có FE); k6 (T141) đạt 2026-11-05; Playwright smoke (T142) đạt 10/10 trên `main` 2026-11-08; CI xanh trước khi merge các PR FE; mobile và Lighthouse (T143) đạt phần đo, xem PR #34
+- [x] 3.6 Build & Test toàn bộ (`verify --all`) — 2026-12-08: BE `mvnw verify` 484 unit + 387 IT và FE vitest 469/469, lint/prettier/build sạch trên mã đã merge `main` (xem `specs/003-rule-based-learning-path/aidlc/build-test-all.md`); trước đó backend 2026-11-04, k6 (T141) 2026-11-05, Playwright smoke (T142) 10/10 2026-11-08; mobile/Lighthouse (T143) đạt phần đo (PR #34), phần usability còn trong T143
 - [x] Converge (`/speckit-converge`) — 2026-11-08: thêm Phase 11 (T147–T154), không có CRITICAL
 
 ## Next step

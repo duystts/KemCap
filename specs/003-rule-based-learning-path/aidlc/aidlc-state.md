@@ -32,7 +32,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 
 ### Construction (once)
 - [x] 3.6 Build & Test toàn bộ (`verify --all`) — 2026-12-08 PASS_WITH_NOTES, `aidlc/build-test-all.md`; T047 chuyển đo trên VPS cùng T241
-- [ ] Converge (`/speckit-converge`)
+- [x] Converge (`/speckit-converge`) — 2026-12-09: converged, 18 FR + SC-P01–P05 + edge case đối chiếu code, 0 finding; tasks.md không thêm phase
 
 ## Next step
 

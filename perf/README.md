@@ -62,6 +62,9 @@ docker compose -f docker-compose.perf.yml --profile run run --rm   -e SUMMARY=/p
 docker compose -f docker-compose.perf.yml down -v
 ```
 
+Chạy từ Git Bash trên Windows: đặt `MSYS_NO_PATHCONV=1` trước lệnh `run` có đường dẫn `/perf/...`, nếu không Git Bash
+đổi đường dẫn thành `C:/Program Files/Git/perf/...` và k6 thoát với mã 255 (hoặc chạy từ PowerShell).
+
 Mỗi học viên chỉ làm test đầu vào một lần trong 30 ngày, nên chạy lại phải `down -v` rồi seed lại. `policy_version`
 phải bằng `app.privacy.policy-version` của backend (mặc định `2026-12`). Stack thử tải nâng giới hạn đăng nhập theo
 IP (`APP_RATELIMIT_LOGINPERIP15M`) vì k6 đăng nhập 170 học viên từ một IP; giới hạn thật vẫn là 30 lần/15 phút.

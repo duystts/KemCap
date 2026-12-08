@@ -24,7 +24,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang chờ duyệt · `[x]` đã duyệt 
 | Unit | Plan approved | Implemented | Verified | Verdict |
 |------|---------------|-------------|----------|---------|
 | U1 (B1) | [x] | [x] | [x] | PASS_WITH_NOTES |
-| U2 (B2) | [x] | [x] | [ ] | FAIL (F1) — sửa ở U10 (T215, T219) |
+| U2 (B2) | [x] | [x] | [x] 2026-11-29 (qua verify --all) | FAIL (F1) ban đầu → F1 sửa ở U10 (T215, T219), kiểm lại trong 3.6 build-test-002-all.md; 2026-12-08 BE/FE chạy lại toàn bộ xanh (003 build-test-all.md) |
 | U3 (B2) | [x] | [x] | [x] | PASS_WITH_NOTES |
 | U4 (B2) | [x] | [x] | [x] | PASS_WITH_NOTES (T105, T106 mở) |
 | U5 (B3b) | [x] | [x] 2026-11-26 | [x] 2026-11-27 | PASS_WITH_NOTES (review-B3b.md: F1–F11 sửa, F12–F13 ghi rủi ro); BE 399 unit + 306 IT xanh |
