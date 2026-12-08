@@ -134,6 +134,45 @@ describe('ProgressPage', () => {
     expect(screen.queryByRole('heading', { name: 'Tiến bộ' })).not.toBeInTheDocument()
   })
 
+  it('bảng "Bài kiểm tra": tên bài, ngày nộp, điểm 0–10, nhãn trễ (002 FR-S26)', async () => {
+    mockApi({
+      ...progress,
+      testResults: [
+        {
+          assignmentId: 'asg-2',
+          title: 'Kiểm tra Unit 4',
+          submittedAt: '2026-11-20T03:00:00Z',
+          score10: 7.2,
+          late: true,
+        },
+        {
+          assignmentId: 'asg-1',
+          title: 'Kiểm tra Unit 3',
+          submittedAt: '2026-11-10T03:00:00Z',
+          score10: 10,
+          late: false,
+        },
+      ],
+    })
+    renderPage()
+
+    const table = await screen.findByRole('table', { name: 'Bài kiểm tra' })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText('Kiểm tra Unit 4')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('7,2/10')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Nộp trễ')).toBeInTheDocument()
+    expect(within(rows[0]).getByText(/20\/11\/2026|20 thg 11, 2026/)).toBeInTheDocument()
+    expect(within(rows[1]).getByText('10,0/10')).toBeInTheDocument()
+    expect(within(rows[1]).queryByText('Nộp trễ')).toBeNull()
+  })
+
+  it('chưa có bài kiểm tra đã chấm thì báo trống', async () => {
+    mockApi({ ...progress, testResults: [] })
+    renderPage()
+    expect(await screen.findByText('Chưa có bài kiểm tra nào được chấm xong.')).toBeInTheDocument()
+  })
+
   it('shortDate không đổi múi giờ', () => {
     expect(shortDate('2026-11-02')).toBe('02/11')
   })

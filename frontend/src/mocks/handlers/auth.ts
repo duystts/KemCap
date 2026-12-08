@@ -67,7 +67,17 @@ export const authHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
   http.post(`${API}/auth/accept-invite`, () => new HttpResponse(null, { status: 204 })),
-  http.post(`${API}/auth/forgot-password`, () => new HttpResponse(null, { status: 202 })),
+  http.post(`${API}/auth/forgot-password`, async ({ request }) => {
+    // thử giao diện 429 (002): email có chữ "ratelimit" luôn bị giới hạn tần suất
+    const { email } = (await request.json()) as { email?: string }
+    if (email?.includes('ratelimit')) {
+      return HttpResponse.json(
+        { status: 429, code: 'RATE_LIMITED', detail: 'Bạn thao tác quá nhiều lần' },
+        { status: 429, headers: { 'Retry-After': '120' } },
+      )
+    }
+    return new HttpResponse(null, { status: 202 })
+  }),
   http.post(`${API}/auth/reset-password`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/me`, () =>
     current ? HttpResponse.json(current.me) : problem(401, 'UNAUTHENTICATED', 'Chưa đăng nhập'),

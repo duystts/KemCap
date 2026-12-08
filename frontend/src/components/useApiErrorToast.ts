@@ -23,8 +23,42 @@ export const ERROR_MESSAGES: Record<string, string> = {
   EXCEPTION_OVERLAPS_SESSIONS: 'Ngày nghỉ trùng buổi học đã đặt — hãy hủy các buổi đó trước.',
   FEEDBACK_EXISTS: 'Bạn đã đánh giá buổi học này.',
   FEEDBACK_WINDOW_CLOSED: 'Đã quá 7 ngày nên không đánh giá được nữa.',
+  MEETING_URL_MISSING: 'Giáo viên chưa cài link phòng học. Hãy báo giáo viên hoặc giáo vụ.',
   CONCURRENT_MODIFICATION: 'Dữ liệu vừa được người khác thay đổi, vui lòng tải lại.',
   INTERNAL_ERROR: 'Lỗi hệ thống, vui lòng thử lại sau.',
+  // 002 — tự đăng ký, test thử trình độ, bài kiểm tra
+  RATE_LIMITED: 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.',
+  EMAIL_NOT_VERIFIED: 'Email chưa được xác thực. Hãy mở link trong email chúng tôi đã gửi.',
+  ACCOUNT_DEACTIVATED:
+    'Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để được hỗ trợ.',
+  GUARDIAN_CONSENT_PENDING:
+    'Tài khoản đang chờ trung tâm ghi nhận đồng ý của cha mẹ hoặc người giám hộ.',
+  TOKEN_INVALID: 'Link không hợp lệ, đã hết hạn hoặc đã được dùng. Hãy yêu cầu gửi lại link mới.',
+  SELF_ENROLLMENT_PENDING_EXISTS:
+    'Bạn đã có một gói đang chờ thanh toán. Hãy thanh toán hoặc hủy gói đó trước.',
+  PACKAGE_NOT_OPEN: 'Gói học này hiện không mở cho tự đăng ký.',
+  ENROLLMENT_NOT_CANCELLABLE:
+    'Gói đã có thanh toán hoặc không phải gói bạn tự đăng ký; vui lòng liên hệ giáo vụ để hủy.',
+  ENROLLMENT_TEACHER_REQUIRED: 'Cần phân công giáo viên trước khi ghi nhận thanh toán.',
+  CONSULTATION_OPEN_EXISTS: 'Bạn đã có một yêu cầu tư vấn đang được xử lý.',
+  TEST_INVALID: 'Bài kiểm tra còn lỗi nên chưa xuất bản được. Hãy xem danh sách lỗi.',
+  TEST_NOT_EDITABLE: 'Bài kiểm tra không sửa được ở trạng thái hiện tại.',
+  FILE_TYPE_NOT_ALLOWED: 'Định dạng tệp không được hỗ trợ. Chỉ nhận mp3, m4a, wav hoặc webm.',
+  FILE_TOO_LARGE: 'Tệp vượt quá dung lượng cho phép (20 MB).',
+  PLACEMENT_UNAVAILABLE: 'Hiện chưa có bài test thử trình độ.',
+  RETAKE_NOT_YET: 'Bạn chưa thể làm lại bài test lúc này.',
+  ATTEMPT_CLOSED: 'Lượt làm bài đã nộp hoặc đã hết giờ.',
+  POINTS_OUT_OF_RANGE: 'Điểm nằm ngoài khoảng cho phép của câu hỏi.',
+  PLAY_LIMIT_REACHED: 'Bạn đã nghe hết số lần cho phép.',
+  REVEAL_NOT_ALLOWED: 'Chỉ bài mục đích Dạy học mới được cho xem đáp án.',
+  // Bổ sung 2026-11-25
+  TOPIC_NAME_TAKEN: 'Đã có chủ đề cùng tên (không phân biệt chữ hoa, chữ thường).',
+  TEACHER_MISMATCH:
+    'Học viên đã có giáo viên phụ trách. Mọi gói học dùng chung một giáo viên; muốn đổi, hãy đổi giáo viên ở trang học viên.',
+  // 003 — bản nháp lộ trình
+  PATH_DRAFT_EXISTS: 'Học viên đang có bản nháp lộ trình. Hãy xác nhận nếu muốn thay bản nháp đó.',
+  NO_PLACEMENT_RESULT: 'Học viên chưa có kết quả test đầu vào đã chấm xong.',
+  PATH_DRAFT_EMPTY: 'Bản nháp chưa có chặng nào nên chưa duyệt được.',
 }
 
 export function errorMessage(error: unknown): string {

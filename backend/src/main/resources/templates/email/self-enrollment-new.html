@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${subject}">Đăng ký gói học mới</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <p>Chào <span th:text="${fullName}">bạn</span>,</p>
+  <th:block th:if="${forStudent}">
+    <p>Bạn đã đăng ký gói <strong th:text="${packageName}">gói học</strong>. Gói đang chờ thanh toán.</p>
+    <p><strong>Hướng dẫn thanh toán:</strong></p>
+    <p style="white-space: pre-line;" th:text="${paymentInstructions}">Chuyển khoản…</p>
+    <p>Giáo vụ sẽ kích hoạt gói sau khi nhận thanh toán. Xem lại tại
+      <a th:href="${link}" href="#">trang của bạn</a>.</p>
+  </th:block>
+  <th:block th:unless="${forStudent}">
+    <p>Học viên <strong th:text="${studentName}">học viên</strong> vừa tự đăng ký gói
+      <strong th:text="${packageName}">gói học</strong> (chờ thanh toán).</p>
+    <p th:if="${teacherMissing}">Học viên chưa có giáo viên phụ trách: cần phân công giáo viên trước
+      khi ghi nhận thanh toán.</p>
+    <p>Xem ghi danh tại <a th:href="${link}" href="#">trang ghi danh</a>.</p>
+  </th:block>
+</body>
+</html>

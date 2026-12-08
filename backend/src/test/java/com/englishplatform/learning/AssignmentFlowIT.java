@@ -49,8 +49,8 @@ class AssignmentFlowIT extends LearningFlowSupport {
         put("/api/v1/assignments/" + id + "/submission"), as, "{\"textAnswer\":\"" + text + "\"}");
   }
 
-  private org.springframework.test.web.servlet.ResultActions grade(TestUser as, UUID id, int score)
-      throws Exception {
+  private org.springframework.test.web.servlet.ResultActions grade(
+      TestUser as, UUID id, String score) throws Exception {
     return call(
         post("/api/v1/assignments/" + id + "/grade"),
         as,
@@ -72,24 +72,34 @@ class AssignmentFlowIT extends LearningFlowSupport {
     submit(s.student(), id, "Bản sửa")
         .andExpect(jsonPath("$.submission.textAnswer").value("Bản sửa"));
 
-    grade(s.teacher(), id, 11).andExpect(status().isBadRequest());
-    grade(s.teacher(), id, -1).andExpect(status().isBadRequest());
-    grade(s.teacher(), id, 8)
+    grade(s.teacher(), id, "11").andExpect(status().isBadRequest());
+    grade(s.teacher(), id, "-1").andExpect(status().isBadRequest());
+    // BUG-TCH-001: bước 0,5 trong khoảng 0–10
+    for (String bad : List.of("8.3", "10.5", "-0.5")) {
+      grade(s.teacher(), id, bad)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.errors[0].field").value("score"));
+    }
+    grade(s.teacher(), id, "8.5")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("GRADED"))
-        .andExpect(jsonPath("$.submission.score").value(8));
+        .andExpect(jsonPath("$.submission.score").value(8.5));
 
     assertThat(events.stream(AssignmentSubmitted.class).filter(e -> e.assignmentId().equals(id)))
         .isNotEmpty();
     assertThat(events.stream(AssignmentGraded.class).filter(e -> e.assignmentId().equals(id)))
-        .hasSize(1);
+        .singleElement()
+        .satisfies(e -> assertThat(e.score()).isEqualByComparingTo("8.5"));
 
     // đã chấm: không nộp lại, không chấm lại (MVP)
     submit(s.student(), id, "Bản ba")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE_TRANSITION"));
-    grade(s.teacher(), id, 9).andExpect(status().isConflict());
+    grade(s.teacher(), id, "9").andExpect(status().isConflict());
+    // đọc lại từ DB: vẫn 8.5, không bị làm tròn
     call(get("/api/v1/assignments?studentId=" + s.student().id()), s.student())
+        .andExpect(jsonPath("$[0].submission.score").value(8.5))
         .andExpect(jsonPath("$[0].submission.feedback").value("Cần luyện thêm"))
         .andExpect(jsonPath("$[0].submission.textAnswer").value("Bản sửa"));
   }
@@ -111,7 +121,7 @@ class AssignmentFlowIT extends LearningFlowSupport {
     assertThat(events.stream(AssignmentSubmitted.class).filter(e -> e.assignmentId().equals(id)))
         .extracting(AssignmentSubmitted::teacherId)
         .containsExactly(newTeacher.id());
-    grade(newTeacher, id, 7).andExpect(status().isOk());
+    grade(newTeacher, id, "7").andExpect(status().isOk());
   }
 
   /** R3: bài tập ghép được với buổi học để FE hiện theo từng buổi. */
@@ -176,7 +186,7 @@ class AssignmentFlowIT extends LearningFlowSupport {
   void cannotGradeBeforeSubmission() throws Exception {
     Setup s = setup();
     UUID id = assignment(s, "");
-    grade(s.teacher(), id, 8)
+    grade(s.teacher(), id, "8")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE_TRANSITION"));
   }
@@ -219,8 +229,8 @@ class AssignmentFlowIT extends LearningFlowSupport {
     call(get("/api/v1/assignments"), s.teacher()).andExpect(jsonPath("$.length()").value(1));
 
     submit(s.student(), id, "Bài của tôi").andExpect(status().isOk());
-    grade(otherTeacher, id, 5).andExpect(status().isNotFound());
-    grade(s.student(), id, 5).andExpect(status().isForbidden());
-    grade(s.admin(), id, 5).andExpect(status().isForbidden());
+    grade(otherTeacher, id, "5").andExpect(status().isNotFound());
+    grade(s.student(), id, "5").andExpect(status().isForbidden());
+    grade(s.admin(), id, "5").andExpect(status().isForbidden());
   }
 }

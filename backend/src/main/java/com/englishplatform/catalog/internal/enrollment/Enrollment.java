@@ -1,7 +1,9 @@
 package com.englishplatform.catalog.internal.enrollment;
 
+import com.englishplatform.catalog.EnrollmentSource;
 import com.englishplatform.catalog.EnrollmentStatus;
 import com.englishplatform.catalog.EnrollmentView;
+import com.englishplatform.catalog.internal.course.CoursePackage;
 import com.englishplatform.shared.persistence.BaseEntity;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
@@ -14,6 +16,7 @@ import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,6 +24,10 @@ import java.util.UUID;
  * Ghi danh: bộ đếm buổi + máy trạng thái (data-model.md). {@code sessions_total}, {@code
  * session_minutes}, {@code validity_days}, {@code price_vnd} sao chép từ gói lúc tạo và không đổi
  * khi gói bị sửa giá; {@code price_vnd} không có thao tác sửa sau khi tạo.
+ *
+ * <p>002: {@code teacher_id} trống được khi ghi danh tự đăng ký ({@code source = SELF}) còn chờ
+ * thanh toán và học viên chưa có giáo viên phụ trách (FR-S22); kích hoạt khi chưa có giáo viên bị
+ * chặn ({@code ENROLLMENT_TEACHER_REQUIRED}, FR-S23).
  */
 @Entity
 @Table(name = "enrollment")
@@ -40,8 +47,12 @@ public class Enrollment extends BaseEntity {
   @Column(name = "package_id", nullable = false)
   private UUID packageId;
 
-  @Column(name = "teacher_id", nullable = false)
+  @Column(name = "teacher_id")
   private UUID teacherId;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false)
+  private EnrollmentSource source = EnrollmentSource.ADMIN;
 
   @Column(name = "sessions_total", nullable = false)
   private int sessionsTotal;
@@ -113,6 +124,25 @@ public class Enrollment extends BaseEntity {
     this.priceVnd = priceVnd;
   }
 
+  /**
+   * Học viên tự đăng ký một gói đang mở bán (FR-S22): {@code PENDING_PAYMENT}, nguồn {@code SELF},
+   * số buổi/thời lượng/hạn dùng/giá sao chép từ gói lúc đăng ký. {@code currentTeacherId}: giáo
+   * viên hiện tại của học viên (FR-S32), null nếu chưa có.
+   */
+  public static Enrollment selfEnroll(UUID studentId, CoursePackage pkg, UUID currentTeacherId) {
+    Enrollment e =
+        new Enrollment(
+            studentId,
+            pkg.getId(),
+            currentTeacherId,
+            pkg.getSessionCount(),
+            pkg.getSessionMinutes(),
+            pkg.getValidityDays(),
+            pkg.getPriceVnd());
+    e.source = EnrollmentSource.SELF;
+    return e;
+  }
+
   public int sessionsRemaining() {
     return sessionsTotal - sessionsReserved - sessionsConsumed;
   }
@@ -170,6 +200,9 @@ public class Enrollment extends BaseEntity {
   public void activate(Instant now) {
     if (status != EnrollmentStatus.PENDING_PAYMENT) {
       throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+    }
+    if (teacherId == null) {
+      throw new BusinessException(ErrorCode.ENROLLMENT_TEACHER_REQUIRED);
     }
     status = EnrollmentStatus.ACTIVE;
     activatedAt = now;
@@ -240,14 +273,40 @@ public class Enrollment extends BaseEntity {
     cancelledAt = now;
   }
 
-  public void changeTeacher(UUID newTeacherId) {
+  /**
+   * Học viên tự hủy (FR-S23): chỉ ghi danh tự đăng ký còn chờ thanh toán (chưa có thanh toán nào,
+   * vì thanh toán đầu tiên kích hoạt ghi danh); còn lại {@code ENROLLMENT_NOT_CANCELLABLE}.
+   */
+  public void cancelBySelf(UUID by, Instant now) {
+    if (source != EnrollmentSource.SELF || status != EnrollmentStatus.PENDING_PAYMENT) {
+      throw new BusinessException(ErrorCode.ENROLLMENT_NOT_CANCELLABLE);
+    }
+    status = EnrollmentStatus.CANCELLED;
+    cancelledBy = by;
+    cancelledAt = now;
+  }
+
+  /**
+   * Phân công hoặc đổi giáo viên; trả giáo viên trước đó (null khi phân công lần đầu cho ghi danh
+   * tự đăng ký chưa có giáo viên).
+   */
+  public UUID assignTeacher(UUID newTeacherId) {
     if (status == EnrollmentStatus.CANCELLED) {
       throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
     }
-    if (teacherId.equals(newTeacherId)) {
+    if (newTeacherId == null) {
+      throw BusinessException.validation("teacherId", "Cần chọn giáo viên phụ trách");
+    }
+    if (Objects.equals(teacherId, newTeacherId)) {
       throw BusinessException.validation("teacherId", "Giáo viên mới trùng giáo viên hiện tại");
     }
+    UUID from = teacherId;
     teacherId = newTeacherId;
+    return from;
+  }
+
+  public void changeTeacher(UUID newTeacherId) {
+    assignTeacher(newTeacherId);
   }
 
   public EnrollmentView toView() {
@@ -260,7 +319,8 @@ public class Enrollment extends BaseEntity {
         sessionsConsumed,
         sessionMinutes,
         expiresAt,
-        status);
+        status,
+        source);
   }
 
   private void requireReserved() {
@@ -297,6 +357,10 @@ public class Enrollment extends BaseEntity {
 
   public UUID getTeacherId() {
     return teacherId;
+  }
+
+  public EnrollmentSource getSource() {
+    return source;
   }
 
   public int getSessionsTotal() {

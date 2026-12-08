@@ -4,8 +4,10 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
@@ -13,6 +15,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.core.JacksonException;
 
@@ -22,11 +25,29 @@ class GlobalExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+  /** Detail của {@code RATE_LIMITED} mang số giây chờ; đặt thành header {@code Retry-After}. */
+  static final String RETRY_AFTER_SECONDS = "retryAfterSeconds";
+
+  /**
+   * {@code details()} thành property của Problem Details (vd. {@code issues}, {@code
+   * nextAllowedAt}, {@code existingUserId}); {@code RATE_LIMITED} thêm header {@code Retry-After}.
+   */
   @ExceptionHandler(BusinessException.class)
-  ProblemDetail handleBusiness(BusinessException ex) {
+  ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex) {
     ProblemDetail pd = problem(ex.code(), ex.getMessage(), ex.errors());
     ex.details().forEach(pd::setProperty);
-    return pd;
+    ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.code().status());
+    if (ex.code() == ErrorCode.RATE_LIMITED
+        && ex.details().get(RETRY_AFTER_SECONDS) instanceof Number seconds) {
+      response.header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, seconds.longValue())));
+    }
+    return response.body(pd);
+  }
+
+  /** Tệp tải lên vượt {@code spring.servlet.multipart.max-file-size} (002 R-04). */
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  ProblemDetail handleMaxUpload(MaxUploadSizeExceededException ex) {
+    return problem(ErrorCode.FILE_TOO_LARGE, ErrorCode.FILE_TOO_LARGE.defaultMessage(), List.of());
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

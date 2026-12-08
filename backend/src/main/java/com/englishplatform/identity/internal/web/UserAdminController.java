@@ -1,6 +1,7 @@
 package com.englishplatform.identity.internal.web;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserStatus;
 import com.englishplatform.identity.internal.UserAccount;
 import com.englishplatform.identity.internal.UserAdminService;
@@ -48,7 +49,8 @@ class UserAdminController {
       UserStatus status,
       LocalDate dateOfBirth,
       Instant lastLoginAt,
-      boolean anonymized) {
+      boolean anonymized,
+      SignupSource signupSource) {
 
     static UserDto of(UserAccount u) {
       return new UserDto(
@@ -60,7 +62,8 @@ class UserAdminController {
           u.getStatus(),
           u.getDateOfBirth(),
           u.getLastLoginAt(),
-          u.isAnonymized());
+          u.isAnonymized(),
+          u.getSignupSource());
     }
   }
 
@@ -68,10 +71,7 @@ class UserAdminController {
       @NotBlank @Email @Size(max = 255) String email,
       @NotBlank @Size(max = 150) String fullName,
       @NotNull Role role,
-      @Size(max = 20)
-          @Pattern(
-              regexp = "^$|^(0|\\+84)\\d{9,10}$",
-              message = "Số điện thoại gồm 10–11 chữ số, bắt đầu bằng 0 hoặc +84")
+      @Size(max = 20) @Pattern(regexp = PhoneFormat.REGEX, message = PhoneFormat.MESSAGE)
           String phone,
       LocalDate dateOfBirth) {}
 
@@ -81,8 +81,9 @@ class UserAdminController {
   List<UserDto> list(
       @RequestParam(required = false) Role role,
       @RequestParam(required = false) UserStatus status,
+      @RequestParam(required = false) SignupSource source,
       @RequestParam(required = false) String q) {
-    return service.list(role, status, q).stream().map(UserDto::of).toList();
+    return service.list(role, status, source, q).stream().map(UserDto::of).toList();
   }
 
   @GetMapping("/{id}")

@@ -4,6 +4,7 @@ app:
   providers:
     video: fake
     email: fake
+    storage: fake
   jobs:
     # test tự gọi job; không để job nền chạy chen (ShedLock sẽ bỏ qua lần gọi của test)
     initial-delay: PT1H
@@ -11,6 +12,12 @@ app:
     enrollment-lifecycle-cron: "-"
     enrollment-lifecycle-on-startup: false
     report-overdue-cron: "-"
+    attempt-auto-submit-cron: "-"
+  # rate limit giữ ngưỡng mặc định; ApiTestSupport xóa bộ đếm trước mỗi test. Riêng login theo IP
+  # nới ra: mọi request MockMvc đều từ 127.0.0.1 và một IT có thể đăng nhập hàng chục người dùng
+  # (002 U2; ngưỡng thật kiểm ở AuthServiceLoginRateLimitTest)
+  ratelimit:
+    login-per-ip-15m: 10000
   privacy:
     policy-version: "2026-11"
 

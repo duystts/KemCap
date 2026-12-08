@@ -9,6 +9,12 @@ import com.englishplatform.catalog.internal.course.CoursePackage;
 import com.englishplatform.catalog.internal.course.CourseService;
 import com.englishplatform.catalog.internal.enrollment.EnrollmentService;
 import com.englishplatform.identity.Role;
+import com.englishplatform.learning.internal.path.DiagnosisSnapshot;
+import com.englishplatform.learning.internal.path.LearningPath;
+import com.englishplatform.learning.internal.path.LearningPathRepository;
+import com.englishplatform.learning.internal.path.Milestone;
+import com.englishplatform.learning.internal.path.PathSpec;
+import com.englishplatform.learning.internal.test.authoring.Skill;
 import com.englishplatform.scheduling.internal.availability.AvailabilityRule;
 import com.englishplatform.scheduling.internal.availability.AvailabilityRuleRepository;
 import com.englishplatform.support.ApiTestSupport;
@@ -51,12 +57,19 @@ class AuthorizationMatrixIT extends ApiTestSupport {
 
   private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
+  /**
+   * {@code PROSPECT}: STUDENT {@code ACTIVE} chưa có ghi danh nào (002 R-01). {@code GRADER}:
+   * TEACHER không phụ trách học viên S, được giao chấm ở U5. Với dòng 001 hai actor này mang kỳ
+   * vọng của {@code OTHER_STUDENT}/{@code OTHER_TEACHER} ({@link #mirrorNewActors}).
+   */
   private enum Actor {
     ADMIN,
     TEACHER,
     STUDENT,
     OTHER_TEACHER,
-    OTHER_STUDENT
+    OTHER_STUDENT,
+    PROSPECT,
+    GRADER
   }
 
   private static final Actor A = Actor.ADMIN;
@@ -64,6 +77,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   private static final Actor S = Actor.STUDENT;
   private static final Actor OT = Actor.OTHER_TEACHER;
   private static final Actor OS = Actor.OTHER_STUDENT;
+  private static final Actor P = Actor.PROSPECT;
+  private static final Actor G = Actor.GRADER;
 
   /** {@code allowed} phải trả 2xx (chỉ chạy với GET); {@code denied}: actor → mã mong đợi. */
   private record Row(
@@ -129,6 +144,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   @Autowired EnrollmentApi enrollmentApi;
   @Autowired AvailabilityRuleRepository rules;
   @Autowired JdbcTemplate jdbc;
+  @Autowired LearningPathRepository learningPaths;
   @Autowired PlatformTransactionManager txManager;
 
   @Autowired
@@ -145,8 +161,551 @@ class AuthorizationMatrixIT extends ApiTestSupport {
         .toInstant();
   }
 
-  /** Dựng dữ liệu của cặp TEACHER–STUDENT và khai báo ma trận. */
+  /** Dữ liệu dựng sẵn cho các dòng ma trận; unit 002 thêm trường khi cần. */
+  private record Fixture(
+      UUID t,
+      UUID s,
+      UUID courseId,
+      CoursePackage pkg,
+      UUID enrollment,
+      String path,
+      UUID pathId,
+      UUID goal,
+      UUID dayOff,
+      UUID done,
+      UUID assignment,
+      UUID future,
+      UUID request,
+      UUID notification,
+      String today) {}
+
+  /**
+   * Dựng dữ liệu của cặp TEACHER–STUDENT và khai báo ma trận: {@link #rowsBase} (001) rồi mỗi vùng
+   * 002 một phương thức; mỗi unit chỉ sửa phương thức của mình.
+   */
   private void buildMatrix() throws Exception {
+    Fixture f = buildFixture();
+    rowsBase(f);
+    mirrorNewActors(List.copyOf(rows));
+    rowsIdentity002(f);
+    rowsAuthoring002(f);
+    rowsTopics002(f);
+    rowsAttempt002(f);
+    rowsCatalog002(f);
+    rowsAssignment002(f);
+    rowsSingleTeacher002(f);
+    rowsAudit002(f);
+    rowsPathDraft003(f);
+  }
+
+  /** Dòng 001: actor mới kỳ vọng như actor "người ngoài" cùng vai trò. */
+  private static void mirrorNewActors(List<Row> baseRows) {
+    for (Row row : baseRows) {
+      copyExpectation(row, OS, P);
+      copyExpectation(row, OT, G);
+    }
+  }
+
+  private static void copyExpectation(Row row, Actor from, Actor to) {
+    if (row.allowed().contains(from)) {
+      row.allowed().add(to);
+    }
+    Integer code = row.denied().get(from);
+    if (code != null) {
+      row.denied().put(to, code);
+    }
+  }
+
+  /** U2: đăng ký, xác thực, {@code /me/student-status}, lọc nguồn người dùng. */
+  private void rowsIdentity002(Fixture f) {
+    get("/api/v1/me/student-status").ok(S, OS, P).forbidden(A, T, OT, G);
+    // T244: cờ tiềm năng / đang học cho bộ lọc danh sách học viên của giáo vụ
+    get("/api/v1/students/enrollment-flags").ok(A).forbidden(T, S, OT, OS, P, G);
+    // cùng mapping với dòng 001 GET /users, gọi kèm bộ lọc nguồn mới
+    Row bySource =
+        new Row(
+            HttpMethod.GET,
+            "/api/v1/users",
+            "/api/v1/users?source=SELF&status=PENDING_EMAIL_VERIFICATION",
+            null,
+            EnumSet.noneOf(Actor.class),
+            new EnumMap<>(Actor.class));
+    rows.add(bySource);
+    bySource.ok(A).forbidden(T, S, OT, OS, P, G);
+    // PUT /students/{id}/guardian-consent: giữ dòng 001 (nhánh SELF phủ ở GuardianConsentIT)
+  }
+
+  /**
+   * U3: soạn bài, phiên bản, âm thanh, cài đặt test đầu vào. Bài riêng và tệp âm thanh của T: giáo
+   * vụ và T được; giáo viên khác (OT, G) 404; học viên (S, OS, PROSPECT) 403 ở endpoint soạn bài,
+   * 404 ở phát âm thanh (mọi người đã đăng nhập gọi được, không có quyền thì 404 — NFR-SEC-09).
+   */
+  private void rowsAuthoring002(Fixture f) throws Exception {
+    TestUser teacher = people.get(T);
+    UUID test =
+        UUID.fromString(
+            read(
+                call(
+                        httpPost("/api/v1/tests"),
+                        teacher,
+                        "{\"title\":\"Bài riêng\",\"purpose\":\"TEACHING\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    byte[] mp3 =
+        java.util.Arrays.copyOf("ID3".getBytes(java.nio.charset.StandardCharsets.UTF_8), 64);
+    UUID asset =
+        UUID.fromString(
+            read(
+                mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/v1/test-media")
+                            .file(
+                                new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "a.mp3", "audio/mpeg", mp3))
+                            .header("Authorization", "Bearer " + login(teacher.email())))
+                    .andExpect(status().isCreated()),
+                "$.assetId"));
+    String draft = "{\"title\":\"Bài kiểm tra\",\"cefrBands\":[20,40,60,75,90],\"groups\":[]}";
+
+    get("/api/v1/tests").ok(A, T, OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests", "{\"title\":\"B\",\"purpose\":\"TEACHING\"}")
+        .ok(A, T, OT, G)
+        .forbidden(S, OS, P);
+    get("/api/v1/tests/{id}", test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    get("/api/v1/tests/{id}/draft", test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    putJson("/api/v1/tests/{id}/draft", draft, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/publish", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/unpublish", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/duplicate", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    row(HttpMethod.DELETE, "/api/v1/tests/{id}", null, test)
+        .ok(A, T)
+        .notFound(OT, G)
+        .forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/preview", null, test).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/preview/score", "{\"answers\":[]}", test)
+        .ok(A, T)
+        .notFound(OT, G)
+        .forbidden(S, OS, P);
+    post("/api/v1/test-media", null).ok(A, T, OT, G).forbidden(S, OS, P);
+    get("/api/v1/test-media/{assetId}", asset).ok(A, T).notFound(OT, G, S, OS, P);
+    get("/api/v1/placement/setting").ok(A).forbidden(T, S, OT, OS, P, G);
+    putJson("/api/v1/placement/setting", "{\"testId\":null}").ok(A).forbidden(T, S, OT, OS, P, G);
+  }
+
+  /**
+   * U9: danh mục chủ đề câu hỏi (FR-S29). Giáo vụ và mọi giáo viên đọc (chọn trong trình soạn); chỉ
+   * giáo vụ thêm/sửa; học viên 403.
+   */
+  private void rowsTopics002(Fixture f) {
+    UUID topic = UUID.randomUUID();
+    jdbc.update(
+        "insert into test_topic (id, name, active, created_at, updated_at)"
+            + " values (?, ?, true, now(), now())",
+        topic,
+        "Chủ đề ma trận " + topic);
+    get("/api/v1/test-topics").ok(A, T, OT, G).forbidden(S, OS, P);
+    post("/api/v1/test-topics", "{\"name\":\"X\"}").ok(A).forbidden(T, S, OT, OS, P, G);
+    row(HttpMethod.PATCH, "/api/v1/test-topics/{id}", "{\"active\":true}", topic)
+        .ok(A)
+        .forbidden(T, S, OT, OS, P, G);
+  }
+
+  /**
+   * U5: test đầu vào, lượt làm, chấm (NFR-SEC-01/02, R-16). S có lượt đang mở trên bài công khai
+   * của giáo vụ; G được giao chấm lượt đó; T là giáo viên phụ trách S (xem được, không chấm). Thao
+   * tác làm bài chỉ chủ lượt: vai trò khác 403, học viên khác 404.
+   */
+  private void rowsAttempt002(Fixture f) throws Exception {
+    TestUser admin = people.get(A);
+    TestUser student = people.get(S);
+    UUID test =
+        UUID.fromString(
+            read(
+                call(
+                        httpPost("/api/v1/tests"),
+                        admin,
+                        "{\"title\":\"Đầu vào ma trận\",\"purpose\":\"PLACEMENT\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    byte[] mp3 =
+        java.util.Arrays.copyOf("ID3".getBytes(java.nio.charset.StandardCharsets.UTF_8), 64);
+    UUID asset =
+        UUID.fromString(
+            read(
+                mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/v1/test-media")
+                            .file(
+                                new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "p.mp3", "audio/mpeg", mp3))
+                            .header("Authorization", "Bearer " + login(admin.email())))
+                    .andExpect(status().isCreated()),
+                "$.assetId"));
+    call(
+            httpPut("/api/v1/tests/" + test + "/draft"),
+            admin,
+            com.englishplatform.support.PlacementDrafts.draft(
+                com.englishplatform.support.PlacementDrafts.ensureTopic(jdbc), asset, true, 30))
+        .andExpect(status().isOk());
+    call(httpPost("/api/v1/tests/" + test + "/publish"), admin).andExpect(status().isOk());
+    call(httpPut("/api/v1/placement/setting"), admin, "{\"testId\":\"" + test + "\"}")
+        .andExpect(status().isOk());
+    String opened =
+        call(httpPost("/api/v1/placement/attempts"), student)
+            .andExpect(status().is2xxSuccessful())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID attempt = UUID.fromString(JsonPath.read(opened, "$.id"));
+    UUID question =
+        UUID.fromString(
+            JsonPath.<List<String>>read(opened, "$.paper.groups[*].questions[*].id").getFirst());
+    UUID group =
+        UUID.fromString(JsonPath.<List<String>>read(opened, "$.plays[*].groupId").getFirst());
+    call(
+            httpPut("/api/v1/attempts/" + attempt + "/grader"),
+            admin,
+            "{\"teacherId\":\"" + people.get(G).id() + "\"}")
+        .andExpect(status().isNoContent());
+
+    get("/api/v1/placement").ok(S, OS, P).forbidden(A, T, OT, G);
+    post("/api/v1/placement/attempts", null).ok(S, OS, P).forbidden(A, T, OT, G);
+    get("/api/v1/attempts/{id}", attempt).ok(S, A, G, T).notFound(OT, OS, P);
+    putJson(
+            "/api/v1/attempts/{id}/answers/{questionId}",
+            "{\"textAnswer\":\"x\"}",
+            attempt,
+            question)
+        .ok(S)
+        .notFound(OS, P)
+        .forbidden(A, T, OT, G);
+    post("/api/v1/attempts/{id}/submit", null, attempt)
+        .ok(S)
+        .notFound(OS, P)
+        .forbidden(A, T, OT, G);
+    post("/api/v1/attempts/{id}/groups/{groupId}/play", null, attempt, group)
+        .ok(S)
+        .notFound(OS, P)
+        .forbidden(A, T, OT, G);
+    post("/api/v1/attempts/{id}/audio-issue", null, attempt)
+        .ok(S)
+        .notFound(OS, P)
+        .forbidden(A, T, OT, G);
+    putJson(
+            "/api/v1/attempts/{id}/questions/{questionId}/unknown-words",
+            "{\"words\":[\"teacher\"]}",
+            attempt,
+            question)
+        .ok(S)
+        .notFound(OS, P)
+        .forbidden(A, T, OT, G);
+    get("/api/v1/me/attempts").ok(S, OS, P).forbidden(A, T, OT, G);
+    get("/api/v1/grading/attempts").ok(A, T, OT, G).forbidden(S, OS, P);
+    putJson(
+            "/api/v1/attempts/{id}/grader",
+            "{\"teacherId\":\"" + people.get(G).id() + "\"}",
+            attempt)
+        .ok(A)
+        .forbidden(T, S, OT, OS, P, G);
+    putJson("/api/v1/attempts/{id}/answers/{questionId}/grade", "{\"points\":1}", attempt, question)
+        .ok(A, G)
+        .notFound(T, OT)
+        .forbidden(S, OS, P);
+    post("/api/v1/students/{id}/placement-retake", null, f.s()).ok(A).forbidden(T, S, OT, OS, P, G);
+    // tệp âm thanh của bài đầu vào: người có lượt làm tải được (NFR-SEC-09)
+    get("/api/v1/test-media/{assetId}", asset).ok(A, S).notFound(T, OT, OS, P, G);
+  }
+
+  /**
+   * U7: tư vấn, tự ghi danh, gói mở bán (FR-S21–S24). Endpoint của học viên: S, OS, PROSPECT được;
+   * A, T, OT, G 403; hủy ghi danh của người khác 404. Endpoint giáo vụ: chỉ A. {@code PUT
+   * /packages/{id}} và {@code PUT /enrollments/{id}/teacher} giữ dòng 001.
+   */
+  private void rowsCatalog002(Fixture f) throws Exception {
+    TestUser prospect = people.get(P);
+    UUID consultation =
+        id(
+            call(httpPost("/api/v1/consultation-requests"), prospect, "{\"phone\":\"0901234567\"}")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+
+    get("/api/v1/offerings").ok(S, OS, P).forbidden(A, T, OT, G);
+    get("/api/v1/offerings/payment-instructions").ok(S, OS, P).forbidden(A, T, OT, G);
+    post("/api/v1/me/enrollments", "{\"packageId\":\"" + f.pkg().getId() + "\"}")
+        .ok(S, OS, P)
+        .forbidden(A, T, OT, G);
+    // ghi danh của S (do giáo vụ tạo): học viên khác 404; chính S nhận 409 (phủ ở SelfEnrollmentIT)
+    post("/api/v1/me/enrollments/{id}/cancel", null, f.enrollment())
+        .ok(S)
+        .notFound(OS, P)
+        .forbidden(A, T, OT, G);
+    post("/api/v1/consultation-requests", "{\"phone\":\"0901234567\"}")
+        .ok(S, OS, P)
+        .forbidden(A, T, OT, G);
+    get("/api/v1/me/consultation-requests").ok(S, OS, P).forbidden(A, T, OT, G);
+    get("/api/v1/consultation-requests").ok(A).forbidden(T, S, OT, OS, P, G);
+    // review U7 F3: lọc theo học viên (hồ sơ học viên phía giáo vụ) — vẫn chỉ A
+    Row byStudent =
+        new Row(
+            HttpMethod.GET,
+            "/api/v1/consultation-requests",
+            "/api/v1/consultation-requests?studentId=" + prospect.id(),
+            null,
+            EnumSet.noneOf(Actor.class),
+            new EnumMap<>(Actor.class));
+    rows.add(byStudent);
+    byStudent.ok(A).forbidden(T, S, OT, OS, P, G);
+    row(
+            HttpMethod.PATCH,
+            "/api/v1/consultation-requests/{id}",
+            "{\"status\":\"CONTACTED\"}",
+            consultation)
+        .ok(A)
+        .forbidden(T, S, OT, OS, P, G);
+    // cùng mapping với dòng 001 GET /enrollments, gọi kèm bộ lọc mới
+    Row selfMissing =
+        new Row(
+            HttpMethod.GET,
+            "/api/v1/enrollments",
+            "/api/v1/enrollments?source=SELF&teacherMissing=true",
+            null,
+            EnumSet.noneOf(Actor.class),
+            new EnumMap<>(Actor.class));
+    rows.add(selfMissing);
+    selfMissing.ok(A, T, S, OT, OS, P, G);
+  }
+
+  /**
+   * U8: giao bài kiểm tra trong dạy học (FR-S25). T phụ trách S và giao cho S một bài Dạy học có
+   * nhóm nghe (S chưa bắt đầu). Giao, xem, hủy: A và T; giáo viên khác (OT, G) 404; học viên 403.
+   * Bắt đầu lượt: chỉ S; học viên khác 404; nhân sự 403. Tệp âm thanh: người được giao tải được.
+   */
+  private void rowsAssignment002(Fixture f) throws Exception {
+    TestUser teacher = people.get(T);
+    UUID test =
+        UUID.fromString(
+            read(
+                call(
+                        httpPost("/api/v1/tests"),
+                        teacher,
+                        "{\"title\":\"Bài giao ma trận\",\"purpose\":\"TEACHING\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    byte[] mp3 =
+        java.util.Arrays.copyOf("ID3".getBytes(java.nio.charset.StandardCharsets.UTF_8), 64);
+    UUID asset =
+        UUID.fromString(
+            read(
+                mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/v1/test-media")
+                            .file(
+                                new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "g.mp3", "audio/mpeg", mp3))
+                            .header("Authorization", "Bearer " + login(teacher.email())))
+                    .andExpect(status().isCreated()),
+                "$.assetId"));
+    call(
+            httpPut("/api/v1/tests/" + test + "/draft"),
+            teacher,
+            com.englishplatform.support.PlacementDrafts.draft(
+                com.englishplatform.support.PlacementDrafts.ensureTopic(jdbc), asset, false, 30))
+        .andExpect(status().isOk());
+    call(httpPost("/api/v1/tests/" + test + "/publish"), teacher).andExpect(status().isOk());
+    String assignBody = "{\"testId\":\"" + test + "\",\"studentId\":\"" + f.s() + "\"}";
+    UUID assignment =
+        id(
+            call(httpPost("/api/v1/test-assignments"), teacher, assignBody)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+
+    post("/api/v1/test-assignments", assignBody).ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    // cùng mapping GET /test-assignments, gọi kèm ?studentId= bắt buộc
+    Row byStudent =
+        new Row(
+            HttpMethod.GET,
+            "/api/v1/test-assignments",
+            "/api/v1/test-assignments?studentId=" + f.s(),
+            null,
+            EnumSet.noneOf(Actor.class),
+            new EnumMap<>(Actor.class));
+    rows.add(byStudent);
+    byStudent.ok(A, T).notFound(OT, G).forbidden(S, OS, P);
+    row(HttpMethod.DELETE, "/api/v1/test-assignments/{id}", null, assignment)
+        .ok(A, T)
+        .notFound(OT, G)
+        .forbidden(S, OS, P);
+    post("/api/v1/test-assignments/{id}/attempts", null, assignment)
+        .ok(S)
+        .notFound(OS, P)
+        .forbidden(A, T, OT, G);
+    get("/api/v1/me/test-assignments").ok(S, OS, P).forbidden(A, T, OT, G);
+    // review U8 F5: lần giao chưa có lượt làm không cấp quyền tải âm thanh (chỉ AttemptMediaGrant)
+    get("/api/v1/test-media/{assetId}", asset).ok(A, T).notFound(S, OT, OS, P, G);
+  }
+
+  /** U10: một học viên một giáo viên — đổi giáo viên theo học viên (FR-S32, R-22). */
+  private void rowsSingleTeacher002(Fixture f) {
+    putJson(
+            "/api/v1/students/{id}/teacher",
+            "{\"teacherId\":\"" + people.get(OT).id() + "\",\"reason\":\"x\"}",
+            f.s())
+        .ok(A)
+        .forbidden(T, S, OT, OS, P, G);
+    // BUG-STU-005: học viên xem giáo viên phụ trách của mình; chưa có giáo viên → 404
+    get("/api/v1/me/teacher").ok(S).notFound(OS, P).forbidden(A, T, OT, G);
+  }
+
+  /**
+   * T044 (003 U3, SC-P04, NFR-SEC-01): bản nháp lộ trình — chỉ giáo vụ và giáo viên đang phụ trách;
+   * mọi người khác (kể cả học viên chính chủ) nhận 404, không lộ sự tồn tại. Danh sách nháp dành
+   * cho giáo vụ/giáo viên (giáo viên chỉ thấy học viên mình). Lộ trình đã lưu trữ đọc như lộ trình
+   * đang dùng (học viên chính chủ xem được).
+   */
+  private void rowsPathDraft003(Fixture f) {
+    DiagnosisSnapshot snapshot =
+        new DiagnosisSnapshot(
+            UUID.randomUUID(),
+            clock.instant(),
+            "A2",
+            List.of(),
+            List.of(Skill.SPEAKING),
+            List.of(),
+            List.of(),
+            null,
+            List.of());
+    UUID draft =
+        learningPaths
+            .saveAndFlush(
+                LearningPath.draftFromPlacement(
+                    f.s(),
+                    null,
+                    new PathSpec(
+                        "Nháp",
+                        List.of(
+                            new PathSpec.MilestoneSpec(
+                                null,
+                                "Chặng",
+                                null,
+                                Milestone.Status.PLANNED,
+                                List.of(new PathSpec.TopicSpec(null, "Mục", null))))),
+                    snapshot))
+            .getId();
+    post("/api/v1/students/{studentId}/path-draft", "{\"replace\":false}", f.s())
+        .ok(A, T)
+        .notFound(OT, S, OS, P, G);
+    putJson(
+            "/api/v1/path-drafts/{pathId}",
+            "{\"version\":0,\"spec\":{\"title\":\"X\",\"milestones\":[]}}",
+            draft)
+        .ok(A, T)
+        .notFound(OT, S, OS, P, G);
+    post("/api/v1/path-drafts/{pathId}/approve", "{\"version\":0}", draft)
+        .ok(A, T)
+        .notFound(OT, S, OS, P, G);
+    // DELETE kèm ?version= (khóa ma trận theo mẫu đường dẫn, không gồm query)
+    Row discard = row(HttpMethod.DELETE, "/api/v1/path-drafts/{pathId}", null, draft);
+    rows.remove(discard);
+    rows.add(
+        new Row(
+                discard.method(),
+                discard.template(),
+                discard.path() + "?version=0",
+                null,
+                discard.allowed(),
+                discard.denied())
+            .ok(A, T)
+            .notFound(OT, S, OS, P, G));
+    get("/api/v1/path-drafts").ok(A, T, OT, G).forbidden(S, OS, P);
+    get("/api/v1/students/{studentId}/learning-paths/archived", f.s())
+        .ok(A, T, S)
+        .notFound(OT, OS, P, G);
+  }
+
+  /**
+   * T209 (rà soát Polish): nhánh quyền chưa có dòng riêng ở các unit. (1) Bài thư viện đã xuất bản
+   * của giáo vụ: mọi giáo viên xem và nhân bản được, chỉ giáo vụ soạn (review U3 F2). (2) Lượt làm
+   * bài được giao ({@code ASSIGNMENT}): giáo viên đang phụ trách xem và chấm được, giáo viên khác
+   * và người chấm test đầu vào 404 (FR-S26, Clarifications 2026-11-29); đã bắt đầu lượt thì người
+   * làm tải được âm thanh (review U8 F5).
+   */
+  private void rowsAudit002(Fixture f) throws Exception {
+    TestUser admin = people.get(A);
+    TestUser teacher = people.get(T);
+    TestUser student = people.get(S);
+    UUID library =
+        UUID.fromString(
+            read(
+                call(
+                        httpPost("/api/v1/tests"),
+                        admin,
+                        "{\"title\":\"Thư viện ma trận\",\"purpose\":\"TEACHING\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    byte[] mp3 =
+        java.util.Arrays.copyOf("ID3".getBytes(java.nio.charset.StandardCharsets.UTF_8), 64);
+    UUID asset =
+        UUID.fromString(
+            read(
+                mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/v1/test-media")
+                            .file(
+                                new org.springframework.mock.web.MockMultipartFile(
+                                    "file", "l.mp3", "audio/mpeg", mp3))
+                            .header("Authorization", "Bearer " + login(admin.email())))
+                    .andExpect(status().isCreated()),
+                "$.assetId"));
+    String draft =
+        com.englishplatform.support.PlacementDrafts.draft(
+            com.englishplatform.support.PlacementDrafts.ensureTopic(jdbc), asset, true, 30);
+    call(httpPut("/api/v1/tests/" + library + "/draft"), admin, draft).andExpect(status().isOk());
+    call(httpPost("/api/v1/tests/" + library + "/publish"), admin).andExpect(status().isOk());
+
+    get("/api/v1/tests/{id}", library).ok(A, T, OT, G).forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/duplicate", null, library).ok(A, T, OT, G).forbidden(S, OS, P);
+    putJson("/api/v1/tests/{id}/draft", draft, library)
+        .ok(A)
+        .notFound(T, OT, G)
+        .forbidden(S, OS, P);
+    post("/api/v1/tests/{id}/publish", null, library).ok(A).notFound(T, OT, G).forbidden(S, OS, P);
+
+    UUID assignment =
+        id(
+            call(
+                    httpPost("/api/v1/test-assignments"),
+                    teacher,
+                    "{\"testId\":\"" + library + "\",\"studentId\":\"" + f.s() + "\"}")
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    String opened =
+        call(httpPost("/api/v1/test-assignments/" + assignment + "/attempts"), student)
+            .andExpect(status().is2xxSuccessful())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID attempt = UUID.fromString(JsonPath.read(opened, "$.id"));
+    UUID essay =
+        UUID.fromString(
+            JsonPath.<List<String>>read(
+                    opened, "$.paper.groups[*].questions[?(@.type == 'ESSAY')].id")
+                .getFirst());
+
+    get("/api/v1/attempts/{id}", attempt).ok(S, A, T).notFound(OT, OS, P, G);
+    putJson("/api/v1/attempts/{id}/answers/{questionId}/grade", "{\"points\":1}", attempt, essay)
+        .ok(A, T)
+        .notFound(OT, G)
+        .forbidden(S, OS, P);
+    get("/api/v1/test-media/{assetId}", asset).ok(A, S).notFound(T, OT, OS, P, G);
+  }
+
+  private Fixture buildFixture() throws Exception {
     TestUser admin = user(Role.ADMIN);
     TestUser teacher = user(Role.TEACHER);
     TestUser student = user(Role.STUDENT);
@@ -155,6 +714,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     people.put(S, student);
     people.put(OT, user(Role.TEACHER));
     people.put(OS, user(Role.STUDENT));
+    people.put(P, createProspect());
+    people.put(G, user(Role.TEACHER));
     for (DayOfWeek d : DayOfWeek.values()) {
       rules.save(new AvailabilityRule(teacher.id(), d, LocalTime.of(6, 0), LocalTime.of(22, 0)));
     }
@@ -237,9 +798,41 @@ class AuthorizationMatrixIT extends ApiTestSupport {
                 .getContentAsString());
     UUID notification = awaitNotification(student);
 
-    UUID t = teacher.id();
-    UUID s = student.id();
-    String today = LocalDate.now(VN).toString();
+    return new Fixture(
+        teacher.id(),
+        student.id(),
+        courseId,
+        pkg,
+        enrollment,
+        path,
+        pathId,
+        goal,
+        dayOff,
+        done,
+        assignment,
+        future,
+        request,
+        notification,
+        LocalDate.now(VN).toString());
+  }
+
+  /** Toàn bộ dòng của 001 (không đổi hành vi). */
+  private void rowsBase(Fixture f) {
+    UUID t = f.t();
+    UUID s = f.s();
+    UUID courseId = f.courseId();
+    CoursePackage pkg = f.pkg();
+    UUID enrollment = f.enrollment();
+    String path = f.path();
+    UUID pathId = f.pathId();
+    UUID goal = f.goal();
+    UUID dayOff = f.dayOff();
+    UUID done = f.done();
+    UUID assignment = f.assignment();
+    UUID future = f.future();
+    UUID request = f.request();
+    UUID notification = f.notification();
+    String today = f.today();
 
     // identity
     get("/api/v1/me").ok(A, T, S, OT, OS);
@@ -335,6 +928,13 @@ class AuthorizationMatrixIT extends ApiTestSupport {
         .forbidden(T, S, OT, OS);
     get("/api/v1/teachers/{id}/profile", t).ok(A, T).notFound(OT).forbidden(S, OS);
     putJson("/api/v1/teachers/{id}/profile", "{\"bio\":\"x\"}", t)
+        .ok(A, T)
+        .notFound(OT)
+        .forbidden(S, OS);
+    putJson(
+            "/api/v1/teachers/{id}/meeting-url",
+            "{\"meetingUrl\":\"https://meet.google.com/abc-defg-hij\"}",
+            t)
         .ok(A, T)
         .notFound(OT)
         .forbidden(S, OS);
@@ -440,6 +1040,8 @@ class AuthorizationMatrixIT extends ApiTestSupport {
         .notFound(OT)
         .forbidden(S, OS);
     get("/api/v1/learning-paths/{pathId}/revisions", pathId).ok(A, T).notFound(OT).forbidden(S, OS);
+    // 003 U1: bản nháp lộ trình — học viên (kể cả chính chủ) nhận 404 như người lạ (FR-P10)
+    get("/api/v1/students/{studentId}/path-draft", s).ok(A, T).notFound(OT, S, OS);
     get("/api/v1/session-reports").ok(A, T, OT).forbidden(S, OS);
     get("/api/v1/sessions/{sessionId}/report", done).ok(A, T, S).notFound(OT, OS);
     putJson(
@@ -633,7 +1235,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
   void listsAreScopedToCaller() throws Exception {
     buildMatrix();
     for (String path : List.of("/api/v1/enrollments", "/api/v1/sessions", "/api/v1/assignments")) {
-      for (Actor outsider : List.of(OT, OS)) {
+      for (Actor outsider : List.of(OT, OS, P, G)) {
         String body =
             call(request(HttpMethod.GET, path), people.get(outsider))
                 .andReturn()

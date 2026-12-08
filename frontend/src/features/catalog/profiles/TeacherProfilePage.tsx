@@ -3,7 +3,11 @@ import { useParams } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuth } from '@/app/AuthProvider'
-import { fetchTeacherProfile, updateTeacherProfile } from '@/lib/api/catalog'
+import {
+  fetchTeacherProfile,
+  updateTeacherMeetingUrl,
+  updateTeacherProfile,
+} from '@/lib/api/catalog'
 import { fetchUser } from '@/lib/api/users'
 import { StatusBadge } from '@/components/StatusBadge'
 import AvailabilityEditor from '@/features/scheduling/AvailabilityEditor'
@@ -11,6 +15,22 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
+
+const MEETING_URL_MAX = 500
+
+/** Cùng quy tắc với backend (NFR-SEC-15): rỗng để xóa; ngược lại https://, có host, ≤ 500 ký tự. */
+function meetingUrlError(value: string): string | null {
+  const url = value.trim()
+  if (!url) return null
+  if (url.length > MEETING_URL_MAX) return 'Link tối đa 500 ký tự'
+  if (!url.startsWith('https://')) return 'Link phải bắt đầu bằng https://'
+  try {
+    if (!new URL(url).hostname || /\s/.test(url)) return 'Link không hợp lệ'
+  } catch {
+    return 'Link không hợp lệ'
+  }
+  return null
+}
 
 export default function TeacherProfilePage() {
   const { id: paramId } = useParams<{ id: string }>()
@@ -31,6 +51,8 @@ export default function TeacherProfilePage() {
   const [bio, setBio] = useState('')
   const [specialtiesText, setSpecialtiesText] = useState('')
   const [certificates, setCertificates] = useState('')
+  const [meetingUrl, setMeetingUrl] = useState('')
+  const [meetingUrlInvalid, setMeetingUrlInvalid] = useState<string | null>(null)
 
   // Giáo viên không đọc được /users/{id}: hồ sơ của chính mình lấy từ /me
   const { data: fetchedUser } = useQuery({
@@ -51,6 +73,7 @@ export default function TeacherProfilePage() {
       setBio(profile.bio || '')
       setSpecialtiesText(profile.specialties?.join(', ') || '')
       setCertificates(profile.certificates || '')
+      setMeetingUrl(profile.meetingUrl || '')
     }
   }, [profile])
 
@@ -73,6 +96,22 @@ export default function TeacherProfilePage() {
     },
     onError: (err) => showError(err),
   })
+
+  const meetingUrlMutation = useMutation({
+    mutationFn: (url: string | null) => updateTeacherMeetingUrl(teacherId, url),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['teacher-profile', teacherId], saved)
+      toast.success(saved.meetingUrl ? 'Đã lưu link phòng học.' : 'Đã xóa link phòng học.')
+    },
+    onError: (err) => showError(err),
+  })
+
+  const saveMeetingUrl = () => {
+    const invalid = meetingUrlError(meetingUrl)
+    setMeetingUrlInvalid(invalid)
+    if (invalid) return
+    meetingUrlMutation.mutate(meetingUrl.trim() || null)
+  }
 
   if (isLoading) {
     return <div className="p-12 text-center text-sm text-slate-400">Đang tải hồ sơ giáo viên…</div>
@@ -196,6 +235,72 @@ export default function TeacherProfilePage() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {activeTab === 'profile' && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-bold text-slate-800">Link phòng học</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-slate-500">
+              Link Google Meet, Zoom… dùng cho mọi buổi học. Học viên chỉ thấy link trong khung giờ
+              mở phòng của buổi học.
+            </p>
+            {profile?.meetingUrl?.startsWith('https://') ? (
+              <a
+                href={profile.meetingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-indigo-700 underline break-all"
+              >
+                {profile.meetingUrl}
+              </a>
+            ) : (
+              <p className="text-xs text-slate-400 italic">Chưa cài link phòng học.</p>
+            )}
+            {canEdit && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  saveMeetingUrl()
+                }}
+                className="space-y-2 pt-3 border-t"
+                noValidate
+              >
+                <label htmlFor="meeting-url" className="block text-xs font-semibold text-slate-700">
+                  Link phòng học
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    id="meeting-url"
+                    type="url"
+                    inputMode="url"
+                    maxLength={MEETING_URL_MAX}
+                    placeholder="https://meet.google.com/abc-defg-hij"
+                    value={meetingUrl}
+                    aria-invalid={!!meetingUrlInvalid}
+                    aria-describedby={meetingUrlInvalid ? 'meeting-url-error' : undefined}
+                    onChange={(e) => {
+                      setMeetingUrl(e.target.value)
+                      setMeetingUrlInvalid(null)
+                    }}
+                  />
+                  <Button type="submit" disabled={meetingUrlMutation.isPending}>
+                    {meetingUrlMutation.isPending ? 'Đang lưu…' : 'Lưu link'}
+                  </Button>
+                </div>
+                {meetingUrlInvalid ? (
+                  <p id="meeting-url-error" className="text-xs text-red-600">
+                    {meetingUrlInvalid}
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-400">Để trống rồi lưu để xóa link.</p>
+                )}
+              </form>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Tab 2: Availability Editor */}

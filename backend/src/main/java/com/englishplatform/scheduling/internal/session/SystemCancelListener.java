@@ -1,6 +1,7 @@
 package com.englishplatform.scheduling.internal.session;
 
-import com.englishplatform.catalog.CatalogEvents.TeacherReassigned;
+import com.englishplatform.catalog.CatalogEvents.ReassignedEnrollment;
+import com.englishplatform.catalog.CatalogEvents.StudentTeacherChanged;
 import com.englishplatform.catalog.EnrollmentApi;
 import com.englishplatform.identity.Role;
 import com.englishplatform.identity.StudentAnonymized;
@@ -43,27 +44,30 @@ class SystemCancelListener {
     this.clock = clock;
   }
 
-  /** Đổi giáo viên: buổi tương lai của ghi danh đó với giáo viên cũ. */
+  /**
+   * Đổi giáo viên theo học viên: buổi {@code BOOKED} tương lai của các ghi danh trong lần đổi mà
+   * không dạy bởi giáo viên mới (tức với giáo viên cũ) → hủy hệ thống, trong một giao dịch; rồi
+   * phát đúng một {@link ReassignmentSessionsCancelled} cho cả lần đổi (T243).
+   */
   @ApplicationModuleListener
-  void on(TeacherReassigned event) {
+  void on(StudentTeacherChanged event) {
     Instant now = clock.instant();
-    List<Instant> cancelled =
-        cancel(
-            sessions
-                .findByEnrollmentIdAndStatusAndStartsAtAfter(
-                    event.enrollmentId(), SessionStatus.BOOKED, now)
-                .stream()
-                .filter(s -> s.getTeacherId().equals(event.fromTeacherId()))
-                .toList(),
-            now,
-            CancelCause.TEACHER_REASSIGNED);
+    List<Session> candidates = new ArrayList<>();
+    for (ReassignedEnrollment e : event.enrollments()) {
+      sessions
+          .findByEnrollmentIdAndStatusAndStartsAtAfter(e.enrollmentId(), SessionStatus.BOOKED, now)
+          .stream()
+          .filter(s -> !s.getTeacherId().equals(event.toTeacherId()))
+          .forEach(candidates::add);
+    }
+    List<Instant> cancelled = cancel(candidates, now, CancelCause.TEACHER_REASSIGNED);
     events.publishEvent(
         new ReassignmentSessionsCancelled(
-            event.enrollmentId(),
+            event.changeId(),
             event.studentId(),
             event.fromTeacherId(),
             event.toTeacherId(),
-            event.reassignmentId(),
+            event.enrollments(),
             cancelled));
   }
 

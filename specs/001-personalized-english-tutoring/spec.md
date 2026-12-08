@@ -88,6 +88,11 @@ SC-002, SC-004, SC-005, SC-006 và SC-009 cần dữ liệu vận hành thực t
 - Q: "Mọi học viên" khi chặn ngừng giáo viên (Session 2026-10-18) gồm những ai? → A: Học viên có ghi danh đang dùng hoặc chờ thanh toán, hoặc còn buổi đã đặt. Không gồm học viên đã ẩn danh hóa và gói đã hết hạn, hết buổi không còn buổi đã đặt. *(Claude đề xuất và đã làm; leader chấp nhận 2026-11-05)*
 - Q: Laptop demo tắt qua giờ chạy job hằng ngày thì sao? → A: Job hết hạn gói và nhắc gia hạn chạy bù khi khởi động lại. *(Claude đề xuất và đã làm; leader chấp nhận 2026-11-05)*
 
+### Session 2026-11-25 (sau góp ý của giảng viên ở buổi demo tiến độ)
+
+- Q: Một học viên có thể có nhiều giáo viên theo từng gói không? → A: Không. Mỗi học viên có **một giáo viên phụ trách duy nhất** cho mọi ghi danh chưa hủy, không phân giáo viên theo giá gói, để chất lượng dạy đồng bộ. Ghi danh mới tự nhận giáo viên hiện tại của học viên; đổi giáo viên áp dụng cho học viên (FR-006). Chi tiết ở FR-S32 của feature 002.
+- Q: Phòng học có bắt buộc tích hợp trên website không? → A: Không. Hỗ trợ thêm **link phòng họp ngoài** (Google Meet, Zoom…) do giáo viên tự chọn để giảm chi phí video khi vận hành thật; phòng tích hợp (LiveKit) giữ làm tùy chọn qua cấu hình (FR-012).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Quản lý tập trung học viên, giáo viên và gói học (Priority: P1)
@@ -215,7 +220,7 @@ Sau mỗi buổi, học viên đánh giá buổi học (1–5 sao và nhận xé
 
 - **FR-004**: Giáo vụ MUST tạo, sửa, ngừng kích hoạt (không xóa vĩnh viễn) hồ sơ học viên, giáo viên. Hồ sơ đã ngừng kích hoạt có thể được kích hoạt lại. Ngừng kích hoạt học viên thì các buổi Đã đặt trong tương lai chuyển Hủy hệ thống (không trừ buổi); ngừng kích hoạt giáo viên bị chặn khi giáo viên còn học viên có ghi danh đang dùng hoặc chờ thanh toán, hoặc còn buổi đã đặt trên ghi danh bất kỳ; học viên đã ẩn danh hóa không tính. Ngoại lệ duy nhất cho việc không xóa là ẩn danh hóa theo yêu cầu xóa hợp lệ (FR-031).
 - **FR-005**: Giáo vụ MUST định nghĩa khóa học (chương trình) và gói học (số buổi, thời lượng mỗi buổi, thời hạn sử dụng, giá).
-- **FR-006**: Giáo vụ MUST ghi danh học viên vào gói học và phân công giáo viên phụ trách; có thể đổi giáo viên mà không mất dữ liệu học tập. Khi đổi giáo viên, các buổi Đã đặt trong tương lai với giáo viên cũ chuyển Hủy hệ thống (không trừ buổi, không tính vào tỷ lệ hủy); học viên và cả hai giáo viên được thông báo.
+- **FR-006**: Giáo vụ MUST ghi danh học viên vào gói học và phân công giáo viên phụ trách; có thể đổi giáo viên mà không mất dữ liệu học tập. Mỗi học viên chỉ có **một giáo viên phụ trách** cho mọi ghi danh chưa hủy: ghi danh mới tự nhận giáo viên hiện tại, đổi giáo viên là đổi cho học viên và áp dụng cho mọi ghi danh chưa hủy *(sửa 2026-11-25)*. Khi đổi giáo viên, các buổi Đã đặt trong tương lai với giáo viên cũ chuyển Hủy hệ thống (không trừ buổi, không tính vào tỷ lệ hủy); học viên và cả hai giáo viên được thông báo.
 - **FR-007**: Hệ thống MUST cho phép tìm kiếm và lọc học viên/giáo viên/buổi học theo tên, trạng thái, khóa học, giáo viên và khoảng thời gian.
 
 **Lớp học trực tuyến & đặt lịch (nhu cầu 2, 5)**
@@ -224,7 +229,7 @@ Sau mỗi buổi, học viên đánh giá buổi học (1–5 sao và nhận xé
 - **FR-009**: Học viên MUST đặt buổi học trong các khung giờ trống của giáo viên phụ trách; giáo vụ MUST đặt/đổi/hủy thay cho bất kỳ học viên nào.
 - **FR-010**: Hệ thống MUST ngăn trùng lịch cho cả giáo viên và học viên.
 - **FR-011**: Hệ thống MUST áp dụng chính sách hủy/đổi lịch: hủy trước hạn chót (mặc định 12 giờ, cấu hình qua cấu hình triển khai) không trừ buổi; hủy muộn hoặc vắng không báo thì trừ buổi. Đổi lịch chỉ được phép trước hạn chót; sau hạn chót hệ thống chặn đổi lịch, chỉ cho hủy muộn (có cảnh báo trước là bị trừ buổi).
-- **FR-012**: Mỗi buổi học MUST có lối vào phòng học trực tuyến cho đúng giáo viên và học viên của buổi đó, mở trước giờ học 10 phút và đóng 15 phút sau giờ kết thúc dự kiến. Phòng học được tích hợp trên website, hỗ trợ video, âm thanh, chia sẻ màn hình và chat văn bản trong buổi học.
+- **FR-012**: Mỗi buổi học MUST có lối vào phòng học trực tuyến cho đúng giáo viên và học viên của buổi đó, mở trước giờ học 10 phút và đóng 15 phút sau giờ kết thúc dự kiến. Phòng học dùng một trong hai cách, chọn qua cấu hình triển khai (FR-029): (a) phòng tích hợp trên website, hỗ trợ video, âm thanh, chia sẻ màn hình và chat văn bản; hoặc (b) **link phòng họp ngoài** (Google Meet, Zoom… tùy giáo viên) do giáo viên nhập trong hồ sơ, mở ở thẻ mới. Với cách (b), link chỉ hiện cho đúng hai người của buổi và chỉ trong khung giờ mở phòng; giáo viên chưa nhập link thì nút vào phòng báo "Giáo viên chưa cài link phòng học". *(sửa 2026-11-25)*
 - **FR-013**: Hệ thống MUST gửi nhắc lịch qua email (và thông báo trong hệ thống) 24 giờ và 1 giờ trước buổi học, và thông báo khi có đặt/đổi/hủy lịch.
 - **FR-014**: Hệ thống MUST ghi nhận trạng thái buổi học: Đã đặt, Hoàn thành, Học viên vắng, Hủy muộn, Hủy đúng hạn, Giáo viên vắng/hủy, Gián đoạn, Hủy hệ thống (buổi bị hủy tự động do đổi giáo viên phụ trách, ngừng kích hoạt học viên hoặc ẩn danh hóa — không trừ buổi, không tính vào tỷ lệ hủy). Sau giờ học, giáo viên của buổi đánh dấu kết quả (Hoàn thành, Học viên vắng hoặc Gián đoạn); nếu sau 24 giờ chưa đánh dấu, hệ thống nhắc giáo viên và giáo vụ, giáo vụ được chốt thay. Buổi chưa được chốt kết quả chưa bị trừ khỏi gói. Buổi Gián đoạn không bị trừ trừ khi giáo vụ quyết định tính là buổi đã học (buổi chuyển sang Hoàn thành); nếu giáo vụ chọn xếp bù, buổi giữ trạng thái Gián đoạn và học viên đặt buổi mới.
 

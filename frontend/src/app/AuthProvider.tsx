@@ -4,6 +4,7 @@ import { authApi } from '@/lib/api/auth'
 import {
   CONSENT_REQUIRED_EVENT,
   SESSION_EXPIRED_EVENT,
+  hasSessionHint,
   refreshSession,
   setAccessToken,
 } from '@/lib/api/client'
@@ -24,7 +25,10 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 /** Khôi phục phiên bằng refresh cookie khi tải trang; giữ thông tin /me. */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>('loading')
+  // PUB-001: chưa từng đăng nhập trên trình duyệt này thì khỏi gọi /auth/refresh (chắc chắn 401)
+  const [status, setStatus] = useState<AuthStatus>(() =>
+    hasSessionHint() ? 'loading' : 'anonymous',
+  )
   const [me, setMe] = useState<Me | null>(null)
 
   const loadMe = useCallback(async () => {
@@ -35,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    if (!hasSessionHint()) return
     let cancelled = false
     refreshSession()
       .then((session) => (session && !cancelled ? loadMe() : null))

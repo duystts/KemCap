@@ -93,7 +93,7 @@ describe('SessionFeedbackPrompt', () => {
     wrap(<SessionFeedbackPrompt session={session()} />)
 
     expect(await screen.findByText('Đánh giá của bạn')).toBeInTheDocument()
-    expect(screen.getByLabelText('4 sao')).toBeInTheDocument()
+    expect(screen.getByText('4/5 sao')).toBeInTheDocument()
     expect(screen.getByText('Cô dạy dễ hiểu')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Gửi đánh giá' })).not.toBeInTheDocument()
   })
@@ -103,7 +103,7 @@ describe('SessionFeedbackPrompt', () => {
     wrap(<SessionFeedbackPrompt session={session({ endsAt: hoursAgo(24 * 9) })} />)
 
     expect(await screen.findByText('Đánh giá của bạn')).toBeInTheDocument()
-    expect(screen.getByLabelText('5 sao')).toBeInTheDocument()
+    expect(screen.getByText('5/5 sao')).toBeInTheDocument()
   })
 
   it('ẩn khi quá 7 ngày hoặc buổi chưa hoàn thành', async () => {

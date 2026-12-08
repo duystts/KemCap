@@ -87,6 +87,7 @@ export default function ReceivablesPage() {
               <thead className="bg-slate-50 border-b text-xs uppercase font-semibold text-slate-500">
                 <tr>
                   <th className="py-3 px-4">Học viên</th>
+                  <th className="py-3 px-4">Nguồn</th>
                   <th className="py-3 px-4 text-right">Học phí</th>
                   <th className="py-3 px-4 text-right">Đã thu</th>
                   <th className="py-3 px-4 text-right">Còn nợ</th>
@@ -108,6 +109,9 @@ export default function ReceivablesPage() {
                           Đã hủy
                         </span>
                       )}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-slate-600">
+                      {r.source === 'SELF' ? 'Tự đăng ký' : 'Giáo vụ'}
                     </td>
                     <td className="py-3.5 px-4 text-right">{formatVnd(r.amountDueVnd)}</td>
                     <td className="py-3.5 px-4 text-right">{formatVnd(r.amountPaidVnd)}</td>

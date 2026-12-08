@@ -32,8 +32,8 @@ public interface UserDirectory {
   List<UserView> findAll(Collection<UUID> userIds);
 
   /**
-   * Tìm theo vai trò, trạng thái (tùy chọn) và {@code q} (tên hoặc email, không phân biệt hoa
-   * thường; tùy chọn), sắp xếp theo tên.
+   * Tìm theo vai trò, trạng thái (tùy chọn), nguồn tạo tài khoản (tùy chọn, 002 FR-S06) và {@code
+   * q} (tên hoặc email, không phân biệt hoa thường; tùy chọn), sắp xếp theo tên.
    */
-  List<UserView> search(Role role, UserStatus status, String q);
+  List<UserView> search(Role role, UserStatus status, SignupSource source, String q);
 }

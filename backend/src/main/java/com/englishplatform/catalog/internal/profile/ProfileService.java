@@ -12,6 +12,8 @@ import com.englishplatform.identity.UserView;
 import com.englishplatform.shared.security.CurrentUser;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -89,6 +91,46 @@ public class ProfileService {
     return teacherProfiles.save(profile);
   }
 
+  /**
+   * Đặt hoặc xóa ({@code null}/rỗng) link phòng họp ngoài (R-23). Chỉ giáo vụ hoặc chính giáo viên
+   * đó (giáo viên khác → 404); link phải là {@code https://} có host, tối đa 500 ký tự
+   * (NFR-SEC-15).
+   */
+  @Transactional
+  public TeacherProfile updateMeetingUrl(CurrentUser actor, UUID teacherId, String meetingUrl) {
+    requireAdminOrSelf(actor, teacherId);
+    requireUser(teacherId, Role.TEACHER);
+    String normalized = normalizeMeetingUrl(meetingUrl);
+    TeacherProfile profile =
+        teacherProfiles.findById(teacherId).orElseGet(() -> new TeacherProfile(teacherId));
+    profile.changeMeetingUrl(normalized);
+    return teacherProfiles.save(profile);
+  }
+
+  static final int MEETING_URL_MAX = 500;
+
+  static String normalizeMeetingUrl(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    String url = raw.strip();
+    if (url.length() > MEETING_URL_MAX) {
+      throw BusinessException.validation("meetingUrl", "Link tối đa 500 ký tự");
+    }
+    if (!url.startsWith("https://")) {
+      throw BusinessException.validation("meetingUrl", "Link phải bắt đầu bằng https://");
+    }
+    try {
+      URI uri = new URI(url);
+      if (uri.getHost() == null || uri.getHost().isBlank()) {
+        throw BusinessException.validation("meetingUrl", "Link không hợp lệ");
+      }
+    } catch (URISyntaxException e) {
+      throw BusinessException.validation("meetingUrl", "Link không hợp lệ");
+    }
+    return url;
+  }
+
   @Transactional(readOnly = true)
   public StudentProfile studentProfile(CurrentUser actor, UUID studentId) {
     access.requireCanReadStudent(actor, studentId);
@@ -124,7 +166,7 @@ public class ProfileService {
             ? null
             : new HashSet<>(enrollments.findStudentIdsByTeacher(scopeTeacher, Enrollment.ASSIGNED));
     List<UserView> students =
-        userDirectory.search(Role.STUDENT, status, q).stream()
+        userDirectory.search(Role.STUDENT, status, null, q).stream()
             .filter(u -> allowed == null || (allowed.contains(u.id()) && !u.anonymized()))
             .toList();
     List<UUID> ids = students.stream().map(UserView::id).toList();
@@ -134,7 +176,8 @@ public class ProfileService {
     List<Enrollment> studentEnrollments = enrollments.findByStudentIdIn(ids);
     Map<UUID, Set<UUID>> teachers =
         studentEnrollments.stream()
-            .filter(e -> Enrollment.ASSIGNED.contains(e.getStatus()))
+            // ghi danh tự đăng ký chưa phân công (002) không có giáo viên
+            .filter(e -> Enrollment.ASSIGNED.contains(e.getStatus()) && e.getTeacherId() != null)
             .collect(
                 Collectors.groupingBy(
                     Enrollment::getStudentId,

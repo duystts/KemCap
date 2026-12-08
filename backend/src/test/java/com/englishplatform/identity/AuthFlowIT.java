@@ -12,6 +12,7 @@ import com.englishplatform.identity.internal.PolicyConsent;
 import com.englishplatform.identity.internal.PolicyConsentRepository;
 import com.englishplatform.identity.internal.UserAccount;
 import com.englishplatform.identity.internal.UserAccountRepository;
+import com.englishplatform.shared.ratelimit.RateLimiter;
 import com.englishplatform.support.PostgresContainerConfig;
 import com.englishplatform.support.TestClockConfig;
 import com.englishplatform.support.TestClockConfig.MutableClock;
@@ -28,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -69,10 +71,104 @@ class AuthFlowIT {
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired MutableClock clock;
   @Autowired ApplicationEvents events;
+  @Autowired RateLimiter rateLimiter;
 
   @AfterEach
   void resetClock() {
     clock.reset();
+  }
+
+  /** 002: đăng nhập có giới hạn tần suất; bộ đếm dùng chung cả context. */
+  @BeforeEach
+  void clearRateLimits() {
+    rateLimiter.clear();
+  }
+
+  // ---- 002 U2: tài khoản tự đăng ký chưa ACTIVE (NFR-SEC-04, NFR-SEC-07) ----
+
+  private UserAccount selfAccount(LocalDate dob, boolean verified) {
+    UserAccount user =
+        UserAccount.selfRegistered(
+            email(),
+            "Tự đăng ký",
+            dob,
+            null,
+            "Asia/Ho_Chi_Minh",
+            passwordEncoder.encode(PASSWORD),
+            clock.instant());
+    if (verified) {
+      user.verifyEmail(dob.isAfter(LocalDate.now().minusYears(16)));
+    }
+    users.save(user);
+    consents.save(new PolicyConsent(user.getId(), POLICY, Instant.now()));
+    return user;
+  }
+
+  @Test
+  void pendingEmailVerificationGets403WithoutAnyToken() throws Exception {
+    UserAccount user = selfAccount(LocalDate.of(2000, 1, 1), false);
+    MvcResult result =
+        login(user.getEmail(), PASSWORD)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"))
+            .andExpect(jsonPath("$.accessToken").doesNotExist())
+            .andReturn();
+    assertThat(result.getResponse().getHeader("Set-Cookie")).isNull();
+    assertThat(result.getResponse().getCookie("refresh_token")).isNull();
+  }
+
+  @Test
+  void selfSignupAwaitingGuardianGets403GuardianConsentPending() throws Exception {
+    UserAccount user = selfAccount(LocalDate.now().minusYears(14), true);
+    assertThat(user.getStatus()).isEqualTo(UserStatus.AWAITING_GUARDIAN_CONSENT);
+    MvcResult result =
+        login(user.getEmail(), PASSWORD)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("GUARDIAN_CONSENT_PENDING"))
+            .andReturn();
+    assertThat(result.getResponse().getHeader("Set-Cookie")).isNull();
+  }
+
+  @Test
+  void wrongPasswordOnPendingAccountGetsTheGeneric401() throws Exception {
+    UserAccount pending = selfAccount(LocalDate.of(2000, 1, 1), false);
+    UserAccount awaiting = selfAccount(LocalDate.now().minusYears(14), true);
+    for (UserAccount u : List.of(pending, awaiting)) {
+      login(u.getEmail(), "SaiMatKhau1")
+          .andExpect(status().isUnauthorized())
+          .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+  }
+
+  @Test
+  void eleventhFailedLoginForSameEmailWithin15MinutesIsRateLimited() throws Exception {
+    UserAccount user = activeUser(Role.TEACHER, true);
+    for (int i = 0; i < 10; i++) {
+      login(user.getEmail(), "SaiMatKhau" + i).andExpect(status().isUnauthorized());
+    }
+    login(user.getEmail(), "SaiMatKhau10")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    // đúng mật khẩu cũng bị chặn cho tới khi cửa sổ trôi: không dò tiếp được mật khẩu
+    login(user.getEmail(), PASSWORD).andExpect(status().isTooManyRequests());
+
+    clock.advance(Duration.ofMinutes(15).plusSeconds(1));
+    login(user.getEmail(), PASSWORD).andExpect(status().isOk());
+  }
+
+  @Test
+  void meExposesSignupSource() throws Exception {
+    UserAccount admin = activeUser(Role.ADMIN, true);
+    String token = accessToken(login(admin.getEmail(), PASSWORD).andReturn());
+    mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signupSource").value("ADMIN"));
+
+    UserAccount self = selfAccount(LocalDate.of(2000, 1, 1), true);
+    String selfToken = accessToken(login(self.getEmail(), PASSWORD).andReturn());
+    mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + selfToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signupSource").value("SELF"));
   }
 
   @Test
@@ -88,7 +184,37 @@ class AuthFlowIT {
     UserAccount user = activeUser(Role.TEACHER, true);
     user.setStatus(UserStatus.INACTIVE);
     users.save(user);
-    login(user.getEmail(), PASSWORD).andExpect(status().isUnauthorized());
+    // BUG-CRS-001: đúng mật khẩu → báo rõ tài khoản bị ngừng, không cấp token
+    MvcResult result =
+        login(user.getEmail(), PASSWORD)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("ACCOUNT_DEACTIVATED"))
+            .andExpect(
+                jsonPath("$.detail")
+                    .value(
+                        "Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để"
+                            + " được hỗ trợ."))
+            .andExpect(jsonPath("$.accessToken").doesNotExist())
+            .andReturn();
+    assertThat(result.getResponse().getCookie("refresh_token")).isNull();
+  }
+
+  @Test
+  void wrongPasswordOnDeactivatedAccountGetsTheGeneric401() throws Exception {
+    UserAccount user = activeUser(Role.STUDENT, true);
+    user.setStatus(UserStatus.INACTIVE);
+    users.save(user);
+    // không lộ trạng thái tài khoản cho người không biết mật khẩu
+    login(user.getEmail(), "SaiMatKhau1")
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    // lần sai vẫn được đếm vào giới hạn đăng nhập như cũ
+    for (int i = 0; i < 9; i++) {
+      login(user.getEmail(), "SaiMatKhau" + i).andExpect(status().isUnauthorized());
+    }
+    login(user.getEmail(), PASSWORD)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
   }
 
   @Test
@@ -421,6 +547,22 @@ class AuthFlowIT {
                 .content("{\"phone\":\"0900000000\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.consentRequired").value(false));
+    // BUG-ADM-002: tự sửa hồ sơ cũng kiểm định dạng số điện thoại; chuỗi rỗng = xóa số
+    mvc.perform(
+            patch("/api/v1/me")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"abc-invalid-phone\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[0].field").value("phone"));
+    mvc.perform(
+            patch("/api/v1/me")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.phone").isEmpty());
   }
 
   @Test

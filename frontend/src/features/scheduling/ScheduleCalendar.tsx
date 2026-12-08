@@ -218,7 +218,11 @@ export default function ScheduleCalendar() {
                 footerToolbar={
                   narrow ? { left: 'today', right: 'timeGridDay,dayGridMonth' } : false
                 }
+                // ADM-003: nút lùi/tới dùng chữ thay font icon của FullCalendar (có máy hiện ô vuông)
+                buttonIcons={false}
                 buttonText={{
+                  prev: '‹ Trước',
+                  next: 'Sau ›',
                   today: 'Hôm nay',
                   month: 'Tháng',
                   week: 'Tuần',

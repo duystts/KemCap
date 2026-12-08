@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/app/AuthProvider'
 import { fetchStudents, type StudentSummary } from '@/lib/api/catalog'
+import { fetchPathDrafts } from '@/lib/api/learning'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Input } from '@/components/ui/input'
 
@@ -23,6 +24,15 @@ export default function StudentsListPage() {
         needsConsulting: needsConsultingOnly ? true : undefined,
       }),
   })
+
+  // 003 FR-P17: học viên có bản nháp lộ trình chờ duyệt (giáo vụ: tất cả; giáo viên: học viên mình)
+  const { data: drafts = [] } = useQuery({
+    queryKey: ['path-drafts'],
+    queryFn: fetchPathDrafts,
+    enabled: isAdmin || isTeacher,
+    retry: false,
+  })
+  const pendingDraft = new Set(drafts.map((d) => d.studentId))
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6">
@@ -92,6 +102,14 @@ export default function StudentsListPage() {
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900">{s.fullName}</div>
                         <div className="text-xs text-slate-500">{s.email}</div>
+                        {pendingDraft.has(s.id) && (
+                          <Link
+                            to={`${profileUrl}?tab=path`}
+                            className="mt-1 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 hover:underline"
+                          >
+                            Có lộ trình chờ duyệt
+                          </Link>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         {s.selfReportedLevel ? (

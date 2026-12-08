@@ -1,48 +1,48 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchSlots, slotMinutes, type Slot } from '@/lib/api/scheduling'
+import { addDays, dayLabels, DEFAULT_TIME_ZONE, zonedDateString, zonedDayRange } from './slotDays'
 
 interface SlotPickerProps {
   enrollmentId: string
   selectedSlot: Slot | null
   onSelectSlot: (slot: Slot) => void
+  /** Múi giờ người xem (`me.timezone`); mặc định giờ Việt Nam. */
+  timeZone?: string | null
 }
 
-export default function SlotPicker({ enrollmentId, selectedSlot, onSelectSlot }: SlotPickerProps) {
-  // 14 ngày tới
-  const [selectedDate, setSelectedDate] = useState<string>(() => {
-    const d = new Date()
-    return d.toISOString().slice(0, 10)
-  })
+export default function SlotPicker({
+  enrollmentId,
+  selectedSlot,
+  onSelectSlot,
+  timeZone,
+}: SlotPickerProps) {
+  const tz = timeZone || DEFAULT_TIME_ZONE
+  // 14 ngày tới, chia ngày theo múi giờ người xem (không theo UTC)
+  const [today] = useState(() => zonedDateString(new Date(), tz))
+  const [selectedDate, setSelectedDate] = useState<string>(today)
 
   const dates = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date()
-    d.setDate(d.getDate() + i)
-    return {
-      dateString: d.toISOString().slice(0, 10),
-      dayOfWeek: d.toLocaleDateString('vi-VN', { weekday: 'short' }),
-      dayAndMonth: d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
-      isToday: i === 0,
-    }
+    const dateString = addDays(today, i)
+    return { dateString, ...dayLabels(dateString), isToday: i === 0 }
   })
 
-  // Tính from và to cho ngày đã chọn (theo UTC ngày)
-  const from = `${selectedDate}T00:00:00Z`
-  const to = `${selectedDate}T23:59:59Z`
+  // [00:00, 00:00 hôm sau) của ngày đã chọn theo múi giờ người xem
+  const { from, to } = zonedDayRange(selectedDate, tz)
 
   const {
     data: slots = [],
     isLoading,
     error,
   } = useQuery({
-    queryKey: ['available-slots', enrollmentId, selectedDate],
+    queryKey: ['available-slots', enrollmentId, selectedDate, tz],
     queryFn: () => fetchSlots(enrollmentId, from, to),
     enabled: !!enrollmentId && !!selectedDate,
   })
 
   const formatSlotTime = (isoString: string) => {
     const d = new Date(isoString)
-    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: tz })
   }
 
   return (

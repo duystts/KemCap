@@ -10,10 +10,24 @@
 	}
 
 	handle /api/* {
-		reverse_proxy backend:8080
+		reverse_proxy backend:8080 {
+			# Backend lấy IP thật qua forward-headers-strategy=framework (NFR-SEC-13). Caddy tự ghi đè
+			# X-Forwarded-For/Proto/Host; xóa các header client tự gửi mà Spring cũng đọc để không giả IP được.
+			header_up -Forwarded
+			header_up -X-Forwarded-Prefix
+			header_up -X-Forwarded-Port
+			header_up -X-Real-IP
+		}
 	}
 	handle /actuator/health* {
-		reverse_proxy backend:8080
+		reverse_proxy backend:8080 {
+			# Backend lấy IP thật qua forward-headers-strategy=framework (NFR-SEC-13). Caddy tự ghi đè
+			# X-Forwarded-For/Proto/Host; xóa các header client tự gửi mà Spring cũng đọc để không giả IP được.
+			header_up -Forwarded
+			header_up -X-Forwarded-Prefix
+			header_up -X-Forwarded-Port
+			header_up -X-Real-IP
+		}
 	}
 
 	# file build của Vite có hash trong tên → cache lâu

@@ -22,6 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Dữ liệu catalog demo (chạy sau seed identity): 2 khóa, 2 gói, ghi danh {@code ACTIVE} cho
  * student1–4 (teacher1: 1–2, teacher2: 3–4); student5 chưa ghi danh. Ghi danh được kích hoạt trực
  * tiếp, chưa có thanh toán nên công nợ = học phí. Chạy lại không tạo trùng.
+ *
+ * <p>002 (quickstart §2): hai gói mở bán cho học viên tự đăng ký. DB đã seed trước U7 được mở bán
+ * bù đúng một lần bởi migration {@code V202611191241} (review U7 F10), không mở lại ở mỗi lần khởi
+ * động khi giáo vụ đã đóng mọi gói.
  */
 @Component
 @Profile("demo-seed")
@@ -75,7 +79,9 @@ class CatalogDemoSeed implements ApplicationRunner {
     enroll(user("student2@demo.local"), talkPkg, teacher1, admin);
     enroll(user("student3@demo.local"), ieltsPkg, teacher2, admin);
     enroll(user("student4@demo.local"), talkPkg, teacher2, admin);
-    log.info("Demo seed: 2 khóa, 2 gói, 4 ghi danh ACTIVE");
+    ieltsPkg.setOpenForSelfEnrollment(true);
+    talkPkg.setOpenForSelfEnrollment(true);
+    log.info("Demo seed: 2 khóa, 2 gói (mở bán tự đăng ký), 4 ghi danh ACTIVE");
   }
 
   private void enroll(UserView student, CoursePackage pkg, UserView teacher, UserView admin) {

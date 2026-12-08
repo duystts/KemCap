@@ -9,7 +9,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Ẩn danh hóa (FR-031): xóa đánh giá năng lực, mục tiêu, lộ trình (chặng, chủ đề, lịch sử sửa theo
- * ON DELETE CASCADE) của học viên. Idempotent — xóa lần hai không còn gì để xóa.
+ * ON DELETE CASCADE) của học viên. Idempotent — xóa lần hai không còn gì để xóa. Xóa lộ trình giữ
+ * khóa lộ trình của học viên ({@link LearningPathRepository#lockStudentPaths}) như lúc sinh bản
+ * nháp (003).
  */
 @Component
 class ProfileAnonymizationListener {
@@ -29,6 +31,9 @@ class ProfileAnonymizationListener {
   void on(StudentAnonymized event) {
     assessments.deleteByStudent(event.studentId());
     goals.deleteByStudent(event.studentId());
+    // 003 review-U2 F1: chờ lần sinh bản nháp đang chạy (giữ cùng khóa) commit rồi mới xóa, để
+    // bản nháp vừa sinh không sót lại; lần sinh sau khóa thấy học viên đã ẩn danh và bỏ qua
+    paths.lockStudentPaths(LearningPathRepository.lockKey(event.studentId()));
     paths.deleteByStudent(event.studentId());
   }
 }

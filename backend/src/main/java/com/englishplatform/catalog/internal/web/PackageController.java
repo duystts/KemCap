@@ -25,7 +25,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code /api/v1/packages} — gói học (FR-005). Sửa giá chỉ áp dụng cho ghi danh mới; ghi danh cũ
- * giữ giá đã sao chép.
+ * giữ giá đã sao chép. 002 FR-S24: {@code PUT} nhận/trả {@code openForSelfEnrollment} (bỏ trống =
+ * giữ nguyên); {@code POST} nhận cờ này (bỏ trống = đóng) để tạo và mở bán trong một lần gọi
+ * (review U7 F8).
  */
 @RestController
 @RequestMapping("/api/v1/packages")
@@ -45,7 +47,8 @@ class PackageController {
       int sessionMinutes,
       int validityDays,
       Long priceVnd,
-      CatalogItemStatus status) {
+      CatalogItemStatus status,
+      boolean openForSelfEnrollment) {
 
     /** Giáo viên không cần biết học phí: {@code priceVnd} = null. */
     static PackageDto of(CoursePackage p, boolean showPrice) {
@@ -57,7 +60,8 @@ class PackageController {
           p.getSessionMinutes(),
           p.getValidityDays(),
           showPrice ? p.getPriceVnd() : null,
-          p.getStatus());
+          p.getStatus(),
+          p.isOpenForSelfEnrollment());
     }
   }
 
@@ -67,7 +71,8 @@ class PackageController {
       int sessionCount,
       int sessionMinutes,
       int validityDays,
-      long priceVnd) {}
+      long priceVnd,
+      Boolean openForSelfEnrollment) {}
 
   record UpdatePackageRequest(
       @NotBlank @Size(max = 150) String name,
@@ -75,7 +80,8 @@ class PackageController {
       int sessionMinutes,
       int validityDays,
       long priceVnd,
-      @NotNull CatalogItemStatus status) {}
+      @NotNull CatalogItemStatus status,
+      Boolean openForSelfEnrollment) {}
 
   @GetMapping
   @PreAuthorize("isAuthenticated()")
@@ -96,7 +102,8 @@ class PackageController {
         service.createPackage(
             r.courseId(),
             new CourseService.PackageSpec(
-                r.name(), r.sessionCount(), r.sessionMinutes(), r.validityDays(), r.priceVnd())),
+                r.name(), r.sessionCount(), r.sessionMinutes(), r.validityDays(), r.priceVnd()),
+            Boolean.TRUE.equals(r.openForSelfEnrollment())),
         true);
   }
 
@@ -108,7 +115,8 @@ class PackageController {
             id,
             new CourseService.PackageSpec(
                 r.name(), r.sessionCount(), r.sessionMinutes(), r.validityDays(), r.priceVnd()),
-            r.status()),
+            r.status(),
+            r.openForSelfEnrollment()),
         true);
   }
 }

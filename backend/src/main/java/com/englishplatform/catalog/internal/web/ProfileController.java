@@ -31,12 +31,20 @@ class ProfileController {
     this.service = service;
   }
 
-  record TeacherProfileDto(UUID userId, String bio, List<String> specialties, String certificates) {
+  /**
+   * {@code meetingUrl} (R-23): endpoint hồ sơ chỉ mở cho giáo vụ và chính giáo viên đó, nên chỉ hai
+   * vai này thấy link.
+   */
+  record TeacherProfileDto(
+      UUID userId, String bio, List<String> specialties, String certificates, String meetingUrl) {
     static TeacherProfileDto of(TeacherProfile p) {
       return new TeacherProfileDto(
-          p.getUserId(), p.getBio(), p.getSpecialties(), p.getCertificates());
+          p.getUserId(), p.getBio(), p.getSpecialties(), p.getCertificates(), p.getMeetingUrl());
     }
   }
+
+  /** {@code null} hoặc rỗng để xóa link. */
+  record MeetingUrlRequest(@Size(max = 500) String meetingUrl) {}
 
   record TeacherProfileRequest(
       @Size(max = 5000) String bio,
@@ -92,6 +100,15 @@ class ProfileController {
     return TeacherProfileDto.of(
         service.updateTeacherProfile(
             CurrentUser.require(), id, r.bio(), r.specialties(), r.certificates()));
+  }
+
+  /** Link phòng họp ngoài (R-23): giáo vụ hoặc chính giáo viên; giáo viên khác → 404. */
+  @PutMapping("/teachers/{id}/meeting-url")
+  @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+  TeacherProfileDto updateMeetingUrl(
+      @PathVariable UUID id, @Valid @RequestBody MeetingUrlRequest r) {
+    return TeacherProfileDto.of(
+        service.updateMeetingUrl(CurrentUser.require(), id, r.meetingUrl()));
   }
 
   /** Ghi chú nội bộ ({@code notes}) chỉ admin thấy. */

@@ -25,8 +25,49 @@ public enum ErrorCode {
   EXCEPTION_OVERLAPS_SESSIONS(HttpStatus.CONFLICT, "Ngày nghỉ trùng buổi học đã đặt"),
   FEEDBACK_EXISTS(HttpStatus.CONFLICT, "Bạn đã đánh giá buổi học này"),
   FEEDBACK_WINDOW_CLOSED(HttpStatus.CONFLICT, "Đã quá hạn đánh giá buổi học"),
+  MEETING_URL_MISSING(HttpStatus.CONFLICT, "Giáo viên chưa cài link phòng học"),
   CONCURRENT_MODIFICATION(
-      HttpStatus.CONFLICT, "Dữ liệu vừa được người khác thay đổi, vui lòng tải lại");
+      HttpStatus.CONFLICT, "Dữ liệu vừa được người khác thay đổi, vui lòng tải lại"),
+
+  // 002 — tự đăng ký, test thử trình độ, soạn bài kiểm tra (contracts/rest-api.md, Mã lỗi mới)
+  RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Bạn thao tác quá nhiều lần, vui lòng thử lại sau"),
+  EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "Email chưa được xác thực"),
+  GUARDIAN_CONSENT_PENDING(
+      HttpStatus.FORBIDDEN, "Tài khoản đang chờ đồng ý của cha mẹ/người giám hộ"),
+  ACCOUNT_DEACTIVATED(
+      HttpStatus.FORBIDDEN,
+      "Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để được hỗ trợ."),
+  TOKEN_INVALID(HttpStatus.GONE, "Liên kết không hợp lệ, đã hết hạn hoặc đã được sử dụng"),
+  SELF_ENROLLMENT_PENDING_EXISTS(HttpStatus.CONFLICT, "Bạn đã có một gói đang chờ thanh toán"),
+  PACKAGE_NOT_OPEN(HttpStatus.UNPROCESSABLE_CONTENT, "Gói học không mở cho tự đăng ký"),
+  ENROLLMENT_NOT_CANCELLABLE(
+      HttpStatus.CONFLICT,
+      "Gói đã có thanh toán hoặc không phải gói bạn tự đăng ký; vui lòng liên hệ giáo vụ để hủy"),
+  ENROLLMENT_TEACHER_REQUIRED(
+      HttpStatus.CONFLICT, "Cần phân công giáo viên trước khi ghi nhận thanh toán"),
+  CONSULTATION_OPEN_EXISTS(HttpStatus.CONFLICT, "Bạn đã có một yêu cầu tư vấn đang xử lý"),
+  TEST_INVALID(HttpStatus.UNPROCESSABLE_CONTENT, "Bài kiểm tra còn lỗi, chưa thể xuất bản"),
+  TEST_NOT_EDITABLE(HttpStatus.CONFLICT, "Bài kiểm tra không thể sửa ở trạng thái hiện tại"),
+  FILE_TYPE_NOT_ALLOWED(
+      HttpStatus.UNPROCESSABLE_CONTENT, "Định dạng tệp không được hỗ trợ (mp3, m4a, wav, webm)"),
+  FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "Tệp vượt quá dung lượng cho phép (20 MB)"),
+  PLACEMENT_UNAVAILABLE(HttpStatus.NOT_FOUND, "Hiện chưa có bài test thử trình độ"),
+  RETAKE_NOT_YET(HttpStatus.CONFLICT, "Bạn chưa thể làm lại bài test lúc này"),
+  ATTEMPT_CLOSED(HttpStatus.CONFLICT, "Lượt làm bài đã nộp hoặc đã hết giờ"),
+  POINTS_OUT_OF_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "Điểm nằm ngoài khoảng cho phép"),
+  PLAY_LIMIT_REACHED(HttpStatus.CONFLICT, "Đã hết số lần nghe cho phép"),
+  REVEAL_NOT_ALLOWED(
+      HttpStatus.UNPROCESSABLE_CONTENT, "Chỉ bài mục đích Dạy học mới được cho xem đáp án"),
+  TOPIC_NAME_TAKEN(HttpStatus.CONFLICT, "Đã có chủ đề cùng tên"),
+  TEACHER_MISMATCH(
+      HttpStatus.CONFLICT, "Học viên đã có giáo viên phụ trách khác cho các gói đang học"),
+
+  // 003 — bản nháp lộ trình sinh theo luật (contracts/rest-api.md, Mã lỗi mới)
+  PATH_DRAFT_EXISTS(
+      HttpStatus.CONFLICT, "Học viên đang có bản nháp lộ trình; xác nhận để thay bản nháp"),
+  NO_PLACEMENT_RESULT(
+      HttpStatus.UNPROCESSABLE_CONTENT, "Học viên chưa có kết quả test đầu vào đã chấm xong"),
+  PATH_DRAFT_EMPTY(HttpStatus.UNPROCESSABLE_CONTENT, "Bản nháp chưa có chặng nào, chưa thể duyệt");
 
   private final HttpStatus status;
   private final String defaultMessage;

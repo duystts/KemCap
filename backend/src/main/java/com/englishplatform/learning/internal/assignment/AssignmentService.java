@@ -8,6 +8,7 @@ import com.englishplatform.learning.internal.StudentAccessGuard;
 import com.englishplatform.shared.security.CurrentUser;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -119,12 +120,10 @@ public class AssignmentService {
   }
 
   @Transactional
-  public View grade(CurrentUser actor, UUID assignmentId, int score, String feedback) {
+  public View grade(CurrentUser actor, UUID assignmentId, BigDecimal score, String feedback) {
     Assignment assignment = find(assignmentId);
     guard.requireWrite(actor, assignment.getStudentId());
-    if (score < 0 || score > 10) {
-      throw BusinessException.validation("score", "Điểm từ 0 đến 10");
-    }
+    BigDecimal validScore = AssignmentScore.validate(score);
     Submission submission =
         submissions
             .findByAssignmentId(assignmentId)
@@ -132,8 +131,8 @@ public class AssignmentService {
                 () ->
                     new BusinessException(
                         ErrorCode.INVALID_STATE_TRANSITION, "Học viên chưa nộp bài"));
-    submission.grade(score, feedback, actor.id(), clock.instant());
-    events.publishEvent(new AssignmentGraded(assignmentId, assignment.getStudentId(), score));
+    submission.grade(validScore, feedback, actor.id(), clock.instant());
+    events.publishEvent(new AssignmentGraded(assignmentId, assignment.getStudentId(), validScore));
     return new View(assignment, submission);
   }
 

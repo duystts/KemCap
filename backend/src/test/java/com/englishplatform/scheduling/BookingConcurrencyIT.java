@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.englishplatform.identity.Role;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,11 +58,11 @@ class BookingConcurrencyIT extends SchedulingTestSupport {
   }
 
   @Test
-  void studentCannotHoldOverlappingSessionsWithTwoTeachers() throws Exception {
+  void studentCannotHoldOverlappingSessionsAcrossEnrollments() throws Exception {
     Setup first = setup(5);
-    TestUser otherTeacher = user(Role.TEACHER);
-    availableAllWeek(otherTeacher.id());
-    var secondEnrollment = enroll(first.student().id(), otherTeacher.id(), first.admin().id(), 5);
+    // 002 FR-S32: mọi ghi danh chưa hủy của học viên cùng một giáo viên
+    var secondEnrollment =
+        enroll(first.student().id(), first.teacher().id(), first.admin().id(), 5);
 
     book(first.student(), first.enrollmentId(), at(4, 10, 0)).andExpect(status().isCreated());
     book(first.student(), secondEnrollment, at(4, 10, 30))

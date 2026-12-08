@@ -10,7 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.englishplatform.identity.internal.UserAccount;
 import com.englishplatform.support.ApiTestSupport;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +64,117 @@ class GuardianConsentIT extends ApiTestSupport {
                     + "\",\"acceptedPolicyVersion\":\""
                     + privacy.policyVersion()
                     + "\"}"));
+  }
+
+  // ---- 002 U2: tài khoản tự đăng ký dưới 16 tuổi (FR-S04) ----
+
+  private UserAccount selfAwaitingConsent() {
+    UserAccount account =
+        UserAccount.selfRegistered(
+            uniqueEmail(),
+            "Bé Tự Đăng Ký",
+            LocalDate.now().minusYears(13),
+            null,
+            "Asia/Ho_Chi_Minh",
+            passwordEncoder.encode(PASSWORD),
+            clock.instant());
+    account.verifyEmail(true);
+    return users.save(account);
+  }
+
+  @Test
+  void selfSignupBecomesActiveWithoutInviteAfterGuardianConsent() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    UserAccount student = selfAwaitingConsent();
+    assertThat(student.getStatus()).isEqualTo(UserStatus.AWAITING_GUARDIAN_CONSENT);
+
+    call(put("/api/v1/students/" + student.getId() + "/guardian-consent"), admin, CONSENT)
+        .andExpect(status().isOk());
+
+    assertThat(users.findById(student.getId()).orElseThrow().getStatus())
+        .isEqualTo(UserStatus.ACTIVE);
+    assertThat(invites(student.getId())).isZero();
+    assertThat(
+            events.stream(SelfSignupActivated.class)
+                .filter(e -> e.userId().equals(student.getId())))
+        .singleElement()
+        .satisfies(e -> assertThat(e.viaGuardianConsent()).isTrue());
+    mvc.perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"email\":\"" + student.getEmail() + "\",\"password\":\"" + PASSWORD + "\"}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void adminCreatedStudentKeepsTheInviteFlow() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    UUID studentId = createStudent(admin, LocalDate.now().minusYears(12));
+
+    call(put("/api/v1/students/" + studentId + "/guardian-consent"), admin, CONSENT)
+        .andExpect(status().isOk());
+
+    assertThat(users.findById(studentId).orElseThrow().getStatus()).isEqualTo(UserStatus.INVITED);
+    assertThat(invites(studentId)).isEqualTo(1);
+    assertThat(events.stream(SelfSignupActivated.class).filter(e -> e.userId().equals(studentId)))
+        .isEmpty();
+  }
+
+  /** NFR-PERF-05: mọi giáo vụ có thông báo trong hệ thống ≤ 5 s sau khi người dưới 16 xác thực. */
+  @Test
+  void everyAdminIsNotifiedWhenUnderageSelfSignupVerifiesEmail() throws Exception {
+    // DB test dùng chung còn hàng trăm giáo vụ của IT khác; đo với quy mô thật (vài giáo vụ)
+    jdbc.update(
+        "update user_account set status = 'INACTIVE' where role = 'ADMIN' and status = 'ACTIVE'");
+    user(Role.ADMIN);
+    user(Role.ADMIN);
+    String email = uniqueEmail();
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .with(
+                    r -> {
+                      r.setRemoteAddr("10.7.0.1");
+                      return r;
+                    })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"fullName\":\"Bé Mười Bốn\",\"email\":\""
+                        + email
+                        + "\",\"dateOfBirth\":\""
+                        + LocalDate.now().minusYears(14)
+                        + "\",\"password\":\""
+                        + PASSWORD
+                        + "\",\"acceptedPolicyVersion\":\""
+                        + privacy.policyVersion()
+                        + "\",\"timezone\":\"Asia/Ho_Chi_Minh\"}"))
+        .andExpect(status().isAccepted());
+    String token =
+        events.stream(EmailVerificationRequested.class)
+            .filter(e -> e.email().equals(email))
+            .findFirst()
+            .orElseThrow()
+            .rawToken();
+    mvc.perform(
+            post("/api/v1/auth/verify-email")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + token + "\"}"))
+        .andExpect(jsonPath("$.status").value("AWAITING_GUARDIAN_CONSENT"));
+    UUID studentId = users.findByEmailIgnoreCase(email).orElseThrow().getId();
+    List<UUID> admins =
+        jdbc.queryForList(
+            "select id from user_account where role = 'ADMIN' and status = 'ACTIVE'", UUID.class);
+
+    org.awaitility.Awaitility.await()
+        .atMost(Duration.ofSeconds(5))
+        .untilAsserted(
+            () ->
+                assertThat(
+                        jdbc.queryForList(
+                            "select user_id from notification where about_student_id = ?",
+                            UUID.class,
+                            studentId))
+                    .containsExactlyInAnyOrderElementsOf(admins));
   }
 
   @Test

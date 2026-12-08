@@ -10,7 +10,9 @@ import {
   type Slot,
   type EnrollmentItem,
 } from '@/lib/api/scheduling'
+import MyTeacherCard from './MyTeacherCard'
 import SlotPicker from './SlotPicker'
+import { DEFAULT_TIME_ZONE } from './slotDays'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
@@ -82,6 +84,7 @@ export default function BookSessionPage() {
     },
   })
 
+  const timeZone = me?.timezone || DEFAULT_TIME_ZONE
   const formatSlotDisplay = (slot: Slot) => {
     const start = new Date(slot.startsAt)
     const end = new Date(slot.endsAt)
@@ -90,11 +93,10 @@ export default function BookSessionPage() {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
+      timeZone,
     })
-    const timeStr = `${start.toLocaleTimeString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })} - ${end.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+    const time = { hour: '2-digit', minute: '2-digit', timeZone } as const
+    const timeStr = `${start.toLocaleTimeString('vi-VN', time)} - ${end.toLocaleTimeString('vi-VN', time)}`
     return { dateStr, timeStr }
   }
 
@@ -175,14 +177,16 @@ export default function BookSessionPage() {
             </CardContent>
           </Card>
 
-          {/* Bước 2: Chọn khung giờ trống */}
+          {/* Bước 2: Chọn khung giờ trống; học viên thấy giáo viên phụ trách phía trên lưới giờ */}
           {activeId && (
             <Card>
-              <CardContent className="pt-6">
+              <CardContent className="pt-6 space-y-6">
+                {!isAdmin && <MyTeacherCard />}
                 <SlotPicker
                   enrollmentId={activeId}
                   selectedSlot={selectedSlot}
                   onSelectSlot={(slot) => setSelectedSlot(slot)}
+                  timeZone={timeZone}
                 />
               </CardContent>
             </Card>

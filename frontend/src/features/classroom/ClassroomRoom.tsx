@@ -20,6 +20,7 @@ import {
 } from '@livekit/components-react'
 import { ConnectionState, RoomEvent, Track } from 'livekit-client'
 import { Button } from '@/components/ui/button'
+import ClassroomTile from './ClassroomTile'
 
 function ChatPanel({ onClose }: { onClose: () => void }) {
   const { chatMessages, send, isSending } = useChat()
@@ -126,7 +127,11 @@ function ControlBar({ chatOpen, onToggleChat }: { chatOpen: boolean; onToggleCha
       <button type="button" className="lk-button" aria-pressed={chatOpen} onClick={onToggleChat}>
         Trò chuyện
       </button>
-      <DisconnectButton className="text-red-300!">Rời phòng</DisconnectButton>
+      {/* Chữ đỏ nhạt trên nền tối ~8,7:1; khi rê chuột LiveKit tô nền đỏ tươi (chữ hồng trên đỏ chỉ
+          ~1,7:1) nên đổi sang nền đỏ đậm chữ trắng ~8:1 — đạt WCAG AA (T153) */}
+      <DisconnectButton className="text-red-300! hover:bg-red-800! hover:text-white! active:bg-red-900! active:text-white!">
+        Rời phòng
+      </DisconnectButton>
       <StartAudio label="Bật âm thanh" />
     </div>
   )
@@ -177,7 +182,9 @@ export default function ClassroomRoom() {
               <div className="lk-focus-layout-wrapper h-full">
                 <FocusLayoutContainer>
                   <CarouselLayout tracks={others}>
-                    <ParticipantTile />
+                    <ParticipantTile>
+                      <ClassroomTile />
+                    </ParticipantTile>
                   </CarouselLayout>
                   <FocusLayout trackRef={focusTrack} />
                 </FocusLayoutContainer>
@@ -185,7 +192,9 @@ export default function ClassroomRoom() {
             ) : (
               <div className="lk-grid-layout-wrapper h-full">
                 <GridLayout tracks={tracks}>
-                  <ParticipantTile />
+                  <ParticipantTile>
+                    <ClassroomTile />
+                  </ParticipantTile>
                 </GridLayout>
               </div>
             )}

@@ -43,8 +43,8 @@ class JoinServiceTest {
   @BeforeEach
   void setUp() {
     when(sessions.findById(session.getId())).thenReturn(Optional.of(session));
-    when(video.issueJoin(any(), any(), any(), any(), any()))
-        .thenReturn(new JoinInfo("ws://x", "t", "session-" + session.getId()));
+    when(video.issueJoin(any(), any(), any(), any(), any(), any()))
+        .thenReturn(JoinInfo.embedded("ws://x", "t", "session-" + session.getId()));
   }
 
   @Test
@@ -54,12 +54,26 @@ class JoinServiceTest {
     Instant closes = START.plus(Duration.ofMinutes(45 + 15));
     verify(video)
         .issueJoin(
-            eq(session.getId()), eq(teacher), any(), eq(ParticipantRole.TEACHER), eq(closes));
+            eq(session.getId()),
+            eq(teacher),
+            eq(teacher),
+            any(),
+            eq(ParticipantRole.TEACHER),
+            eq(closes));
     // ghi lần vào đầu bằng update có điều kiện (không tăng @Version — R3 verify U3)
     verify(sessions).markTeacherJoined(session.getId(), clock.instant());
 
     clock.set(closes.minusSeconds(1));
     service.join(user(student, "STUDENT"), session.getId());
+    // adapter nhận giáo viên của buổi để lấy link phòng họp ngoài (R-23)
+    verify(video)
+        .issueJoin(
+            eq(session.getId()),
+            eq(teacher),
+            eq(student),
+            any(),
+            eq(ParticipantRole.STUDENT),
+            eq(closes));
     verify(sessions).markStudentJoined(session.getId(), clock.instant());
     assertThat(session.getVersion()).isZero();
   }

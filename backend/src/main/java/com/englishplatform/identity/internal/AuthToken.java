@@ -17,7 +17,9 @@ public class AuthToken extends BaseEntity {
   public enum Type {
     INVITE,
     PASSWORD_RESET,
-    REFRESH
+    REFRESH,
+    /** 002: xác thực email của tài khoản tự đăng ký, hạn {@code app.auth.email-verify-ttl}. */
+    EMAIL_VERIFY
   }
 
   @Column(name = "user_id", nullable = false)

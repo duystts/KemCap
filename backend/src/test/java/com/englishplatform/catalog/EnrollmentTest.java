@@ -3,6 +3,7 @@ package com.englishplatform.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.englishplatform.catalog.internal.course.CoursePackage;
 import com.englishplatform.catalog.internal.enrollment.Enrollment;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
@@ -133,6 +134,94 @@ class EnrollmentTest {
     assertThat(e.getTeacherId()).isEqualTo(other);
   }
 
+  /** 002 FR-S22: tự đăng ký sao chép giá gói, nguồn SELF, chờ thanh toán, chưa có giáo viên. */
+  @Test
+  void selfEnrollCopiesPackageAndHasNoTeacherWhenStudentHasNone() {
+    CoursePackage pkg = new CoursePackage(UUID.randomUUID(), "Gói 12", 12, 45, 90, 3_000_000L);
+    UUID student = UUID.randomUUID();
+    Enrollment e = Enrollment.selfEnroll(student, pkg, null);
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.PENDING_PAYMENT);
+    assertThat(e.getSource()).isEqualTo(EnrollmentSource.SELF);
+    assertThat(e.getTeacherId()).isNull();
+    assertThat(e.getStudentId()).isEqualTo(student);
+    assertThat(e.getPackageId()).isEqualTo(pkg.getId());
+    assertThat(e.getPriceVnd()).isEqualTo(3_000_000L);
+    assertThat(e.getSessionsTotal()).isEqualTo(12);
+    assertThat(e.getSessionMinutes()).isEqualTo(45);
+    assertThat(e.getValidityDays()).isEqualTo(90);
+    assertThat(e.toView().source()).isEqualTo(EnrollmentSource.SELF);
+    // giá gói đổi sau đó không ảnh hưởng ghi danh
+    pkg.update("Gói 12", 12, 45, 90, 9_000_000L, pkg.getStatus());
+    assertThat(e.getPriceVnd()).isEqualTo(3_000_000L);
+  }
+
+  /** 002 FR-S32 (T237): học viên đã có giáo viên thì ghi danh tự đăng ký nhận giáo viên đó. */
+  @Test
+  void selfEnrollTakesTheCurrentTeacher() {
+    CoursePackage pkg = new CoursePackage(UUID.randomUUID(), "Gói", 8, 60, 60, 1_000_000L);
+    UUID teacher = UUID.randomUUID();
+    assertThat(Enrollment.selfEnroll(UUID.randomUUID(), pkg, teacher).getTeacherId())
+        .isEqualTo(teacher);
+  }
+
+  @Test
+  void adminEnrollmentHasAdminSource() {
+    assertThat(enrollment(2).getSource()).isEqualTo(EnrollmentSource.ADMIN);
+  }
+
+  /** RE §9.5: phân công lần đầu khi chưa có giáo viên không NPE, trả {@code from = null}. */
+  @Test
+  void firstAssignmentReturnsNullPreviousTeacher() {
+    Enrollment e = selfPending();
+    UUID teacher = UUID.randomUUID();
+    assertThat(e.assignTeacher(teacher)).isNull();
+    assertThat(e.getTeacherId()).isEqualTo(teacher);
+    UUID next = UUID.randomUUID();
+    assertThat(e.assignTeacher(next)).isEqualTo(teacher);
+    assertCode(() -> e.assignTeacher(next), ErrorCode.VALIDATION_FAILED);
+    assertCode(() -> e.assignTeacher(null), ErrorCode.VALIDATION_FAILED);
+  }
+
+  /** FR-S23 (M-4): không kích hoạt được khi chưa có giáo viên. */
+  @Test
+  void activationRequiresTeacher() {
+    Enrollment e = selfPending();
+    assertCode(() -> e.activate(NOW), ErrorCode.ENROLLMENT_TEACHER_REQUIRED);
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.PENDING_PAYMENT);
+    e.assignTeacher(UUID.randomUUID());
+    e.activate(NOW);
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+  }
+
+  /** FR-S23: chỉ hủy được ghi danh SELF còn chờ thanh toán. */
+  @Test
+  void cancelBySelfOnlyForPendingSelfEnrollment() {
+    UUID student = UUID.randomUUID();
+    Enrollment pending = selfPending();
+    pending.cancelBySelf(student, NOW);
+    assertThat(pending.getStatus()).isEqualTo(EnrollmentStatus.CANCELLED);
+    assertThat(pending.getCancelledBy()).isEqualTo(student);
+    assertThat(pending.getCancelledAt()).isEqualTo(NOW);
+    assertThat(pending.getCancelReason()).isNull();
+    assertCode(() -> pending.cancelBySelf(student, NOW), ErrorCode.ENROLLMENT_NOT_CANCELLABLE);
+
+    Enrollment paid = selfPending();
+    paid.assignTeacher(UUID.randomUUID());
+    paid.activate(NOW);
+    assertCode(() -> paid.cancelBySelf(student, NOW), ErrorCode.ENROLLMENT_NOT_CANCELLABLE);
+
+    Enrollment byAdmin = enrollment(2);
+    assertCode(() -> byAdmin.cancelBySelf(student, NOW), ErrorCode.ENROLLMENT_NOT_CANCELLABLE);
+    assertThat(byAdmin.getStatus()).isEqualTo(EnrollmentStatus.PENDING_PAYMENT);
+  }
+
+  @Test
+  void cancelledEnrollmentCannotBeAssigned() {
+    Enrollment e = selfPending();
+    e.cancelBySelf(UUID.randomUUID(), NOW);
+    assertCode(() -> e.assignTeacher(UUID.randomUUID()), ErrorCode.INVALID_STATE_TRANSITION);
+  }
+
   /** R7 verify U3: trả lại buổi trên gói đã quá hạn không đưa gói về ACTIVE. */
   @Test
   void unconsumeOnExpiredPackageStaysExpired() {
@@ -154,6 +243,13 @@ class EnrollmentTest {
   private static Enrollment enrollment(int sessions) {
     return new Enrollment(
         UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), sessions, 45, 90, 1_200_000L);
+  }
+
+  private static Enrollment selfPending() {
+    return Enrollment.selfEnroll(
+        UUID.randomUUID(),
+        new CoursePackage(UUID.randomUUID(), "Gói", 6, 45, 90, 1_000_000L),
+        null);
   }
 
   private static Enrollment active(int sessions) {

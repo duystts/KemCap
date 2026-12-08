@@ -49,6 +49,29 @@ const PendingReportsList = lazy(() => import('@/features/learning/report/Pending
 const StudentHomePage = lazy(() => import('@/features/learning/feedback/StudentHomePage'))
 const AssignmentsPage = lazy(() => import('@/features/learning/assignments/AssignmentsPage'))
 
+// 002 — tự đăng ký, test thử trình độ, bài kiểm tra. Mỗi trang là chunk lazy riêng; trình soạn
+// chỉ nằm trong chunk của nó (NFR-PERF-08). Unit sau chỉ thay nội dung tệp trang.
+const RegisterPage = lazy(() => import('@/features/auth/RegisterPage'))
+const RegisterSentPage = lazy(() => import('@/features/auth/RegisterSentPage'))
+const VerifyEmailPage = lazy(() => import('@/features/auth/VerifyEmailPage'))
+const GuardianPendingPage = lazy(() => import('@/features/auth/GuardianPendingPage'))
+const ResendVerificationPage = lazy(() => import('@/features/auth/ResendVerificationPage'))
+const ProspectHome = lazy(() => import('@/features/prospect/ProspectHome'))
+const OfferingsPage = lazy(() => import('@/features/prospect/OfferingsPage'))
+const ConsultationPage = lazy(() => import('@/features/prospect/ConsultationPage'))
+const TestLibraryPage = lazy(() => import('@/features/tests/authoring/TestLibraryPage'))
+const TestEditorPage = lazy(() => import('@/features/tests/authoring/TestEditorPage'))
+const TestPreviewPage = lazy(() => import('@/features/tests/authoring/PreviewPage'))
+const PlacementPage = lazy(() => import('@/features/tests/taking/PlacementPage'))
+const AttemptPage = lazy(() => import('@/features/tests/taking/AttemptPage'))
+const ResultPage = lazy(() => import('@/features/tests/taking/ResultPage'))
+const GradingQueuePage = lazy(() => import('@/features/tests/grading/GradingQueuePage'))
+const GradeAttemptPage = lazy(() => import('@/features/tests/grading/GradeAttemptPage'))
+const MyAssignedTestsPage = lazy(() => import('@/features/tests/assignment/MyAssignedTestsPage'))
+const PlacementSettingPage = lazy(() => import('@/features/admin/placement/PlacementSettingPage'))
+const TopicsPage = lazy(() => import('@/features/admin/tests/TopicsPage'))
+const ConsultationsPage = lazy(() => import('@/features/admin/consultations/ConsultationsPage'))
+
 function page(node: ReactNode) {
   return <Suspense fallback={<div className="p-8 text-sm">Đang tải…</div>}>{node}</Suspense>
 }
@@ -60,6 +83,11 @@ export const router = createBrowserRouter([
   { path: '/forgot-password', element: page(<ForgotPasswordPage />) },
   { path: '/reset-password', element: page(<ResetPasswordPage />) },
   { path: '/policy', element: page(<PolicyPage />) },
+  { path: '/register', element: page(<RegisterPage />) },
+  { path: '/register/sent', element: page(<RegisterSentPage />) },
+  { path: '/verify-email', element: page(<VerifyEmailPage />) },
+  { path: '/guardian-pending', element: page(<GuardianPendingPage />) },
+  { path: '/resend-verification', element: page(<ResendVerificationPage />) },
   {
     element: <RequireRole roles={['ADMIN']} />,
     children: [
@@ -80,6 +108,14 @@ export const router = createBrowserRouter([
           { path: 'billing', element: page(<ReceivablesPage />) },
           { path: 'privacy', element: page(<DataSubjectRequestsPage />) },
           { path: 'privacy/students/:id', element: page(<PersonalDataSummaryPage />) },
+          { path: 'tests', element: page(<TestLibraryPage />) },
+          { path: 'tests/:id/edit', element: page(<TestEditorPage />) },
+          { path: 'tests/:id/preview', element: page(<TestPreviewPage />) },
+          { path: 'test-topics', element: page(<TopicsPage />) },
+          { path: 'placement', element: page(<PlacementSettingPage />) },
+          { path: 'consultations', element: page(<ConsultationsPage />) },
+          { path: 'grading', element: page(<GradingQueuePage />) },
+          { path: 'grading/:attemptId', element: page(<GradeAttemptPage />) },
         ],
       },
     ],
@@ -98,6 +134,11 @@ export const router = createBrowserRouter([
           { path: 'students/:id', element: page(<StudentProfilePage />) },
           { path: 'profile', element: page(<TeacherProfilePage />) },
           { path: 'assignments', element: page(<AssignmentsPage />) },
+          { path: 'tests', element: page(<TestLibraryPage />) },
+          { path: 'tests/:id/edit', element: page(<TestEditorPage />) },
+          { path: 'tests/:id/preview', element: page(<TestPreviewPage />) },
+          { path: 'grading', element: page(<GradingQueuePage />) },
+          { path: 'grading/:attemptId', element: page(<GradeAttemptPage />) },
         ],
       },
     ],
@@ -116,6 +157,13 @@ export const router = createBrowserRouter([
           { path: 'assignments', element: page(<AssignmentsPage />) },
           { path: 'progress', element: page(<ProgressPage />) },
           { path: 'packages', element: page(<StudentPackagesPage />) },
+          { path: 'welcome', element: page(<ProspectHome />) },
+          { path: 'placement', element: page(<PlacementPage />) },
+          { path: 'attempts/:id', element: page(<AttemptPage />) },
+          { path: 'attempts/:id/result', element: page(<ResultPage />) },
+          { path: 'offerings', element: page(<OfferingsPage />) },
+          { path: 'consultation', element: page(<ConsultationPage />) },
+          { path: 'tests', element: page(<MyAssignedTestsPage />) },
         ],
       },
     ],

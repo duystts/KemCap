@@ -1,6 +1,7 @@
 package com.englishplatform.identity.internal;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserStatus;
 import com.englishplatform.identity.UserView;
 import com.englishplatform.shared.persistence.BaseEntity;
@@ -52,6 +53,18 @@ public class UserAccount extends BaseEntity {
   @Column(name = "anonymized_at")
   private Instant anonymizedAt;
 
+  /** 002: tài khoản do giáo vụ tạo hay tự đăng ký (FR-S06). */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "signup_source", nullable = false)
+  private SignupSource signupSource = SignupSource.ADMIN;
+
+  /**
+   * 002: lúc tự đăng ký (lần gần nhất khi đăng ký lại lúc chưa xác thực). Mốc tính tuổi dưới 16 cho
+   * tài khoản tự đăng ký (FR-S04, T251); {@code null} với tài khoản do giáo vụ tạo.
+   */
+  @Column(name = "registered_at")
+  private Instant registeredAt;
+
   /** Request đọc hồ sơ trước lúc ẩn danh hóa không được ghi đè định danh trở lại (FR-031). */
   @Version private long version;
 
@@ -66,8 +79,71 @@ public class UserAccount extends BaseEntity {
     this.status = status;
   }
 
+  /**
+   * Học viên tự đăng ký (002 FR-S01): có mật khẩu ngay, chờ bấm link xác thực email. Đồng ý chính
+   * sách ghi riêng ở {@code policy_consent} trong cùng giao dịch.
+   */
+  public static UserAccount selfRegistered(
+      String email,
+      String fullName,
+      LocalDate dateOfBirth,
+      String phone,
+      String timezone,
+      String passwordHash,
+      Instant registeredAt) {
+    UserAccount user =
+        new UserAccount(
+            email, fullName, Role.STUDENT, dateOfBirth, UserStatus.PENDING_EMAIL_VERIFICATION);
+    user.signupSource = SignupSource.SELF;
+    user.passwordHash = passwordHash;
+    user.registeredAt = registeredAt;
+    user.updateProfile(null, phone == null ? "" : phone, timezone);
+    return user;
+  }
+
+  /** Đăng ký lại khi chưa xác thực: dữ liệu mới thay dữ liệu cũ (002 spec M-5). */
+  public void overwritePendingRegistration(
+      String fullName,
+      LocalDate dateOfBirth,
+      String phone,
+      String passwordHash,
+      Instant registeredAt) {
+    requireStatus(UserStatus.PENDING_EMAIL_VERIFICATION);
+    this.registeredAt = registeredAt;
+    this.fullName = fullName.trim();
+    this.dateOfBirth = dateOfBirth;
+    this.phone = phone == null || phone.isBlank() ? null : phone.trim();
+    this.passwordHash = passwordHash;
+  }
+
+  /** Bấm link xác thực: đủ tuổi thì {@code ACTIVE}, chưa đủ thì chờ đồng ý người giám hộ. */
+  public void verifyEmail(boolean needsGuardianConsent) {
+    requireStatus(UserStatus.PENDING_EMAIL_VERIFICATION);
+    this.status = needsGuardianConsent ? UserStatus.AWAITING_GUARDIAN_CONSENT : UserStatus.ACTIVE;
+  }
+
+  /** Giáo vụ ghi đồng ý cho tài khoản tự đăng ký: dùng mật khẩu đã đặt, không cần lời mời. */
+  public void activateAfterGuardianConsent() {
+    if (signupSource != SignupSource.SELF) {
+      throw new IllegalStateException("Chỉ áp dụng cho tài khoản tự đăng ký");
+    }
+    requireStatus(UserStatus.AWAITING_GUARDIAN_CONSENT);
+    this.status = UserStatus.ACTIVE;
+  }
+
+  private void requireStatus(UserStatus expected) {
+    if (status != expected) {
+      throw new IllegalStateException("Trạng thái " + status + ", cần " + expected);
+    }
+  }
+
   public UserView toView() {
-    return new UserView(getId(), email, fullName, role, status, timezone, isAnonymized());
+    return new UserView(
+        getId(), email, fullName, role, status, timezone, isAnonymized(), signupSource);
+  }
+
+  public Instant getRegisteredAt() {
+    return registeredAt;
   }
 
   /** Tuổi tròn tại ngày {@code now} theo múi giờ Việt Nam; rỗng nếu không có ngày sinh. */
@@ -161,5 +237,9 @@ public class UserAccount extends BaseEntity {
 
   public Instant getAnonymizedAt() {
     return anonymizedAt;
+  }
+
+  public SignupSource getSignupSource() {
+    return signupSource;
   }
 }

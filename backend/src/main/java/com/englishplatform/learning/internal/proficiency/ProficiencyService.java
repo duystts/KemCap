@@ -3,6 +3,7 @@ package com.englishplatform.learning.internal.proficiency;
 import com.englishplatform.catalog.EnrollmentApi;
 import com.englishplatform.catalog.EnrollmentStatus;
 import com.englishplatform.learning.internal.StudentAccessGuard;
+import com.englishplatform.learning.internal.test.delivery.PreliminaryResults;
 import com.englishplatform.shared.security.CurrentUser;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
@@ -28,6 +29,7 @@ public class ProficiencyService {
   private final GoalRepository goals;
   private final StudentAccessGuard guard;
   private final EnrollmentApi enrollmentApi;
+  private final PreliminaryResults preliminaryResults;
   private final Clock clock;
 
   ProficiencyService(
@@ -35,19 +37,25 @@ public class ProficiencyService {
       GoalRepository goals,
       StudentAccessGuard guard,
       EnrollmentApi enrollmentApi,
+      PreliminaryResults preliminaryResults,
       Clock clock) {
     this.assessments = assessments;
     this.goals = goals;
     this.guard = guard;
     this.enrollmentApi = enrollmentApi;
+    this.preliminaryResults = preliminaryResults;
     this.clock = clock;
   }
 
-  /** Hồ sơ hiện tại (bản mới nhất, có thể null), lịch sử, cờ "Cần tư vấn". */
+  /**
+   * Hồ sơ hiện tại (bản mới nhất, có thể null), lịch sử, cờ "Cần tư vấn" và trình độ sơ bộ từ test
+   * đầu vào gần nhất (002 FR-S19, R-06; null khi chưa làm). Bản chính thức vẫn là {@code current}.
+   */
   public record Profile(
       ProficiencyAssessment current,
       List<ProficiencyAssessment> history,
-      boolean needsConsulting) {}
+      boolean needsConsulting,
+      PreliminaryResults.Preliminary preliminary) {}
 
   @Transactional(readOnly = true)
   public List<ProficiencyAssessment> assessments(CurrentUser actor, UUID studentId) {
@@ -86,7 +94,10 @@ public class ProficiencyService {
   public Profile profile(CurrentUser actor, UUID studentId) {
     List<ProficiencyAssessment> history = assessments(actor, studentId);
     return new Profile(
-        history.isEmpty() ? null : history.getFirst(), history, needsConsulting(studentId));
+        history.isEmpty() ? null : history.getFirst(),
+        history,
+        needsConsulting(studentId),
+        preliminaryResults.latest(studentId).orElse(null));
   }
 
   @Transactional(readOnly = true)

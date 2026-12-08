@@ -1,6 +1,7 @@
 package com.englishplatform.identity.internal.web;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserStatus;
 import com.englishplatform.identity.internal.ConsentService;
 import com.englishplatform.identity.internal.UserAccount;
@@ -10,6 +11,7 @@ import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.DateTimeException;
 import java.time.ZoneId;
@@ -48,10 +50,14 @@ class MeController {
       UserStatus status,
       String timezone,
       boolean consentRequired,
-      String currentPolicyVersion) {}
+      String currentPolicyVersion,
+      SignupSource signupSource) {}
 
   record UpdateMeRequest(
-      @Size(max = 150) String fullName, @Size(max = 20) String phone, String timezone) {}
+      @Size(max = 150) String fullName,
+      @Size(max = 20) @Pattern(regexp = PhoneFormat.REGEX, message = PhoneFormat.MESSAGE)
+          String phone,
+      String timezone) {}
 
   record ConsentRequest(@NotBlank String policyVersion) {}
 
@@ -98,6 +104,7 @@ class MeController {
         u.getStatus(),
         u.getTimezone(),
         !consentService.hasConsentedCurrent(u.getId()),
-        consentService.currentPolicyVersion());
+        consentService.currentPolicyVersion(),
+        u.getSignupSource());
   }
 }

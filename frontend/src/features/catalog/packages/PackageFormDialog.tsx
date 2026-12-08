@@ -40,6 +40,7 @@ export default function PackageFormDialog({
   const [sessionCount, setSessionCount] = useState(10)
   const [priceVnd, setPriceVnd] = useState(4500000)
   const [validityDays, setValidityDays] = useState(60)
+  const [openForSelfEnrollment, setOpenForSelfEnrollment] = useState(false)
 
   useEffect(() => {
     if (packageToEdit) {
@@ -49,6 +50,7 @@ export default function PackageFormDialog({
       setSessionCount(packageToEdit.sessionCount)
       setPriceVnd(packageToEdit.priceVnd)
       setValidityDays(packageToEdit.validityDays)
+      setOpenForSelfEnrollment(packageToEdit.openForSelfEnrollment ?? false)
     } else {
       setCourseId(defaultCourseId || courses[0]?.id || '')
       setName('')
@@ -56,29 +58,28 @@ export default function PackageFormDialog({
       setSessionCount(10)
       setPriceVnd(4500000)
       setValidityDays(60)
+      setOpenForSelfEnrollment(false)
     }
   }, [packageToEdit, defaultCourseId, courses, open])
 
   const saveMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      const spec = {
+        name: name.trim(),
+        sessionMinutes,
+        sessionCount: Number(sessionCount),
+        priceVnd: Number(priceVnd),
+        validityDays: Number(validityDays),
+      }
       if (packageToEdit) {
         return updatePackage(packageToEdit.id, {
-          name: name.trim(),
-          sessionMinutes,
-          sessionCount: Number(sessionCount),
-          priceVnd: Number(priceVnd),
-          validityDays: Number(validityDays),
-        })
-      } else {
-        return createPackage({
-          courseId,
-          name: name.trim(),
-          sessionMinutes,
-          sessionCount: Number(sessionCount),
-          priceVnd: Number(priceVnd),
-          validityDays: Number(validityDays),
+          ...spec,
+          status: packageToEdit.status,
+          openForSelfEnrollment,
         })
       }
+      // tạo kèm cờ mở bán trong một lần gọi: không còn gói "đã tạo nhưng chưa mở bán" (review U7 F8)
+      return createPackage({ courseId, ...spec, openForSelfEnrollment })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packages'] })
@@ -214,6 +215,22 @@ export default function PackageFormDialog({
                 required
               />
             </div>
+          </div>
+
+          <div className="flex items-start gap-2">
+            <input
+              id="package-open-self"
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-primary"
+              checked={openForSelfEnrollment}
+              onChange={(e) => setOpenForSelfEnrollment(e.target.checked)}
+            />
+            <label htmlFor="package-open-self" className="text-sm text-slate-700">
+              Mở bán cho tự đăng ký
+              <span className="block text-xs text-slate-500">
+                Học viên tiềm năng thấy gói này ở trang "Gói mở bán" và tự đăng ký được.
+              </span>
+            </label>
           </div>
 
           <div className="pt-4 border-t flex justify-end gap-2">

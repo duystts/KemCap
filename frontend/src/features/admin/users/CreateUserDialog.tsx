@@ -1,15 +1,14 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { createUser, type CreateUserData } from '@/lib/api/users'
+import { Link } from 'react-router'
+import { createUser, existingUserIdFromError, type CreateUserData } from '@/lib/api/users'
 import type { Role } from '@/lib/api/types'
 import { Button } from '@/components/ui/button'
 import { FieldError, Input } from '@/components/ui/input'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
 import { ApiError } from '@/lib/api/client'
-
-// Khớp với @Pattern của CreateUserRequest ở backend
-const PHONE_PATTERN = /^(0|\+84)\d{9,10}$/
+import { normalizePhone, phoneError as checkPhone } from '@/lib/phone'
 
 interface CreateUserDialogProps {
   open: boolean
@@ -26,6 +25,10 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
   const [phone, setPhone] = useState('')
   const [dateOfBirth, setDateOfBirth] = useState('')
   const [emailError, setEmailError] = useState('')
+  /** ADM-002: báo ngay dưới ô số điện thoại khi rời ô hoặc khi bấm tạo. */
+  const [phoneError, setPhoneError] = useState<string | null>(null)
+  /** 002 R-10: email đã có tài khoản (vd. học viên tự đăng ký) → mở hồ sơ hiện có. */
+  const [existingUserId, setExistingUserId] = useState<string | null>(null)
   const emailWrapRef = useRef<HTMLDivElement>(null)
 
   // Tính tuổi
@@ -53,7 +56,14 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
       // Email trùng: báo ngay tại ô email và đưa con trỏ về đó thay vì chỉ hiện toast
       if (err instanceof ApiError && err.code === 'EMAIL_TAKEN') {
         setEmailError('Email này đã được sử dụng trong hệ thống.')
+        setExistingUserId(existingUserIdFromError(err))
         emailWrapRef.current?.querySelector('input')?.focus()
+        return
+      }
+      const phoneFieldError =
+        err instanceof ApiError ? err.errors.find((e) => e.field === 'phone') : undefined
+      if (phoneFieldError) {
+        setPhoneError(phoneFieldError.message)
         return
       }
       showError(err)
@@ -67,6 +77,8 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
     setPhone('')
     setDateOfBirth('')
     setEmailError('')
+    setPhoneError(null)
+    setExistingUserId(null)
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -80,12 +92,12 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
       return
     }
 
-    // Cho phép gõ kèm dấu cách, chấm, gạch để dễ đọc; lưu dạng liền
-    const normalizedPhone = phone.replace(/[\s.-]/g, '')
-    if (normalizedPhone && !PHONE_PATTERN.test(normalizedPhone)) {
-      toast.error('Số điện thoại không hợp lệ. Nhập 10–11 chữ số, bắt đầu bằng 0 hoặc +84.')
+    const invalidPhone = checkPhone(phone)
+    if (invalidPhone) {
+      setPhoneError(invalidPhone)
       return
     }
+    const normalizedPhone = normalizePhone(phone)
 
     createMutation.mutate({
       email: email.trim(),
@@ -154,24 +166,45 @@ export default function CreateUserDialog({ open, onClose }: CreateUserDialogProp
               onChange={(e) => {
                 setEmail(e.target.value)
                 setEmailError('')
+                setExistingUserId(null)
               }}
               aria-invalid={!!emailError}
               required
             />
             <FieldError message={emailError} />
+            {existingUserId && (
+              <Link
+                to={`/admin/students/${existingUserId}`}
+                onClick={onClose}
+                className="mt-1 inline-block text-xs font-semibold text-primary hover:underline"
+              >
+                Mở hồ sơ hiện có
+              </Link>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="create-user-phone"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
                 Số điện thoại
               </label>
               <Input
+                id="create-user-phone"
                 type="tel"
+                inputMode="tel"
                 placeholder="0912345678"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value)
+                  setPhoneError(null)
+                }}
+                onBlur={() => setPhoneError(checkPhone(phone))}
+                aria-invalid={!!phoneError}
               />
+              <FieldError message={phoneError ?? undefined} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">

@@ -7,6 +7,7 @@ import com.englishplatform.shared.security.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -35,7 +36,7 @@ class AssignmentController {
       String textAnswer,
       Instant submittedAt,
       boolean late,
-      Integer score,
+      BigDecimal score,
       String feedback,
       UUID gradedBy,
       Instant gradedAt) {}
@@ -78,7 +79,8 @@ class AssignmentController {
 
   record SubmitRequest(String textAnswer) {}
 
-  record GradeRequest(@NotNull Integer score, @Size(max = 5000) String feedback) {}
+  /** {@code score}: 0–10, bước 0,5 (BUG-TCH-001), kiểm ở service. */
+  record GradeRequest(@NotNull BigDecimal score, @Size(max = 5000) String feedback) {}
 
   @GetMapping
   @PreAuthorize("isAuthenticated()")

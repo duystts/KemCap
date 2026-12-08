@@ -139,6 +139,7 @@ describe('scheduling api client', () => {
 
   it('joinClassroom requests room token from join endpoint', async () => {
     const joinInfo = {
+      kind: 'EMBEDDED',
       roomName: 'room-1',
       token: 'jwt-123',
       serverUrl: 'http://localhost:7880',
@@ -146,6 +147,7 @@ describe('scheduling api client', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json(200, joinInfo))
 
     const result = await joinClassroom('sess-1')
+    expect(result.kind).toBe('EMBEDDED')
     expect(result.token).toBe('jwt-123')
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/sessions/sess-1/join'),

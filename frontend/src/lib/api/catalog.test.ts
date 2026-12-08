@@ -6,7 +6,8 @@ import {
   createPackage,
   fetchStudents,
   createEnrollment,
-  changeTeacher,
+  changeStudentTeacher,
+  currentTeacherId,
   extendEnrollment,
 } from './catalog'
 
@@ -97,18 +98,30 @@ describe('catalog API client', () => {
     )
   })
 
-  it('changeTeacher sends PUT with teacherId and reason', async () => {
+  it('changeStudentTeacher sends PUT /students/{id}/teacher with teacherId and reason', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json(200, { id: 'e-1', teacherId: 't-2' }))
-    await changeTeacher('e-1', { teacherId: 't-2', reason: 'GV bận lịch dài hạn' })
+      .mockResolvedValueOnce(json(200, { studentId: 's-1', teacherId: 't-2', enrollments: [] }))
+    await changeStudentTeacher('s-1', { teacherId: 't-2', reason: 'GV bận lịch dài hạn' })
     expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/enrollments/e-1/teacher'),
+      expect.stringContaining('/students/s-1/teacher'),
       expect.objectContaining({
         method: 'PUT',
         body: expect.stringContaining('GV bận lịch'),
       }),
     )
+  })
+
+  it('currentTeacherId bỏ qua ghi danh đã hủy và ghi danh chưa có giáo viên', () => {
+    expect(currentTeacherId([])).toBeNull()
+    expect(currentTeacherId([{ status: 'CANCELLED', teacherId: 't-old' }])).toBeNull()
+    expect(
+      currentTeacherId([
+        { status: 'CANCELLED', teacherId: 't-old' },
+        { status: 'PENDING_PAYMENT', teacherId: null },
+        { status: 'ACTIVE', teacherId: 't-1' },
+      ]),
+    ).toBe('t-1')
   })
 
   it('extendEnrollment sends POST with newExpiresAt', async () => {

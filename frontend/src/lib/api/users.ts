@@ -1,7 +1,7 @@
-import { api } from './client'
-import type { Role } from './types'
+import { api, ApiError } from './client'
+import type { Role, SignupSource, UserStatus } from './types'
 
-export type UserStatus = 'AWAITING_GUARDIAN_CONSENT' | 'INVITED' | 'ACTIVE' | 'INACTIVE'
+export type { SignupSource, UserStatus }
 
 export interface UserItem {
   id: string
@@ -13,6 +13,8 @@ export interface UserItem {
   dateOfBirth?: string | null
   lastLoginAt?: string | null
   anonymized: boolean
+  /** 002 FR-S06 */
+  signupSource?: SignupSource
 }
 
 export interface CreateUserData {
@@ -33,11 +35,14 @@ export interface GuardianConsentData {
 export function fetchUsers(params?: {
   role?: Role
   status?: UserStatus
+  /** 002: lọc theo nguồn tài khoản */
+  source?: SignupSource
   q?: string
 }): Promise<UserItem[]> {
   const query = new URLSearchParams()
   if (params?.role) query.set('role', params.role)
   if (params?.status) query.set('status', params.status)
+  if (params?.source) query.set('source', params.source)
   if (params?.q) query.set('q', params.q)
   const qs = query.toString()
   return api<UserItem[]>(qs ? `/users?${qs}` : '/users')
@@ -52,6 +57,15 @@ export function createUser(data: CreateUserData): Promise<UserItem> {
     method: 'POST',
     body: data,
   })
+}
+
+/** 002: `POST /users` trả 409 EMAIL_TAKEN kèm `existingUserId` để giáo vụ mở hồ sơ đã có. */
+export function existingUserIdFromError(error: unknown): string | null {
+  if (error instanceof ApiError && error.code === 'EMAIL_TAKEN') {
+    const id = error.details.existingUserId
+    return typeof id === 'string' ? id : null
+  }
+  return null
 }
 
 export function updateUserStatus(id: string, status: 'ACTIVE' | 'INACTIVE'): Promise<UserItem> {

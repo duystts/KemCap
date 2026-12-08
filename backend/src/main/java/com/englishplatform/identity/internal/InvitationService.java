@@ -123,7 +123,9 @@ public class InvitationService {
     if (user.getRole() != Role.STUDENT) {
       return false;
     }
-    Integer age = user.ageAt(clock.instant());
+    // tài khoản tự đăng ký: tính tuổi lúc đăng ký, không phải lúc bấm link xác thực (FR-S04)
+    Instant at = user.getRegisteredAt() != null ? user.getRegisteredAt() : clock.instant();
+    Integer age = user.ageAt(at);
     return age != null && age < privacy.guardianConsentUnderAge();
   }
 

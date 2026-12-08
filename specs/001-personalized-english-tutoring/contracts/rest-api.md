@@ -157,3 +157,12 @@ Mật khẩu: tối thiểu 8 ký tự, có chữ và số.
 | 409 | `FEEDBACK_EXISTS` / `FEEDBACK_WINDOW_CLOSED` | đánh giá đã gửi / quá 7 ngày |
 | 429 | `RATE_LIMITED` | [GĐ2 — K3] quá số lần đăng nhập / quên mật khẩu (NFR-SEC-06) |
 | 409 | `CONCURRENT_MODIFICATION` | xung đột optimistic lock — tải lại và thử lại |
+
+## Bổ sung 2026-12-01 (sửa bug đợt kiểm thử)
+
+| Thay đổi | Chi tiết | Bug |
+|---|---|---|
+| Chấm bài tập | `score` là số 0–10 bước 0,5 (8.5 hợp lệ, 8.3 → 400 `VALIDATION_FAILED` field `score`); response trả số thập phân (8.0, 8.5) | BUG-TCH-001 |
+| Số điện thoại | tạo người dùng, tự đăng ký, `PATCH /me`: rỗng hoặc `^(0\|\+84)[0-9]{9}$`, sai → 400 field `phone` (form tư vấn giữ quy tắc riêng) | BUG-ADM-002 |
+| Mã lỗi `ACCOUNT_DEACTIVATED` | 403, "Tài khoản của bạn đã bị ngừng kích hoạt. Vui lòng liên hệ giáo vụ để được hỗ trợ." — chỉ khi đúng mật khẩu và tài khoản INACTIVE chưa ẩn danh; sai mật khẩu vẫn 401 `UNAUTHENTICATED` | BUG-CRS-001 |
+| `GET /api/v1/me/teacher` | chỉ STUDENT; 200 `{teacherId, fullName, bio, specialties}` của giáo viên phụ trách hiện tại; 404 khi chưa có | BUG-STU-005 |

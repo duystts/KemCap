@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Vào phòng học (FR-012, NFR-SEC-08): chỉ giáo viên và học viên của buổi (người khác → 404), chỉ
  * trong [bắt đầu − 10 phút, kết thúc + 15 phút] (ngoài khung → 403 {@code ROOM_NOT_OPEN}); token
- * hết hạn lúc đóng cửa sổ.
+ * hết hạn lúc đóng cửa sổ. Với adapter {@code external-link}, link phòng họp của giáo viên cũng chỉ
+ * được trả sau hai bước kiểm này (NFR-SEC-15); giáo viên chưa có link → 409 {@code
+ * MEETING_URL_MISSING} và giao dịch (ghi lần vào phòng) bị hủy.
  */
 @Service
 public class JoinService {
@@ -61,6 +63,7 @@ public class JoinService {
     }
     return videoRoomProvider.issueJoin(
         session.getId(),
+        session.getTeacherId(),
         actor.id(),
         actor.name(),
         teacher ? ParticipantRole.TEACHER : ParticipantRole.STUDENT,

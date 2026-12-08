@@ -9,6 +9,7 @@ import com.englishplatform.identity.internal.PolicyConsentRepository;
 import com.englishplatform.identity.internal.PrivacyProperties;
 import com.englishplatform.identity.internal.UserAccount;
 import com.englishplatform.identity.internal.UserAccountRepository;
+import com.englishplatform.shared.ratelimit.RateLimiter;
 import com.englishplatform.support.TestClockConfig.MutableClock;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -44,6 +46,7 @@ public abstract class ApiTestSupport {
   @Autowired protected PrivacyProperties privacy;
   @Autowired protected PasswordEncoder passwordEncoder;
   @Autowired protected MutableClock clock;
+  @Autowired protected RateLimiter rateLimiter;
 
   /**
    * Token cấp lại theo clock hiện tại khi test đã tua clock (hạn token theo Clock của app — R11).
@@ -55,6 +58,12 @@ public abstract class ApiTestSupport {
   @AfterEach
   void resetClock() {
     clock.reset();
+  }
+
+  /** Bộ đếm rate limit dùng chung cả context; xóa để test không chạm ngưỡng của test khác. */
+  @BeforeEach
+  void clearRateLimits() {
+    rateLimiter.clear();
   }
 
   /** Người dùng ACTIVE đã đồng ý chính sách hiện hành, kèm access token. */
@@ -70,6 +79,14 @@ public abstract class ApiTestSupport {
     tokenIssuedAt.put(account.getId(), clock.instant());
     freshTokens.put(account.getId(), token);
     return new TestUser(account.getId(), account.getEmail(), role, token);
+  }
+
+  /**
+   * Học viên tiềm năng (002 R-01): STUDENT {@code ACTIVE}, đã đồng ý chính sách, chưa có ghi danh
+   * nào. Dùng chung cho IT của U2–U8.
+   */
+  protected TestUser createProspect() throws Exception {
+    return user(Role.STUDENT);
   }
 
   protected UserAccount activeAccount(Role role) {

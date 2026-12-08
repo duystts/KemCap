@@ -1,6 +1,7 @@
 package com.englishplatform.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.englishplatform.billing.internal.Payment;
+import com.englishplatform.billing.internal.PaymentRepository;
 import com.englishplatform.billing.internal.PaymentService;
 import com.englishplatform.billing.internal.ReceivableRepository;
 import com.englishplatform.catalog.CatalogEvents.EnrollmentActivated;
@@ -18,7 +20,10 @@ import com.englishplatform.catalog.internal.course.CourseService;
 import com.englishplatform.catalog.internal.enrollment.Enrollment;
 import com.englishplatform.catalog.internal.enrollment.EnrollmentRepository;
 import com.englishplatform.catalog.internal.enrollment.EnrollmentService;
+import com.englishplatform.catalog.internal.enrollment.SelfEnrollmentService;
 import com.englishplatform.identity.Role;
+import com.englishplatform.shared.web.BusinessException;
+import com.englishplatform.shared.web.ErrorCode;
 import com.englishplatform.support.ApiTestSupport;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +49,8 @@ class BillingFlowTest extends ApiTestSupport {
   @Autowired EnrollmentRepository enrollments;
   @Autowired PaymentService paymentService;
   @Autowired ReceivableRepository receivables;
+  @Autowired PaymentRepository payments;
+  @Autowired SelfEnrollmentService selfEnrollmentService;
 
   @Test
   void enrollmentCreatedOpensReceivableOnce(Scenario scenario) {
@@ -118,6 +125,37 @@ class BillingFlowTest extends ApiTestSupport {
             student,
             "{\"amountVnd\":1000,\"paidAt\":\"" + today + "\",\"method\":\"CASH\"}")
         .andExpect(status().isForbidden());
+  }
+
+  /**
+   * 002 FR-S23 (M-4): thanh toán cho ghi danh tự đăng ký chưa có giáo viên → 409 {@code
+   * ENROLLMENT_TEACHER_REQUIRED}, không lưu {@code Payment}, công nợ không đổi (rollback cả giao
+   * dịch).
+   */
+  @Test
+  void paymentForEnrollmentWithoutTeacherIsRejectedAndRolledBack() throws Exception {
+    TestUser student = createProspect();
+    UUID admin = user(Role.ADMIN).id();
+    UUID courseId =
+        courseService
+            .createCourse("Khóa " + UUID.randomUUID().toString().substring(0, 8), null)
+            .getId();
+    CourseService.PackageSpec spec = new CourseService.PackageSpec("Gói 12", 12, 45, 90, PRICE);
+    UUID pkg = courseService.createPackage(courseId, spec).getId();
+    courseService.updatePackage(
+        pkg, spec, com.englishplatform.catalog.internal.course.CatalogItemStatus.ACTIVE, true);
+    UUID id = selfEnrollmentService.create(student.id(), pkg).getId();
+    LocalDate today = LocalDate.now();
+
+    assertThatThrownBy(
+            () -> paymentService.record(id, 1_000_000, today, Payment.Method.CASH, null, admin))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).code())
+        .isEqualTo(ErrorCode.ENROLLMENT_TEACHER_REQUIRED);
+    assertThat(payments.findByEnrollmentIdOrderByCreatedAt(id)).isEmpty();
+    assertThat(receivables.findById(id).orElseThrow().getAmountPaidVnd()).isZero();
+    assertThat(enrollments.findById(id).orElseThrow().getStatus())
+        .isEqualTo(EnrollmentStatus.PENDING_PAYMENT);
   }
 
   private Enrollment newEnrollment(UUID studentId, UUID teacherId, UUID admin) {

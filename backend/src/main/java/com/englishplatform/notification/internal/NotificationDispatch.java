@@ -17,6 +17,10 @@ import java.util.UUID;
  * lần gửi đầu với backoff 1 → 5 → 15 phút rồi {@code FAILED} (NFR-REL-06). Nội dung và tiêu đề (có
  * thể chứa token một lần và họ tên) bị xóa ngay khi bản ghi kết thúc ở {@code SENT}/{@code FAILED}
  * (NFR-SEC-03); chỉ bản {@code PENDING} giữ nội dung trong cửa sổ thử lại ≤ ~21 phút.
+ *
+ * <p>T149 (U5 R5): trước mỗi lần gửi, bản ghi được nhận ({@code SENDING}, {@code next_attempt_at} =
+ * hạn giữ chỗ) và commit; bản {@code SENDING} không ai gửi lại. App chết giữa lúc gửi thì quá hạn
+ * giữ chỗ bản ghi kết thúc {@code FAILED} "không rõ kết quả" — gửi tối đa một lần (NFR-REL-05).
  */
 @Entity
 @Table(name = "notification_dispatch")
@@ -24,11 +28,17 @@ public class NotificationDispatch extends BaseEntity {
 
   static final String SCRUBBED_BODY = "[đã xóa sau khi xử lý]";
 
+  /** Lỗi ghi cho bản bị bỏ dở giữa lúc gửi: có thể đã gửi hoặc chưa, vận hành cần kiểm tra. */
+  static final String OUTCOME_UNKNOWN =
+      "Không rõ kết quả: ứng dụng dừng giữa lúc gửi, không gửi lại để tránh trùng";
+
   static final List<Duration> BACKOFF =
       List.of(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(15));
 
   public enum Status {
     PENDING,
+    /** Đã nhận để gửi; {@code next_attempt_at} là hạn giữ chỗ. */
+    SENDING,
     SENT,
     FAILED
   }
@@ -95,6 +105,22 @@ public class NotificationDispatch extends BaseEntity {
     this.aboutStudentId = studentId;
   }
 
+  /** Nhận bản ghi để gửi; gọi trong transaction riêng và commit trước khi gửi. */
+  void claim(Instant now, Duration lease) {
+    status = Status.SENDING;
+    nextAttemptAt = now.plus(lease);
+  }
+
+  /**
+   * Quá hạn giữ chỗ mà chưa ghi kết quả: không biết đã gửi hay chưa nên dừng hẳn, không gửi lại.
+   */
+  void abandon() {
+    status = Status.FAILED;
+    error = OUTCOME_UNKNOWN;
+    nextAttemptAt = null;
+    scrub();
+  }
+
   void markSent(Instant now) {
     attempts++;
     status = Status.SENT;
@@ -113,6 +139,7 @@ public class NotificationDispatch extends BaseEntity {
       nextAttemptAt = null;
       scrub();
     } else {
+      status = Status.PENDING;
       nextAttemptAt = now.plus(BACKOFF.get(retriesDone));
     }
   }

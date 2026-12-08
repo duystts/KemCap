@@ -1,5 +1,13 @@
 <!--
-Sync Impact Report
+Sync Impact Report (2026-11-25)
+- Version change: 1.0.1 → 1.1.0 (MINOR)
+- Modified principles: III. Free-First & Đơn giản — bỏ yêu cầu "chi phí 0 đồng", cho phép hosting VPS +
+  tên miền ≤ ~300.000 đồng/tháng để vận hành thật; dịch vụ khác vẫn ưu tiên gói free
+- Modified sections: Ràng buộc công nghệ & Hạ tầng — Triển khai chuyển từ hosting miễn phí sang một VPS
+- Lý do: góp ý giảng viên 2026-11-25 yêu cầu deploy website thật trước báo cáo cuối (10/12)
+- Chờ: chấp thuận của leader + ít nhất 1 thành viên khác (Governance)
+
+Previous report (2026-10-12)
 - Version change: 1.0.0 → 1.0.1 (PATCH)
 - Modified sections: Ràng buộc công nghệ & Hạ tầng — Backend đổi "Spring Boot 3" thành
   "Spring Boot 4.x, mặc định 4.1"; thêm quy tắc không dùng phiên bản đã hết hỗ trợ OSS
@@ -42,15 +50,18 @@ khác mà không thay đổi nghiệp vụ.
 
 ### III. Free-First & Đơn giản (YAGNI)
 
-- Giai đoạn demo MUST chạy được với chi phí 0 đồng (gói free hoặc tự host).
+- Ưu tiên gói free hoặc tự host cho mọi dịch vụ (email, video, lưu trữ, sao lưu, AI).
+- Hosting để vận hành thật (VPS + tên miền) được phép trả phí, tổng MUST ≤ khoảng 300.000 đồng/tháng.
+  Mọi chi phí trả phí khác MUST được ghi trong plan (Complexity Tracking) kèm lý do trước khi dùng.
 - MUST NOT thêm hạ tầng mới (message broker như RabbitMQ/Kafka, cache phân tán, microservice riêng)
   khi chưa có nhu cầu đo được và ghi lại trong plan (mục Complexity Tracking).
 - Event nội bộ dùng Spring application events; việc externalize ra RabbitMQ/Kafka là bước nâng cấp
   sau, không phải mặc định.
 - Ưu tiên giải pháp đơn giản nhất đáp ứng spec; tính năng ngoài phạm vi spec MUST NOT được làm.
 
-*Lý do*: deadline MVP 1 tháng và ngân sách 0 đồng; mỗi thành phần hạ tầng thêm vào là chi phí vận
-hành và thời gian.
+*Lý do*: ngân sách nhóm sinh viên rất nhỏ; mỗi thành phần hạ tầng thêm vào là chi phí vận hành và thời
+gian. Từ 2026-11-25 dự án phải chạy trên website thật cho buổi báo cáo cuối, nên cho phép một VPS giá
+thấp thay vì chỉ chạy trên laptop.
 
 ### IV. Kiểm thử nghiệp vụ trọng yếu (NON-NEGOTIABLE)
 
@@ -87,7 +98,8 @@ hành và thời gian.
 - **Phòng học**: LiveKit qua port `VideoRoomProvider`.
 - **AI (giai đoạn sau)**: Spring AI; model free khi demo, đổi model qua cấu hình.
 - **Giao diện**: tiếng Việt; thời gian lưu dạng UTC, hiển thị theo múi giờ người xem.
-- **Triển khai**: đóng gói bằng Docker; demo dùng hosting miễn phí. Thay đổi stack MUST qua sửa
+- **Triển khai**: đóng gói bằng Docker; chạy trên một VPS (frontend và API cùng domain qua reverse proxy)
+  trong trần chi phí của nguyên tắc III. Thay đổi stack MUST qua sửa
   đổi constitution.
 
 ## Quy trình phát triển & Cổng chất lượng
@@ -110,4 +122,4 @@ hành và thời gian.
 - Mọi review PR MUST kiểm tra tuân thủ; vi phạm có chủ đích MUST được ghi trong Complexity Tracking
   của plan kèm lý do.
 
-**Version**: 1.0.1 | **Ratified**: 2026-10-12 | **Last Amended**: 2026-10-12
+**Version**: 1.1.0 | **Ratified**: 2026-10-12 | **Last Amended**: 2026-11-25

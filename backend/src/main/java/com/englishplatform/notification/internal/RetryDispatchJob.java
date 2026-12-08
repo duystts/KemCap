@@ -11,7 +11,10 @@ import org.springframework.data.domain.Limit;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Mỗi phút gửi lại email PENDING đã tới {@code next_attempt_at} (NFR-REL-06). */
+/**
+ * Mỗi phút gửi lại email PENDING đã tới {@code next_attempt_at} (NFR-REL-06) và kết thúc bản
+ * SENDING quá hạn giữ chỗ — app chết giữa lúc gửi, không gửi lại (T149).
+ */
 @Component
 class RetryDispatchJob {
 
@@ -43,6 +46,20 @@ class RetryDispatchJob {
         dispatchService.retry(id);
       } catch (OptimisticLockingFailureException e) {
         // bản ghi vừa bị ẩn danh hóa (FR-031) — bỏ qua, lượt sau không còn PENDING
+        log.info("Bỏ qua email {} vì vừa thay đổi song song", id);
+      }
+    }
+    List<UUID> stuck =
+        dispatches
+            .findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAt(
+                NotificationDispatch.Status.SENDING, clock.instant(), Limit.of(50))
+            .stream()
+            .map(NotificationDispatch::getId)
+            .toList();
+    for (UUID id : stuck) {
+      try {
+        dispatchService.abandonIfStuck(id);
+      } catch (OptimisticLockingFailureException e) {
         log.info("Bỏ qua email {} vì vừa thay đổi song song", id);
       }
     }

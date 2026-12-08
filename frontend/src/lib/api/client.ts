@@ -3,6 +3,9 @@ import type { ProblemDetail, TokenResponse } from './types'
 const BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080/api/v1'
 
+/** Gốc API cho chỗ không đi qua `api()` (tải tệp multipart, URL âm thanh). */
+export const API_BASE_URL = BASE_URL
+
 const STANDARD_FIELDS = new Set(['type', 'title', 'status', 'detail', 'instance', 'code', 'errors'])
 
 function extraFields(body: ProblemDetail | undefined): Record<string, unknown> {
@@ -39,12 +42,18 @@ export class ApiError extends Error {
     } catch {
       body = undefined
     }
+    const details = extraFields(body)
+    // 429 RATE_LIMITED: số giây chờ lấy từ header Retry-After nếu body không có (002 R-05)
+    const retryAfter = Number(response.headers.get('Retry-After'))
+    if (details.retryAfterSeconds === undefined && Number.isFinite(retryAfter) && retryAfter > 0) {
+      details.retryAfterSeconds = retryAfter
+    }
     return new ApiError(
       response.status,
       body?.code ?? (response.status >= 500 ? 'INTERNAL_ERROR' : 'UNKNOWN'),
       body?.detail ?? response.statusText,
       body?.errors ?? [],
-      extraFields(body),
+      details,
     )
   }
 }
@@ -56,8 +65,34 @@ let refreshing: Promise<TokenResponse | null> | null = null
 export const CONSENT_REQUIRED_EVENT = 'api:consent-required'
 export const SESSION_EXPIRED_EVENT = 'api:session-expired'
 
+/**
+ * Dấu "trình duyệt này đang có phiên" (PUB-001). Refresh token là cookie HttpOnly nên JS không đọc
+ * được; không có dấu này thì lúc tải trang bỏ qua gọi /auth/refresh, tránh lỗi 401 đỏ trên Console
+ * với người chưa đăng nhập. Chỉ là gợi ý, không chứa token.
+ */
+const SESSION_HINT_KEY = 'ep.hasSession'
+
+function writeSessionHint(present: boolean) {
+  try {
+    if (present) localStorage.setItem(SESSION_HINT_KEY, '1')
+    else localStorage.removeItem(SESSION_HINT_KEY)
+  } catch {
+    // trình duyệt chặn localStorage: bỏ qua, lúc tải trang vẫn thử refresh như cũ
+  }
+}
+
+/** Có nên thử khôi phục phiên bằng refresh cookie lúc tải trang không. */
+export function hasSessionHint(): boolean {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+
 export function setAccessToken(token: string | null) {
   accessToken = token
+  writeSessionHint(token !== null)
 }
 
 export function getAccessToken() {

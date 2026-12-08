@@ -1,16 +1,20 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   fetchUsers,
   updateUserStatus,
   resendInvite,
+  type SignupSource,
   type UserItem,
   type UserStatus,
 } from '@/lib/api/users'
 import type { Role } from '@/lib/api/types'
+import { grantPlacementRetake } from '@/lib/api/tests'
+import { listStudentEnrollmentFlags } from '@/lib/api/catalog'
 import { StatusBadge } from '@/components/StatusBadge'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import CreateUserDialog from './CreateUserDialog'
 import GuardianConsentDialog from './GuardianConsentDialog'
 import { Button } from '@/components/ui/button'
@@ -24,6 +28,9 @@ const ROLE_LABELS: Record<Role, { label: string; color: string }> = {
   STUDENT: { label: 'Học viên', color: 'bg-teal-100 text-teal-800' },
 }
 
+/** T244 (FR-S06): lọc học viên theo quá trình học, cờ lấy từ catalog. */
+type LearningFilter = '' | 'PROSPECT' | 'LEARNING'
+
 export default function UsersPage() {
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
@@ -31,20 +38,48 @@ export default function UsersPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim())
   const [selectedRole, setSelectedRole] = useState<Role | ''>('')
-  const [selectedStatus, setSelectedStatus] = useState<UserStatus | ''>('')
+  // link trong email/thông báo "chờ đồng ý người giám hộ" mở sẵn bộ lọc trạng thái (002)
+  const [searchParams] = useSearchParams()
+  const [selectedStatus, setSelectedStatus] = useState<UserStatus | ''>(
+    () => (searchParams.get('status') as UserStatus | null) ?? '',
+  )
+  const [selectedSource, setSelectedSource] = useState<SignupSource | ''>('')
+  const [selectedLearning, setSelectedLearning] = useState<LearningFilter>('')
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [consentStudent, setConsentStudent] = useState<{ id: string; name: string } | null>(null)
+  const [retakeStudent, setRetakeStudent] = useState<{ id: string; name: string } | null>(null)
 
-  const { data: users = [], isLoading } = useQuery({
-    queryKey: ['users', selectedRole, selectedStatus, debouncedSearch],
+  const { data: allUsers = [], isLoading: usersLoading } = useQuery({
+    queryKey: ['users', selectedRole, selectedStatus, selectedSource, debouncedSearch],
     queryFn: () =>
       fetchUsers({
         role: selectedRole || undefined,
         status: selectedStatus || undefined,
+        source: selectedSource || undefined,
         q: debouncedSearch || undefined,
       }),
   })
+
+  // chỉ tải cờ ghi danh khi giáo vụ chọn bộ lọc Tiềm năng / Đang học
+  const { data: flags, isLoading: flagsLoading } = useQuery({
+    queryKey: ['student-enrollment-flags'],
+    queryFn: listStudentEnrollmentFlags,
+    enabled: selectedLearning !== '',
+  })
+
+  const isLoading = usersLoading || (selectedLearning !== '' && flagsLoading)
+  const users = useMemo(() => {
+    if (selectedLearning === '') return allUsers
+    const byStudent = new Map((flags ?? []).map((f) => [f.studentId, f]))
+    return allUsers.filter((u) => {
+      if (u.role !== 'STUDENT') return false
+      const flag = byStudent.get(u.id)
+      // tiềm năng: học viên đang hoạt động, chưa từng có ghi danh được kích hoạt (R-01, M-1)
+      if (selectedLearning === 'PROSPECT') return u.status === 'ACTIVE' && !flag
+      return flag?.learning === true
+    })
+  }, [allUsers, flags, selectedLearning])
 
   // Mutation đổi trạng thái Active / Inactive
   const statusMutation = useMutation({
@@ -65,6 +100,16 @@ export default function UsersPage() {
         showError(err)
       }
     },
+  })
+
+  // 002 S-US3.8: cho học viên làm lại test thử trình độ sớm (dùng cho một lượt)
+  const retakeMutation = useMutation({
+    mutationFn: (id: string) => grantPlacementRetake(id),
+    onSuccess: () => {
+      toast.success('Đã cho phép làm lại test thử trình độ một lần.')
+      setRetakeStudent(null)
+    },
+    onError: (err) => showError(err),
   })
 
   // Mutation gửi lại lời mời
@@ -122,8 +167,31 @@ export default function UsersPage() {
             <option value="">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang dùng</option>
             <option value="INVITED">Đã mời</option>
+            <option value="PENDING_EMAIL_VERIFICATION">Chờ xác thực email</option>
             <option value="AWAITING_GUARDIAN_CONSENT">Chờ người giám hộ</option>
             <option value="INACTIVE">Ngừng kích hoạt</option>
+          </select>
+
+          <select
+            aria-label="Nguồn"
+            value={selectedSource}
+            onChange={(e) => setSelectedSource(e.target.value as SignupSource | '')}
+            className="px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"
+          >
+            <option value="">Tất cả nguồn</option>
+            <option value="SELF">Tự đăng ký</option>
+            <option value="ADMIN">Giáo vụ tạo</option>
+          </select>
+
+          <select
+            aria-label="Quá trình học"
+            value={selectedLearning}
+            onChange={(e) => setSelectedLearning(e.target.value as LearningFilter)}
+            className="px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"
+          >
+            <option value="">Tất cả học viên</option>
+            <option value="PROSPECT">Tiềm năng</option>
+            <option value="LEARNING">Đang học</option>
           </select>
         </div>
       </div>
@@ -163,6 +231,9 @@ export default function UsersPage() {
                           {u.email}
                           {u.phone && <span className="text-slate-400">• {u.phone}</span>}
                         </div>
+                        {u.signupSource === 'SELF' && (
+                          <div className="text-xs text-slate-500 mt-0.5">Tự đăng ký</div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <span
@@ -216,6 +287,18 @@ export default function UsersPage() {
                             >
                               Xem
                             </Link>
+                          )}
+
+                          {/* Cho làm lại test thử sớm (002 S-US3.8) */}
+                          {u.role === 'STUDENT' && u.status === 'ACTIVE' && !u.anonymized && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setRetakeStudent({ id: u.id, name: u.fullName })}
+                              className="h-8 text-xs text-slate-600 hover:text-indigo-600"
+                            >
+                              Cho làm lại test sớm
+                            </Button>
                           )}
 
                           {/* Nhập đồng ý phụ huynh nếu < 16 tuổi */}
@@ -279,6 +362,18 @@ export default function UsersPage() {
 
       {/* Dialogs */}
       <CreateUserDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} />
+      <ConfirmDialog
+        open={!!retakeStudent}
+        title="Cho làm lại test sớm?"
+        description={
+          retakeStudent &&
+          `${retakeStudent.name} được bắt đầu một lượt test thử trình độ mới ngay, không chờ hết thời hạn làm lại. Quyền này dùng cho một lượt.`
+        }
+        confirmLabel="Cho phép"
+        busy={retakeMutation.isPending}
+        onCancel={() => setRetakeStudent(null)}
+        onConfirm={() => retakeStudent && retakeMutation.mutate(retakeStudent.id)}
+      />
       <GuardianConsentDialog
         studentId={consentStudent?.id || null}
         studentName={consentStudent?.name}

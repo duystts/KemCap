@@ -10,6 +10,13 @@
     <p>Xin chào <strong th:text="${fullName}">bạn</strong>,</p>
     <p th:text="${message}">Giáo vụ đã cập nhật giáo viên phụ trách cho gói học của bạn.</p>
 
+    <div th:if="${packages != null and !packages.isEmpty()}" style="margin: 16px 0;">
+      <p style="margin: 6px 0;"><strong>Các gói học được chuyển:</strong></p>
+      <ul style="margin: 6px 0; padding-left: 20px;">
+        <li th:each="pkg : ${packages}" th:text="${pkg}">Khóa giao tiếp – Gói 20 buổi</li>
+      </ul>
+    </div>
+
     <div th:if="${!cancelledTimes.isEmpty()}" style="background: #f3f4f6; padding: 14px 18px; border-radius: 6px; margin: 16px 0;">
       <p style="margin: 6px 0;"><strong>Các buổi đã đặt với giáo viên cũ đã được hủy (không bị trừ buổi):</strong></p>
       <ul style="margin: 6px 0; padding-left: 20px;">

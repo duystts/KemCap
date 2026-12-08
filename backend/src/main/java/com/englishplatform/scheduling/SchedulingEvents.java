@@ -1,5 +1,6 @@
 package com.englishplatform.scheduling;
 
+import com.englishplatform.catalog.CatalogEvents.ReassignedEnrollment;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -33,15 +34,17 @@ public final class SchedulingEvents {
       CancelCause cause) {}
 
   /**
-   * Phát sau khi đã hủy xong các buổi tương lai với giáo viên cũ (FR-006) — kể cả khi không có buổi
-   * nào; notification gửi một thông báo gộp thay cho {@code TeacherReassigned}.
+   * Phát một lần cho mỗi {@code StudentTeacherChanged} sau khi đã hủy xong các buổi tương lai với
+   * giáo viên cũ của mọi ghi danh trong lần đổi (FR-006) — kể cả khi không có buổi nào;
+   * notification gửi một thông báo gộp cho mỗi người nhận, liệt kê gói và buổi đã hủy (T243).
+   * {@code fromTeacherId} null khi phân công lần đầu.
    */
   public record ReassignmentSessionsCancelled(
-      UUID enrollmentId,
+      UUID changeId,
       UUID studentId,
       UUID fromTeacherId,
       UUID toTeacherId,
-      UUID reassignmentId,
+      List<ReassignedEnrollment> enrollments,
       List<Instant> cancelledStartsAt) {}
 
   public record SessionRescheduled(UUID oldSessionId, UUID newSessionId, Instant newStartsAt) {}

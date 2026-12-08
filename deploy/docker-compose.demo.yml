@@ -1,0 +1,86 @@
+# Demo trên laptop: toàn bộ hệ thống trong Docker, không cần JDK/Node trên máy.
+#   docker compose -f deploy/docker-compose.demo.yml up -d --build
+# App: http://localhost  ·  Mailpit: http://localhost:8025  ·  Swagger: http://localhost/api/... (qua Caddy)
+# Dừng stack dev (docker-compose.yml ở gốc) trước vì trùng cổng Mailpit/LiveKit.
+# DB riêng (volume demo_pgdata), không đụng DB dev. Dùng lại Dockerfile của bản VPS.
+
+name: english-demo
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: english
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    volumes:
+      - demo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d english"]
+      interval: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"   # UI xem email xác thực
+
+  livekit:
+    image: livekit/livekit-server
+    command: --dev --bind 0.0.0.0
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
+  backend:
+    build: ../backend
+    # volume tệp tải lên do Docker tạo với quyền root; chỉ dùng cho demo local
+    user: "0:0"
+    environment:
+      SPRING_PROFILES_ACTIVE: local,demo-seed
+      DB_URL: jdbc:postgresql://postgres:5432/english
+      DB_USER: app
+      DB_PASSWORD: app
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      FRONTEND_URL: http://localhost
+      # trình duyệt nối thẳng tới LiveKit qua cổng đã mở trên máy
+      LIVEKIT_URL: ws://localhost:7880
+      STORAGE_LOCAL_DIR: /data/files
+      # CHỈ CHO DEMO: cho đặt lịch sát giờ để đặt xong vào phòng học ngay.
+      # Nghiệp vụ thật (application.yml app.scheduling.min-booking-lead-hours) là 2 giờ:
+      # học viên phải đặt trước ≥ 2 giờ để giáo viên kịp chuẩn bị. Xóa dòng dưới là về mặc định.
+      APP_SCHEDULING_MINBOOKINGLEADHOURS: "0"
+      # Sau Caddy: rate limit theo IP thật (NFR-SEC-13)
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+    volumes:
+      - demo_files:/data/files
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  web:
+    build:
+      context: ../frontend
+      dockerfile: ../deploy/web.Dockerfile
+    ports:
+      - "80:80"
+    environment:
+      # ":80" → Caddy chỉ phục vụ HTTP, không xin chứng chỉ
+      DOMAIN: ":80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  demo_pgdata:
+  demo_files:

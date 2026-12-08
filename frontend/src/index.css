@@ -271,6 +271,15 @@ h2 {
 @media print {
   body {
     background: #ffffff;
+    /* giữ màu thanh tiến độ, nhãn trạng thái khi in hoặc lưu PDF (STU-004) */
+    print-color-adjust: exact;
+  }
+
+  /* bản in lộ trình: thẻ, mốc lộ trình không bị cắt đôi giữa hai trang */
+  .learning-path-print .rounded-xl,
+  .learning-path-print .rounded-2xl {
+    break-inside: avoid;
+    box-shadow: none;
   }
 
   [data-sonner-toaster] {

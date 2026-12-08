@@ -1,6 +1,7 @@
 package com.englishplatform.identity.internal;
 
 import com.englishplatform.identity.Role;
+import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserDirectory;
 import com.englishplatform.identity.UserStatus;
 import com.englishplatform.identity.UserView;
@@ -84,8 +85,8 @@ class UserDirectoryImpl implements UserDirectory {
   }
 
   @Override
-  public List<UserView> search(Role role, UserStatus status, String q) {
-    return users.search(role, status, UserAccountRepository.likePattern(q)).stream()
+  public List<UserView> search(Role role, UserStatus status, SignupSource source, String q) {
+    return users.search(role, status, source, UserAccountRepository.likePattern(q)).stream()
         .map(UserAccount::toView)
         .toList();
   }

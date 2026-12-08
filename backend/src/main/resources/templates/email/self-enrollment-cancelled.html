@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${subject}">Học viên hủy đăng ký gói học</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <p>Chào <span th:text="${fullName}">giáo vụ</span>,</p>
+  <p>Học viên <strong th:text="${studentName}">học viên</strong> đã tự hủy đăng ký gói
+    <strong th:text="${packageName}">gói học</strong> khi chưa thanh toán.</p>
+  <p>Xem ghi danh tại <a th:href="${link}" href="#">trang ghi danh</a>.</p>
+</body>
+</html>

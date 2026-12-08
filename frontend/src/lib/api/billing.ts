@@ -39,6 +39,8 @@ export interface ReceivableItem {
   amountPaidVnd: number
   debtVnd: number
   cancelled: boolean
+  /** 002 R-07: nguồn ghi danh để phân biệt ghi danh tự đăng ký. */
+  source?: 'ADMIN' | 'SELF'
 }
 
 export function fetchReceivables(params?: { hasDebt?: boolean }): Promise<ReceivableItem[]> {

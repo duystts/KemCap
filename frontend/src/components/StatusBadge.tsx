@@ -18,6 +18,7 @@ const LABELS: Record<string, [string, Tone]> = {
   REJECTED: ['Từ chối', 'danger'],
   // tài khoản
   AWAITING_GUARDIAN_CONSENT: ['Chờ đồng ý người giám hộ', 'warning'],
+  PENDING_EMAIL_VERIFICATION: ['Chờ xác thực email', 'warning'],
   INVITED: ['Đã mời', 'info'],
   ACTIVE: ['Đang dùng', 'success'],
   INACTIVE: ['Ngừng kích hoạt', 'neutral'],
