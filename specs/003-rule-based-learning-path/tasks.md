@@ -112,7 +112,7 @@ Viết tắt: `BE` = `backend/src/main/java/com/englishplatform`, `L` = `BE/lear
 - [x] T044 [P] `TB/security/AuthorizationMatrixIT.java` (hoặc file ma trận hiện có): thêm 7 endpoint mới × vai trò (ADMIN, TEACHER phụ trách, TEACHER khác, STUDENT chính chủ, STUDENT khác, ẩn danh) — người không có quyền nhận 404/401 đúng contract (SC-P04) (U3)
 - [x] T045 Chạy `./mvnw verify` (gồm `ModularityTests`) và `npm run lint && npm test && npm run build`; sửa đến khi xanh (U5) — BE verify xanh ở lượt U3 (464 unit + 382 IT); FE lint 0 lỗi, Vitest 426/426, build xanh (U5 2026-12-01)
 - [x] T046 Playwright `frontend/e2e/self-signup-placement.spec.ts`: mở rộng tới giáo vụ phân công GV → GV thấy nhãn, duyệt nháp → học viên thấy lộ trình có dòng nguồn (U5) — 2/2 xanh trên stack local 2026-12-01
-- [ ] T047 [P] Chạy lại `perf/placement-attempt.js` (nộp bài p95 < 500 ms không đổi, PERF-02), ghi `perf/results/` (U5) — hoãn tới verify --all
+- [ ] T047 [P] Chạy lại `perf/placement-attempt.js` (nộp bài p95 < 500 ms không đổi, PERF-02), ghi `perf/results/` (U5) — 2026-12-08 chạy trên laptop: p95 998–1.210 ms, trượt (đã trượt từ 29/11, kịch bản không chạy tới code 003); đo lại trên VPS cùng T241 (002)
 - [x] T048 [P] Cập nhật `specs/003-rule-based-learning-path/quickstart.md` theo lệnh thực tế; thêm 003 vào `notes/thong-tin-demo.md` / kịch bản demo nếu có mục lộ trình (U5)
 
 ---

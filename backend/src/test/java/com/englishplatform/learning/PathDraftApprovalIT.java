@@ -2,6 +2,7 @@ package com.englishplatform.learning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -19,6 +20,8 @@ import com.englishplatform.learning.internal.test.authoring.Skill;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -277,7 +280,99 @@ class PathDraftApprovalIT extends AssignmentTestSupport {
         .andExpect(jsonPath("$.approvedBy").value(newTeacher.id().toString()));
   }
 
+  // ---- verify --all R3 (NFR-PRIV-01, FR-P18): ẩn danh hóa xóa cả ARCHIVED lẫn DRAFT, chặn ghi
+
+  @Test
+  void anonymizationRemovesArchivedAndDraftAndBlocksWrites() throws Exception {
+    Pair p = pair();
+    // ACTIVE → ARCHIVED (duyệt bản nháp thứ nhất đè lộ trình giáo viên lập), rồi thêm một DRAFT mới
+    call(
+            post("/api/v1/students/" + p.student().id() + "/learning-path"),
+            p.teacher(),
+            "{\"title\":\"Lộ trình cũ\",\"milestones\":[{\"title\":\"Chặng\","
+                + "\"topics\":[{\"title\":\"A\"}]}]}")
+        .andExpect(status().isCreated());
+    LearningPath first = draft(p.student().id(), sampleSpec());
+    call(
+            post("/api/v1/path-drafts/" + first.getId() + "/approve"),
+            p.teacher(),
+            "{\"version\":0,\"reason\":\"Kết quả test mới\"}")
+        .andExpect(status().isOk());
+    LearningPath second = draft(p.student().id(), sampleSpec());
+    assertThat(statusCounts(p.student().id()))
+        .containsEntry("ARCHIVED", 1L)
+        .containsEntry("ACTIVE", 1L)
+        .containsEntry("DRAFT", 1L);
+
+    anonymize(p.admin(), p.student().id());
+
+    await()
+        .atMost(Duration.ofSeconds(15))
+        .untilAsserted(() -> assertThat(statusCounts(p.student().id())).isEmpty());
+
+    // bản nháp cũ đã bị xóa → 404 (không lộ đã từng tồn tại)
+    String old = "/api/v1/path-drafts/" + second.getId();
+    call(put(old), p.admin(), updateBody("Sau ẩn danh", 0)).andExpect(status().isNotFound());
+    call(post(old + "/approve"), p.admin(), "{\"version\":0}").andExpect(status().isNotFound());
+    call(delete(old + "?version=0"), p.admin()).andExpect(status().isNotFound());
+
+    // sinh lại cho học viên đã ẩn danh → 409 ANONYMIZED, không tạo dòng nào
+    call(
+            post("/api/v1/students/" + p.student().id() + "/path-draft"),
+            p.admin(),
+            "{\"replace\":true}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ANONYMIZED"));
+    assertThat(statusCounts(p.student().id())).isEmpty();
+
+    // bản nháp lọt vào sau ẩn danh (chèn thẳng) → sửa/duyệt/bỏ đều 409 ANONYMIZED
+    LearningPath stray = draft(p.student().id(), sampleSpec());
+    String url = "/api/v1/path-drafts/" + stray.getId();
+    call(put(url), p.admin(), updateBody("Sau ẩn danh", 0))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ANONYMIZED"));
+    call(post(url + "/approve"), p.admin(), "{\"version\":0}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ANONYMIZED"));
+    call(delete(url + "?version=0"), p.admin())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ANONYMIZED"));
+    assertThat(statusOf(stray.getId())).isEqualTo("DRAFT");
+  }
+
   // ---- hỗ trợ
+
+  private void anonymize(TestUser admin, UUID studentId) throws Exception {
+    UUID request =
+        UUID.fromString(
+            read(
+                call(
+                        post("/api/v1/data-subject-requests"),
+                        admin,
+                        "{\"studentId\":\""
+                            + studentId
+                            + "\",\"requesterName\":\"Người yêu cầu\",\"type\":\"ERASURE\","
+                            + "\"receivedOn\":\""
+                            + LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
+                            + "\"}")
+                    .andExpect(status().isCreated()),
+                "$.id"));
+    call(
+            post("/api/v1/data-subject-requests/" + request + "/anonymize"),
+            admin,
+            "{\"confirm\":true}")
+        .andExpect(status().isOk());
+  }
+
+  private Map<String, Long> statusCounts(UUID studentId) {
+    Map<String, Long> counts = new java.util.TreeMap<>();
+    supportJdbc
+        .queryForList(
+            "select status, count(*) as n from learning_path where student_id = ? group by status",
+            studentId)
+        .forEach(r -> counts.put((String) r.get("status"), ((Number) r.get("n")).longValue()));
+    return counts;
+  }
 
   private LearningPath draft(UUID studentId, PathSpec spec) {
     DiagnosisSnapshot snapshot =
