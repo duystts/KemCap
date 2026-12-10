@@ -4,7 +4,8 @@ export function utcOffsetLabel(timeZone: string, at: Date = new Date()): string 
     const part = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
       .formatToParts(at)
       .find((p) => p.type === 'timeZoneName')
-    return part?.value ?? timeZone
+    // ICU mới (Node trên CI) ghi "GMT+0" cho độ lệch 0; đưa về "GMT" cho mọi môi trường giống nhau
+    return part ? part.value.replace(/^GMT[+-]0$/, 'GMT') : timeZone
   } catch {
     return timeZone
   }
