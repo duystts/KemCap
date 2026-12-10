@@ -5,6 +5,25 @@ import { setupServer } from 'msw/node'
 import { queueStorageKey, SAVE_STATUS_LABEL, useAnswerQueue } from './useAnswerQueue'
 
 // NFR-REL-03, research R-18 P-6: hàng đợi câu trả lời chịu mất mạng.
+
+// Theo dõi các lần gọi saveAnswer chưa xong để tick() chờ chúng (vẫn đi qua API client và MSW thật).
+const { inflight } = vi.hoisted(() => ({ inflight: new Set<Promise<unknown>>() }))
+vi.mock('@/lib/api/tests', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('@/lib/api/tests')>()
+  return {
+    ...mod,
+    saveAnswer: (...args: Parameters<typeof mod.saveAnswer>) => {
+      const p = mod.saveAnswer(...args)
+      inflight.add(p)
+      p.then(
+        () => inflight.delete(p),
+        () => inflight.delete(p),
+      )
+      return p
+    },
+  }
+})
+
 const ATTEMPT = 'att-q'
 const URL_PATTERN = '*/api/v1/attempts/:id/answers/:questionId'
 
@@ -71,7 +90,28 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+/** Chờ mọi request đang bay xong thật (MSW chạy trên event loop thật) trong khi đồng hồ giả đứng yên. */
+async function settle() {
+  do {
+    await Promise.allSettled([...inflight])
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+  } while (inflight.size > 0)
+}
+
+/**
+ * Đẩy đồng hồ giả từng mili giây; có request đang bay thì dừng đồng hồ chờ nó xong rồi mới đi tiếp.
+ * `advanceTimersByTimeAsync(ms)` một lần thì đồng hồ chạy trước response: máy CI chậm sẽ thấy
+ * request trễ và khoảng thử lại lệch (lỗi chập chờn ngày 2026-12-08).
+ */
+const tick = (ms: number) =>
+  act(async () => {
+    await settle()
+    for (let i = 0; i < ms; i++) {
+      vi.advanceTimersByTime(1)
+      if (inflight.size > 0) await settle()
+    }
+    await settle()
+  })
 
 describe('useAnswerQueue (NFR-REL-03)', () => {
   it('debounce 1 s, giá trị mới nhất theo questionId thắng', async () => {
