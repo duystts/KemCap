@@ -1,31 +1,21 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
-import { setupServer } from 'msw/node'
+import { ApiError } from '@/lib/api/client'
 import { queueStorageKey, SAVE_STATUS_LABEL, useAnswerQueue } from './useAnswerQueue'
 
 // NFR-REL-03, research R-18 P-6: hàng đợi câu trả lời chịu mất mạng.
-
-// Theo dõi các lần gọi saveAnswer chưa xong để tick() chờ chúng (vẫn đi qua API client và MSW thật).
-const { inflight } = vi.hoisted(() => ({ inflight: new Set<Promise<unknown>>() }))
-vi.mock('@/lib/api/tests', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('@/lib/api/tests')>()
-  return {
-    ...mod,
-    saveAnswer: (...args: Parameters<typeof mod.saveAnswer>) => {
-      const p = mod.saveAnswer(...args)
-      inflight.add(p)
-      p.then(
-        () => inflight.delete(p),
-        () => inflight.delete(p),
-      )
-      return p
-    },
-  }
-})
+//
+// saveAnswer được thay bằng server giả trả lời ngay trong microtask, không qua fetch/MSW. fetch của
+// Node dùng timer nội bộ; dưới đồng hồ giả, Node 22.23 trên CI làm request treo hoặc về trễ so với
+// đồng hồ nên khoảng thử lại lệch (đỏ từ 2026-12-08). Việc API client làm mới phiên khi 401
+// TOKEN_EXPIRED đã có test riêng ở client.test.ts; ở đây chỉ giả lập kết quả client trả cho hook.
+vi.mock('@/lib/api/tests', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/tests')>()),
+  saveAnswer: (attemptId: string, questionId: string, body: unknown) =>
+    fakeSaveAnswer(attemptId, questionId, body),
+}))
 
 const ATTEMPT = 'att-q'
-const URL_PATTERN = '*/api/v1/attempts/:id/answers/:questionId'
 
 interface Received {
   at: number
@@ -40,59 +30,27 @@ let rejectFor: Record<string, { status: number; code: string; detail: string }> 
 let tokenExpiredOnce = false
 let refreshOk = true
 
-const server = setupServer(
-  http.put(URL_PATTERN, async ({ params, request }) => {
-    const body = await request.json()
-    received.push({ at: Date.now(), questionId: String(params.questionId), body })
-    if (tokenExpiredOnce) {
-      tokenExpiredOnce = false
-      return HttpResponse.json(
-        { status: 401, code: 'TOKEN_EXPIRED', detail: 'expired' },
-        { status: 401 },
-      )
-    }
-    const reject = rejectFor[String(params.questionId)]
-    if (reject) return HttpResponse.json(reject, { status: reject.status })
-    if (mode === 'closed') {
-      return HttpResponse.json(
-        { status: 409, code: 'ATTEMPT_CLOSED', detail: 'closed' },
-        { status: 409 },
-      )
-    }
-    if (mode === 'network' || failuresLeft > 0) {
-      failuresLeft--
-      return HttpResponse.error()
-    }
-    return new HttpResponse(null, { status: 204 })
-  }),
-  http.post('*/api/v1/auth/refresh', () =>
-    refreshOk
-      ? HttpResponse.json({ accessToken: 'fresh', expiresIn: 900 })
-      : HttpResponse.json({ status: 401, code: 'TOKEN_INVALID' }, { status: 401 }),
-  ),
-)
-
-beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
-/** Giờ (đồng hồ giả) chạy của mỗi setTimeout còn chờ, để tick() nhảy thẳng tới timer kế tiếp. */
-const timerDue = new Map<unknown, number>()
+/** Server giả: ghi nhận request rồi trả kết quả như API client trả cho hook. */
+async function fakeSaveAnswer(_attemptId: string, questionId: string, body: unknown) {
+  await Promise.resolve()
+  received.push({ at: Date.now(), questionId, body })
+  if (tokenExpiredOnce) {
+    tokenExpiredOnce = false
+    // API client gọi /auth/refresh; được thì gửi lại request, không được thì ném lỗi 401
+    if (!refreshOk) throw new ApiError(401, 'TOKEN_EXPIRED', 'expired')
+    received.push({ at: Date.now(), questionId, body })
+  }
+  const reject = rejectFor[questionId]
+  if (reject) throw new ApiError(reject.status, reject.code, reject.detail)
+  if (mode === 'closed') throw new ApiError(409, 'ATTEMPT_CLOSED', 'closed')
+  if (mode === 'network' || failuresLeft > 0) {
+    failuresLeft--
+    throw new TypeError('Failed to fetch')
+  }
+}
 
 beforeEach(() => {
   vi.useFakeTimers()
-  timerDue.clear()
-  const fakeSetTimeout = globalThis.setTimeout
-  const fakeClearTimeout = globalThis.clearTimeout
-  globalThis.setTimeout = ((handler: (...a: unknown[]) => void, ms = 0, ...args: unknown[]) => {
-    const id: unknown = fakeSetTimeout(() => {
-      timerDue.delete(id)
-      handler(...args)
-    }, ms)
-    timerDue.set(id, Date.now() + Math.max(0, ms))
-    return id
-  }) as typeof setTimeout
-  globalThis.clearTimeout = ((id: Parameters<typeof clearTimeout>[0]) => {
-    timerDue.delete(id)
-    fakeClearTimeout(id)
-  }) as typeof clearTimeout
   received = []
   failuresLeft = 0
   mode = 'ok'
@@ -104,35 +62,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  server.resetHandlers()
 })
-afterAll(() => server.close())
 
-/** Chờ mọi request đang bay xong thật (MSW chạy trên event loop thật) trong khi đồng hồ giả đứng yên. */
-async function settle() {
-  do {
-    await Promise.allSettled([...inflight])
-    for (let i = 0; i < 10; i++) await Promise.resolve()
-  } while (inflight.size > 0)
-}
-
-/**
- * Đẩy đồng hồ giả tới từng timer kế tiếp; sau mỗi bước dừng đồng hồ chờ request đang bay xong rồi
- * mới đi tiếp. `advanceTimersByTimeAsync(ms)` một lần thì đồng hồ chạy trước response: máy CI chậm
- * thấy request trễ và khoảng thử lại lệch (lỗi chập chờn từ 2026-12-08).
- */
-const tick = (ms: number) =>
-  act(async () => {
-    const end = Date.now() + ms
-    await settle()
-    for (let guard = 0; guard < 10_000; guard++) {
-      const target = Math.min(end, ...timerDue.values())
-      vi.advanceTimersByTime(Math.max(0, target - Date.now()))
-      await settle()
-      if (target >= end) break
-    }
-  })
-
+const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 describe('useAnswerQueue (NFR-REL-03)', () => {
   it('debounce 1 s, giá trị mới nhất theo questionId thắng', async () => {
     const { result } = renderHook(() => useAnswerQueue(ATTEMPT))
