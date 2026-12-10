@@ -47,9 +47,10 @@ test('bước 1: tạo giáo viên, học viên; người nhận đặt mật kh
     birthDate: birthDateYearsAgo(25),
   })
 
+  // Học viên chưa có ghi danh Đang dùng là học viên tiềm năng nên vào trang chào (002 M-1, FR-S05)
   for (const [email, home] of [
     [TEACHER_EMAIL, '/teacher'],
-    [STUDENT_EMAIL, '/student'],
+    [STUDENT_EMAIL, '/student/welcome'],
   ]) {
     const page = await acceptInvite(browser, email)
     await page.getByRole('checkbox').check()
@@ -313,7 +314,8 @@ test('bước 16: chưa tích đồng ý thì bị từ chối; tích đồng ý
   await page.context().close()
 
   const student = await login(browser, CHILD_EMAIL)
-  await expect(student).toHaveURL(/\/student$/)
+  // chưa có ghi danh Đang dùng nên là học viên tiềm năng (002 M-1)
+  await expect(student).toHaveURL(/\/student\/welcome$/)
   await student.context().close()
 })
 
