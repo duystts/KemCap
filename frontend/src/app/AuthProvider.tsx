@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { authApi } from '@/lib/api/auth'
+import { getStudentStatus } from '@/lib/api/catalog'
 import {
   CONSENT_REQUIRED_EVENT,
   SESSION_EXPIRED_EVENT,
@@ -23,6 +24,19 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/**
+ * Học viên: RequireRole chờ `student-status` rồi mới tải trang. Vai trò có sẵn trong phản hồi
+ * refresh/login nên gọi luôn, song song với `/me`, thay vì đợi `/me` xong (T143, LCP mobile).
+ */
+function prefetchStudentStatus(role: string | undefined) {
+  if (role !== 'STUDENT') return
+  void queryClient.prefetchQuery({
+    queryKey: ['student-status'],
+    queryFn: getStudentStatus,
+    retry: false,
+  })
+}
+
 /** Khôi phục phiên bằng refresh cookie khi tải trang; giữ thông tin /me. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   // PUB-001: chưa từng đăng nhập trên trình duyệt này thì khỏi gọi /auth/refresh (chắc chắn 401)
@@ -42,7 +56,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!hasSessionHint()) return
     let cancelled = false
     refreshSession()
-      .then((session) => (session && !cancelled ? loadMe() : null))
+      .then((session) => {
+        if (!session || cancelled) return null
+        prefetchStudentStatus(session.user?.role)
+        return loadMe()
+      })
       .then((loaded) => {
         if (!loaded && !cancelled) setStatus('anonymous')
       })
@@ -72,7 +90,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       me,
       login: async (email, password) => {
-        await authApi.login(email, password)
+        const session = await authApi.login(email, password)
+        prefetchStudentStatus(session?.user?.role)
         return loadMe()
       },
       logout: async () => {

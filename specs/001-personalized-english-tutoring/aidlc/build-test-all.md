@@ -316,3 +316,19 @@ Các mục trên là lượt 2026-11-03, chỉ backend. Lượt này chạy trê
 Các mục trước đây NOT RUN vì thiếu FE (mục 2.3, 2.6): đã có màn hình, Playwright phủ bước 1–5, 8, 11, 15–17; phòng học (bước 7) kiểm thủ công với LiveKit thật ở T079 và T143; các bước còn lại kiểm thủ công khi làm từng task FE, chưa có lượt chạy trọn 24 bước qua giao diện. F4 (link trong email tới `/sessions/:id`): route đã có trên `main`; bấm thử từ thư thật để T146.
 
 **Verdict lượt này: PASS_WITH_NOTES**: build và test xanh cả backend lẫn FE; còn T143 (usability) và T146 cần người, làm ngày 11/11.
+
+## Lượt 2026-12-10: đo lại T143 trên `main` sau feature 002, 003
+
+Giao diện đã đổi nhiều từ lượt đo 2026-11-08 (theme mới, menu học viên tiềm năng, lộ trình 003), và script đo của PR #34 không được lưu trong repo. Lượt này thêm `frontend/e2e/mobile.spec.ts` (chạy riêng: `npx playwright test mobile`), máy ảo 390×844, cảm ứng; backend profile `local,demo-seed`, FE bản build (`vite preview`).
+
+| Hạng mục | Kết quả |
+|---|---|
+| Tràn ngang 7 trang học viên (trang chủ, đặt lịch, lịch học, lộ trình, bài tập, tiến bộ, gói học) | **PASS**: `scrollWidth` 390/390 cả 7 trang; xem ảnh từng trang. Lịch học hiện theo ngày |
+| Đặt một buổi trên điện thoại (SC-001, phần máy đo) | **PASS**: 4 lần chạm (tab Đặt lịch → ngày → khung giờ → xác nhận), máy thao tác 1,2–1,4 s |
+| LCP mobile (4G chậm 150 ms / 1,6 Mbps, CPU chậm 4 lần, đo trong Chrome) | Trước khi sửa: **FAIL** 2/3 lượt; lịch học 2,91–3,05 s, lộ trình 2,92–3,14 s. Sau khi sửa: **PASS** 4/4 lượt; chậm nhất lịch học 2,76 s, lộ trình 2,96 s, các trang khác 2,2–2,6 s |
+| Vitest, lint, tsc, prettier | **PASS**: 469/469; lint chỉ có 3 cảnh báo có sẵn ở file khác |
+| Playwright `self-signup-placement` (học viên tiềm năng đi qua `student-status`) | **PASS** 2/2 |
+
+Nguyên nhân LCP chậm: từ 002, RequireRole đợi `GET /me/student-status` sau `/me` rồi mới tải code trang, thành chuỗi refresh → /me → student-status → chunk trang nối tiếp nhau. Sửa: (1) `AuthProvider` gọi trước `student-status` ngay khi refresh/login trả về vai trò STUDENT, song song với `/me`; (2) `router.tsx` tải trước chunk của trang lịch học, lộ trình khi người dùng mở thẳng URL đó.
+
+Chưa làm (cần người thật): phiên thử SC-001 (đặt lịch trên điện thoại < 1 phút) và SC-008 (phiếu đánh giá < 3 phút) với 1–2 người, bấm giờ. Lighthouse đầy đủ (accessibility, best practices) không chạy lại lượt này; lượt đo trên là LCP trong Chrome với throttling của DevTools.

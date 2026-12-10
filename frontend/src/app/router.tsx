@@ -16,7 +16,8 @@ export const PlaceholderPage = lazy(() => import('./PlaceholderPage'))
 // Scheduling & Video features (U3)
 const AvailabilityEditor = lazy(() => import('@/features/scheduling/AvailabilityEditor'))
 const BookSessionPage = lazy(() => import('@/features/scheduling/BookSessionPage'))
-const ScheduleCalendar = lazy(() => import('@/features/scheduling/ScheduleCalendar'))
+const loadScheduleCalendar = () => import('@/features/scheduling/ScheduleCalendar')
+const ScheduleCalendar = lazy(loadScheduleCalendar)
 const SessionDetailPage = lazy(() => import('@/features/scheduling/SessionDetailPage'))
 const ClassroomPage = lazy(() => import('@/features/classroom/ClassroomPage'))
 
@@ -42,9 +43,8 @@ const ReceivablesPage = lazy(() => import('@/features/billing/ReceivablesPage'))
 const DashboardPage = lazy(() => import('@/features/admin/dashboard/DashboardPage'))
 
 // Learning & Proficiency (U4)
-const StudentLearningPathPage = lazy(
-  () => import('@/features/learning/path/StudentLearningPathPage'),
-)
+const loadStudentLearningPath = () => import('@/features/learning/path/StudentLearningPathPage')
+const StudentLearningPathPage = lazy(loadStudentLearningPath)
 const PendingReportsList = lazy(() => import('@/features/learning/report/PendingReportsList'))
 const StudentHomePage = lazy(() => import('@/features/learning/feedback/StudentHomePage'))
 const AssignmentsPage = lazy(() => import('@/features/learning/assignments/AssignmentsPage'))
@@ -74,6 +74,18 @@ const ConsultationsPage = lazy(() => import('@/features/admin/consultations/Cons
 
 function page(node: ReactNode) {
   return <Suspense fallback={<div className="p-8 text-sm">Đang tải…</div>}>{node}</Suspense>
+}
+
+/**
+ * Trang nặng mở thẳng bằng URL (tải lại, link trong email): tải code trang ngay lúc khởi động, song
+ * song với refresh → /me → student-status, thay vì đợi RequireRole xong mới tải (T143, LCP mobile).
+ */
+const PRELOAD_ON_ENTRY: [RegExp, () => Promise<unknown>][] = [
+  [/^\/(student|teacher|admin)\/schedule\/?$/, loadScheduleCalendar],
+  [/^\/student\/learning-path\/?$/, loadStudentLearningPath],
+]
+if (typeof window !== 'undefined') {
+  PRELOAD_ON_ENTRY.find(([path]) => path.test(window.location.pathname))?.[1]()
 }
 
 export const router = createBrowserRouter([
