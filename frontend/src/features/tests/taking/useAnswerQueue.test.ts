@@ -73,8 +73,26 @@ const server = setupServer(
 )
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+/** Giờ (đồng hồ giả) chạy của mỗi setTimeout còn chờ, để tick() nhảy thẳng tới timer kế tiếp. */
+const timerDue = new Map<unknown, number>()
+
 beforeEach(() => {
   vi.useFakeTimers()
+  timerDue.clear()
+  const fakeSetTimeout = globalThis.setTimeout
+  const fakeClearTimeout = globalThis.clearTimeout
+  globalThis.setTimeout = ((handler: (...a: unknown[]) => void, ms = 0, ...args: unknown[]) => {
+    const id: unknown = fakeSetTimeout(() => {
+      timerDue.delete(id)
+      handler(...args)
+    }, ms)
+    timerDue.set(id, Date.now() + Math.max(0, ms))
+    return id
+  }) as typeof setTimeout
+  globalThis.clearTimeout = ((id: Parameters<typeof clearTimeout>[0]) => {
+    timerDue.delete(id)
+    fakeClearTimeout(id)
+  }) as typeof clearTimeout
   received = []
   failuresLeft = 0
   mode = 'ok'
@@ -99,18 +117,20 @@ async function settle() {
 }
 
 /**
- * Đẩy đồng hồ giả từng mili giây; có request đang bay thì dừng đồng hồ chờ nó xong rồi mới đi tiếp.
- * `advanceTimersByTimeAsync(ms)` một lần thì đồng hồ chạy trước response: máy CI chậm sẽ thấy
- * request trễ và khoảng thử lại lệch (lỗi chập chờn ngày 2026-12-08).
+ * Đẩy đồng hồ giả tới từng timer kế tiếp; sau mỗi bước dừng đồng hồ chờ request đang bay xong rồi
+ * mới đi tiếp. `advanceTimersByTimeAsync(ms)` một lần thì đồng hồ chạy trước response: máy CI chậm
+ * thấy request trễ và khoảng thử lại lệch (lỗi chập chờn từ 2026-12-08).
  */
 const tick = (ms: number) =>
   act(async () => {
+    const end = Date.now() + ms
     await settle()
-    for (let i = 0; i < ms; i++) {
-      vi.advanceTimersByTime(1)
-      if (inflight.size > 0) await settle()
+    for (let guard = 0; guard < 10_000; guard++) {
+      const target = Math.min(end, ...timerDue.values())
+      vi.advanceTimersByTime(Math.max(0, target - Date.now()))
+      await settle()
+      if (target >= end) break
     }
-    await settle()
   })
 
 describe('useAnswerQueue (NFR-REL-03)', () => {
