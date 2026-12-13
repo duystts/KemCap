@@ -1,0 +1,91 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../data/auth_repository.dart';
+import '../models/user_summary.dart';
+
+class AuthState {
+  const AuthState({
+    this.user,
+    this.isInitialized = false,
+    this.isLoading = false,
+    this.errorMessage,
+  });
+
+  final UserSummary? user;
+  final bool isInitialized;
+  final bool isLoading;
+  final String? errorMessage;
+
+  bool get isAuthenticated => user != null;
+
+  AuthState copyWith({
+    UserSummary? user,
+    bool clearUser = false,
+    bool? isInitialized,
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return AuthState(
+      user: clearUser ? null : (user ?? this.user),
+      isInitialized: isInitialized ?? this.isInitialized,
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+}
+
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(
+  AuthNotifier.new,
+);
+
+class AuthNotifier extends Notifier<AuthState> {
+  @override
+  AuthState build() {
+    Future.microtask(_restore);
+    return const AuthState();
+  }
+
+  Future<void> _restore() async {
+    try {
+      final user = await ref.read(authRepositoryProvider).restoreSession();
+      state = state.copyWith(
+        user: user,
+        clearUser: user == null,
+        isInitialized: true,
+      );
+    } catch (_) {
+      state = state.copyWith(clearUser: true, isInitialized: true);
+    }
+  }
+
+  Future<bool> login({required String email, required String password}) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final user = await ref
+          .read(authRepositoryProvider)
+          .login(email: email, password: password);
+      state = state.copyWith(
+        user: user,
+        isInitialized: true,
+        isLoading: false,
+        clearError: true,
+      );
+      return true;
+    } on AuthException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      return false;
+    } catch (_) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Đã xảy ra lỗi không xác định.',
+      );
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    state = state.copyWith(isLoading: true);
+    await ref.read(authRepositoryProvider).logout();
+    state = const AuthState(isInitialized: true);
+  }
+}
