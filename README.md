@@ -13,7 +13,8 @@ học viên. Đặc tả đầy đủ ở [spec.md](specs/001-personalized-engli
 | `backend/` | Spring Boot 4.1 + Spring Modulith, Java 21, PostgreSQL, Flyway |
 | `frontend/` | React + Vite + TypeScript + Tailwind |
 | `deploy/` | Docker Compose production, Caddy, sao lưu và khôi phục ([hướng dẫn](deploy/README.md)) |
-| `specs/001-personalized-english-tutoring/` | Spec, plan, tasks, contract API, trạng thái AI-DLC |
+| `docs/` | Tài liệu tổng hợp kiến trúc và hướng dẫn phát triển ([PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)) |
+| `specs/` | Đặc tả nghiệp vụ, mô hình dữ liệu, API contract và quickstart theo từng tính năng |
 
 ## Kiến trúc
 
@@ -32,8 +33,8 @@ Backend là **một ứng dụng** chia thành các module có ranh giới rõ. 
 | `shared` | Bảo mật, xử lý lỗi, hạ tầng dùng chung |
 
 Dịch vụ ngoài (video, email) nằm sau port do domain định nghĩa, chọn adapter qua cấu hình, có bản giả lập để
-chạy local và test. Quy tắc bắt buộc của dự án nằm trong
-[constitution](.specify/memory/constitution.md); contract API ở
+chạy local và test. Quy tắc kiến trúc và phát triển nằm trong
+[PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md); contract API ở
 [rest-api.md](specs/001-personalized-english-tutoring/contracts/rest-api.md).
 
 ## Chạy local
@@ -124,10 +125,6 @@ Javadoc; nếu không, `ModularityTests.writesModuleDocumentation` sẽ lỗi v�
 | #3 | FE `learning`, chuông thông báo; usability phiếu đánh giá |
 | #4 | FE `catalog`, `billing`, `admin` (dashboard, báo cáo, màn privacy); smoke luồng giáo vụ |
 
-Phân chia theo unit, lịch và tiến độ ở
-[unit-of-work.md](specs/001-personalized-english-tutoring/aidlc/unit-of-work.md) và
-[aidlc-state.md](specs/001-personalized-english-tutoring/aidlc/aidlc-state.md).
-
 ## Quy trình PR
 
 - Trunk-based: nhánh ngắn hạn từ `main`, PR nhỏ (mục tiêu dưới ~400 dòng), merge trong 1–2 ngày.
@@ -136,9 +133,6 @@ Phân chia theo unit, lịch và tiến độ ở
 - CI đỏ thì không merge. Logic trọng yếu (đặt lịch, trừ buổi, học phí, phân quyền) có test trước; lỗi ở phần
   này phải có test tái hiện trước khi sửa.
 - Schema chỉ đổi qua migration Flyway mới, không sửa migration đã merge. Secret không vào Git.
-- PR FE không sửa `aidlc-state.md`, `audit.md`, `tasks.md` của người khác và không chứa code backend.
-- Tính năng đi theo Spec Kit (spec → plan → tasks → implement) và AI-DLC: duyệt plan từng unit, cài đặt, rồi
-  build & test cùng review độc lập.
 
 ## Demo và triển khai
 
