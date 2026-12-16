@@ -32,14 +32,25 @@ final class PaperWords {
   private PaperWords() {}
 
   static Set<String> of(TestVersion version) {
+    return of(version, null);
+  }
+
+  static Set<String> of(TestVersion version, Set<java.util.UUID> allowedQuestionIds) {
     Set<String> words = new LinkedHashSet<>();
     for (TestGroup g : version.getGroups()) {
-      addTokens(g.getPassage(), words);
+      boolean hasSelectedQuestion = false;
       for (TestQuestion q : g.getQuestions()) {
+        if (allowedQuestionIds != null && !allowedQuestionIds.contains(q.getId())) {
+          continue;
+        }
+        hasSelectedQuestion = true;
         addTokens(q.getPrompt(), words);
         for (TestOption o : q.getOptions()) {
           addTokens(o.getText(), words);
         }
+      }
+      if (hasSelectedQuestion) {
+        addTokens(g.getPassage(), words);
       }
     }
     return words;

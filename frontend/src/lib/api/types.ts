@@ -297,9 +297,54 @@ export interface AudioUpload {
   sizeBytes: number
 }
 
+export type PlacementGoalType =
+  | 'IELTS'
+  | 'TOEIC'
+  | 'COMMUNICATION'
+  | 'BUSINESS'
+  | 'KIDS'
+  | 'OTHER'
+
+export type SelfAssessedLevel =
+  | 'BEGINNER'
+  | 'ELEMENTARY'
+  | 'INTERMEDIATE'
+  | 'UPPER_INTERMEDIATE'
+  | 'ADVANCED'
+
+export interface PlacementAim {
+  goalType: PlacementGoalType | null
+  targetCefr: string | null
+  targetLabel: string | null
+  selfLevel: SelfAssessedLevel | null
+  weeklyHours: number | null
+}
+
+export interface PlacementStartRequest {
+  goalType?: PlacementGoalType
+  targetCefr?: string
+  targetLabel?: string
+  selfLevel?: SelfAssessedLevel
+  weeklyHours?: number
+  deadline?: string
+}
+
+export interface PlacementAimTest {
+  goalType: PlacementGoalType
+  testId: string
+  testTitle: string | null
+}
+
 export interface PlacementSetting {
   testId: string | null
   testTitle: string | null
+  aimTests?: PlacementAimTest[]
+}
+
+export interface PlacementCurrentGoal {
+  type: PlacementGoalType
+  target: string
+  deadline: string | null
 }
 
 // learning — làm bài
@@ -314,6 +359,10 @@ export interface PlacementInfo {
   nextAllowedAt: string | null
   lastAttemptId: string | null
   inProgressAttemptId: string | null
+  totalQuestionCount?: number | null
+  tailored?: boolean
+  matchedAimTest?: boolean
+  currentGoal?: PlacementCurrentGoal | null
 }
 
 export type AttemptSource = 'PLACEMENT' | 'ASSIGNMENT'
@@ -346,6 +395,8 @@ export interface AttemptView {
   unknownWords?: Record<string, string[]>
   /** Đã báo lỗi âm thanh trong lượt này. */
   audioIssueReported?: boolean
+  /** Mục tiêu học viên chọn trước khi làm test đầu vào. */
+  aim?: PlacementAim | null
 }
 
 export interface AttemptAnswerResult {
@@ -416,6 +467,8 @@ export interface AttemptResult {
   diagnosis?: Diagnosis | null
   /** Từ đã đánh dấu theo câu, như khi lượt còn mở (backend trả, đối chiếu T147). */
   unknownWords?: Record<string, string[]>
+  /** Mục tiêu (aim) học viên chọn trước khi làm test đầu vào. */
+  aim?: PlacementAim | null
 }
 
 export interface PlayResult {

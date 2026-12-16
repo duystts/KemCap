@@ -45,6 +45,7 @@ public interface TestAnswerRepository extends JpaRepository<TestAnswer, UUID> {
           join test_question q on q.group_id = g.id
           where a.id = :attemptId
             and q.id = :questionId
+            and (a.selected_question_ids is null or q.id = any(a.selected_question_ids))
             and a.student_id = :studentId
             and a.status = 'IN_PROGRESS'
             and (a.deadline_at is null

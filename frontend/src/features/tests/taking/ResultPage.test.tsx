@@ -278,6 +278,23 @@ describe('ResultPage', () => {
     renderPage('att-open')
     expect(await screen.findByText('Trang làm bài')).toBeInTheDocument()
   })
+
+  it('hiển thị mục tiêu (Aim) đã chọn trên trang kết quả', async () => {
+    seedSubmitted({
+      aim: {
+        goalType: 'IELTS',
+        targetCefr: 'B2',
+        targetLabel: 'IELTS 6.5',
+        selfLevel: 'ELEMENTARY',
+        weeklyHours: 5,
+      },
+    })
+    renderPage()
+
+    expect(await screen.findByText(/Mục tiêu bạn đã chọn/i)).toBeInTheDocument()
+    expect(screen.getByText('IELTS 6.5')).toBeInTheDocument()
+    expect(screen.getByText(/Đích CEFR: B2/i)).toBeInTheDocument()
+  })
 })
 
 function leakyResult(source: 'PLACEMENT' | 'ASSIGNMENT'): AttemptResult {

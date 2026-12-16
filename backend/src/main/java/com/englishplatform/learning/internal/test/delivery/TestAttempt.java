@@ -12,7 +12,12 @@ import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Một lượt làm bài (FR-S16, R-12). Giờ tính ở server: {@code deadlineAt = startedAt + thời gian làm
@@ -78,6 +83,25 @@ public class TestAttempt extends BaseEntity {
   @Column(name = "vocab_level", length = 8)
   private String vocabLevel;
 
+  @Column(name = "aim_goal_type", length = 32)
+  private String aimGoalType;
+
+  @Column(name = "aim_target_cefr", length = 16)
+  private String aimTargetCefr;
+
+  @Column(name = "aim_target_label", length = 200)
+  private String aimTargetLabel;
+
+  @Column(name = "aim_self_level", length = 32)
+  private String aimSelfLevel;
+
+  @Column(name = "aim_weekly_hours")
+  private Integer aimWeeklyHours;
+
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(name = "selected_question_ids")
+  private UUID[] selectedQuestionIds;
+
   @Version private long version;
 
   protected TestAttempt() {}
@@ -97,6 +121,24 @@ public class TestAttempt extends BaseEntity {
     this.deadlineAt =
         durationMinutes == null ? null : startedAt.plus(Duration.ofMinutes(durationMinutes));
     this.status = AttemptStatus.IN_PROGRESS;
+  }
+
+  public void applyPlacementAim(
+      String goalType,
+      String targetCefr,
+      String targetLabel,
+      String selfLevel,
+      Integer weeklyHours,
+      List<UUID> selectedQuestions) {
+    this.aimGoalType = goalType;
+    this.aimTargetCefr = targetCefr;
+    this.aimTargetLabel = targetLabel;
+    this.aimSelfLevel = selfLevel;
+    this.aimWeeklyHours = weeklyHours;
+    this.selectedQuestionIds =
+        selectedQuestions == null || selectedQuestions.isEmpty()
+            ? null
+            : selectedQuestions.toArray(UUID[]::new);
   }
 
   public boolean isOpen() {
@@ -232,5 +274,37 @@ public class TestAttempt extends BaseEntity {
 
   public String getVocabLevel() {
     return vocabLevel;
+  }
+
+  public String getAimGoalType() {
+    return aimGoalType;
+  }
+
+  public String getAimTargetCefr() {
+    return aimTargetCefr;
+  }
+
+  public String getAimTargetLabel() {
+    return aimTargetLabel;
+  }
+
+  public String getAimSelfLevel() {
+    return aimSelfLevel;
+  }
+
+  public Integer getAimWeeklyHours() {
+    return aimWeeklyHours;
+  }
+
+  public boolean hasAim() {
+    return aimGoalType != null || aimTargetCefr != null || aimTargetLabel != null;
+  }
+
+  /** Null khi lượt dùng toàn bộ câu của phiên bản; ngược lại là tập câu đã lọc theo aim. */
+  public Set<UUID> selectedQuestionIdSet() {
+    if (selectedQuestionIds == null || selectedQuestionIds.length == 0) {
+      return null;
+    }
+    return new LinkedHashSet<>(List.of(selectedQuestionIds));
   }
 }

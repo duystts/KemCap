@@ -148,8 +148,39 @@ public class AttemptService {
   @Transactional(propagation = Propagation.MANDATORY)
   public TestAttempt createPlacement(
       UUID studentId, UUID versionId, Integer durationMinutes, Instant now) {
-    return attempts.saveAndFlush(
-        new TestAttempt(versionId, studentId, AttemptSource.PLACEMENT, null, now, durationMinutes));
+    return createPlacement(
+        studentId, versionId, durationMinutes, now, null, null, null, null, null, null);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public TestAttempt createPlacement(
+      UUID studentId,
+      UUID versionId,
+      Integer durationMinutes,
+      Instant now,
+      String aimGoalType,
+      String aimTargetCefr,
+      String aimTargetLabel,
+      String aimSelfLevel,
+      Integer aimWeeklyHours,
+      List<UUID> selectedQuestionIds) {
+    TestAttempt attempt =
+        new TestAttempt(versionId, studentId, AttemptSource.PLACEMENT, null, now, durationMinutes);
+    if (aimGoalType != null
+        || aimTargetCefr != null
+        || aimTargetLabel != null
+        || aimSelfLevel != null
+        || aimWeeklyHours != null
+        || (selectedQuestionIds != null && !selectedQuestionIds.isEmpty())) {
+      attempt.applyPlacementAim(
+          aimGoalType,
+          aimTargetCefr,
+          aimTargetLabel,
+          aimSelfLevel,
+          aimWeeklyHours,
+          selectedQuestionIds);
+    }
+    return attempts.saveAndFlush(attempt);
   }
 
   /**
@@ -387,8 +418,11 @@ public class AttemptService {
           }
           userDirectory.requireNotAnonymized(caller.id());
           TestVersion version = loadVersion(attempt);
+          Set<UUID> allowed = attempt.selectedQuestionIdSet();
           boolean inVersion =
-              version.allQuestions().stream().anyMatch(q -> q.getId().equals(questionId));
+              version.allQuestions().stream()
+                  .filter(q -> allowed == null || allowed.contains(q.getId()))
+                  .anyMatch(q -> q.getId().equals(questionId));
           if (!inVersion) {
             throw notFound();
           }
@@ -409,7 +443,8 @@ public class AttemptService {
           List<AttemptUnknownWord> all =
               unknownWords.findByAttemptIdOrderByCreatedAtAscWordAsc(attemptId);
           String vocabLevel =
-              evaluator.vocabLevel(version, all.stream().map(AttemptUnknownWord::getWord).toList());
+              evaluator.vocabLevel(
+                  version, all.stream().map(AttemptUnknownWord::getWord).toList(), allowed);
           attempt.changeVocabLevel(vocabLevel);
           return new UnknownWordsResult(
               all.stream()
@@ -448,8 +483,10 @@ public class AttemptService {
       throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
     }
     TestVersion version = loadVersion(attempt);
+    Set<UUID> allowed = attempt.selectedQuestionIdSet();
     TestQuestion question =
         version.allQuestions().stream()
+            .filter(q -> allowed == null || allowed.contains(q.getId()))
             .filter(q -> q.getId().equals(questionId))
             .findFirst()
             .orElseThrow(this::notFound);
@@ -477,7 +514,11 @@ public class AttemptService {
         unknownWords.findByAttemptIdOrderByCreatedAtAscWordAsc(attempt.getId());
     Evaluation evaluation =
         evaluator.evaluate(
-            version, saved, words.stream().map(AttemptUnknownWord::getWord).toList(), false);
+            version,
+            saved,
+            words.stream().map(AttemptUnknownWord::getWord).toList(),
+            false,
+            allowed);
     Map<UUID, String> names = writer.write(attempt.getId(), evaluation, now);
     boolean completed = apply(attempt, evaluation);
     if (completed) {
@@ -551,7 +592,11 @@ public class AttemptService {
         unknownWords.findByAttemptIdOrderByCreatedAtAscWordAsc(attempt.getId());
     Evaluation evaluation =
         evaluator.evaluate(
-            version, saved, words.stream().map(AttemptUnknownWord::getWord).toList(), true);
+            version,
+            saved,
+            words.stream().map(AttemptUnknownWord::getWord).toList(),
+            true,
+            attempt.selectedQuestionIdSet());
     Map<UUID, String> names = writer.write(attempt.getId(), evaluation, now);
     Optional<AssignmentTerms.Terms> terms = terms(attempt);
     attempt.markSubmitted(now, auto, terms.map(AssignmentTerms.Terms::dueAt).orElse(null));

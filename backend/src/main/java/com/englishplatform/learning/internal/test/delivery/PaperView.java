@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -43,39 +44,59 @@ public record PaperView(
    *     đổi khi tải lại
    */
   public static PaperView of(String title, TestVersion version, long shuffleSeed) {
+    return of(title, version, shuffleSeed, null, version.getDurationMinutes());
+  }
+
+  public static PaperView of(
+      String title,
+      TestVersion version,
+      long shuffleSeed,
+      Set<UUID> allowedQuestionIds,
+      Integer durationMinutes) {
     Random random = new Random(shuffleSeed);
     List<PaperGroup> groups =
         version.getGroups().stream()
             .map(
-                g ->
-                    new PaperGroup(
-                        g.getId(),
-                        g.getKind(),
-                        g.getPassage(),
-                        g.getAudioAssetId(),
-                        g.getMaxPlays(),
-                        g.getQuestions().stream()
-                            .map(
-                                q -> {
-                                  List<PaperOption> options =
-                                      new ArrayList<>(
-                                          q.getOptions().stream()
-                                              .map(o -> new PaperOption(o.getId(), o.getText()))
-                                              .toList());
-                                  if (version.isShuffleOptions()) {
-                                    Collections.shuffle(options, random);
-                                  }
-                                  return new PaperQuestion(
-                                      q.getId(),
-                                      q.getType(),
-                                      q.getPrompt(),
-                                      q.getSkill(),
-                                      q.getPoints(),
-                                      q.getWordLimit(),
-                                      List.copyOf(options));
-                                })
-                            .toList()))
+                g -> {
+                  List<PaperQuestion> qs =
+                      g.getQuestions().stream()
+                          .filter(
+                              q ->
+                                  allowedQuestionIds == null
+                                      || allowedQuestionIds.contains(q.getId()))
+                          .map(
+                              q -> {
+                                List<PaperOption> options =
+                                    new ArrayList<>(
+                                        q.getOptions().stream()
+                                            .map(o -> new PaperOption(o.getId(), o.getText()))
+                                            .toList());
+                                if (version.isShuffleOptions()) {
+                                  Collections.shuffle(options, random);
+                                }
+                                return new PaperQuestion(
+                                    q.getId(),
+                                    q.getType(),
+                                    q.getPrompt(),
+                                    q.getSkill(),
+                                    q.getPoints(),
+                                    q.getWordLimit(),
+                                    List.copyOf(options));
+                              })
+                          .toList();
+                  if (qs.isEmpty()) {
+                    return null;
+                  }
+                  return new PaperGroup(
+                      g.getId(),
+                      g.getKind(),
+                      g.getPassage(),
+                      g.getAudioAssetId(),
+                      g.getMaxPlays(),
+                      qs);
+                })
+            .filter(java.util.Objects::nonNull)
             .toList();
-    return new PaperView(title, version.getDescription(), version.getDurationMinutes(), groups);
+    return new PaperView(title, version.getDescription(), durationMinutes, groups);
   }
 }

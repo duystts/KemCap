@@ -720,7 +720,7 @@ export const testsAuthoringHandlers: RequestHandler[] = [
   http.put(`${API}/placement/setting`, async ({ request }) => {
     const { testId } = (await request.json()) as { testId: string | null }
     if (testId === null) {
-      placement = { testId: null, testTitle: null }
+      placement = { testId: null, testTitle: null, aimTests: placement.aimTests ?? [] }
       return HttpResponse.json(placement)
     }
     const test = find(testId)
@@ -732,7 +732,33 @@ export const testsAuthoringHandlers: RequestHandler[] = [
         'Chỉ đặt được bài đã xuất bản có mục đích Test đầu vào hoặc Cả hai.',
       )
     }
-    placement = { testId, testTitle: test.detail.title }
+    placement = { testId, testTitle: test.detail.title, aimTests: placement.aimTests ?? [] }
+    return HttpResponse.json(placement)
+  }),
+
+  http.put(`${API}/placement/setting/aims/:goalType`, async ({ params, request }) => {
+    const goalType = String(params.goalType) as NonNullable<
+      typeof placement.aimTests
+    >[number]['goalType']
+    const { testId } = (await request.json()) as { testId: string | null }
+    const currentAimTests = (placement.aimTests ?? []).filter((a) => a.goalType !== goalType)
+    if (testId === null) {
+      placement = { ...placement, aimTests: currentAimTests }
+      return HttpResponse.json(placement)
+    }
+    const test = find(testId)
+    if (!test) return problem(404, 'NOT_FOUND', 'Không tìm thấy')
+    if (test.detail.status !== 'PUBLISHED' || test.detail.purpose === 'TEACHING') {
+      return problem(
+        422,
+        'VALIDATION_FAILED',
+        'Chỉ đặt được bài đã xuất bản có mục đích Test đầu vào hoặc Cả hai.',
+      )
+    }
+    placement = {
+      ...placement,
+      aimTests: [...currentAimTests, { goalType, testId, testTitle: test.detail.title }],
+    }
     return HttpResponse.json(placement)
   }),
 ]

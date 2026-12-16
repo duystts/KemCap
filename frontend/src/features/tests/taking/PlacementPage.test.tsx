@@ -123,4 +123,20 @@ describe('PlacementPage', () => {
     )
     expect(screen.queryByRole('button', { name: 'Bắt đầu làm bài' })).toBeNull()
   })
+
+  it('chọn mục tiêu (Aim) và mức tự đánh giá: cập nhật preview đề đã điều chỉnh và gửi kèm khi bắt đầu', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Test thử trình độ tiếng Anh' })
+
+    await user.click(screen.getByRole('button', { name: /Luyện thi IELTS/i }))
+    await user.click(screen.getByRole('button', { name: 'Cơ bản' }))
+
+    expect(await screen.findByText(/lọc từ 10 câu/i)).toBeInTheDocument()
+    expect(screen.getByText(/8 câu/)).toBeInTheDocument()
+    expect(screen.getByText('16 phút')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Bắt đầu làm bài' }))
+    expect(await screen.findByText('Trang làm bài att-1')).toBeInTheDocument()
+  })
 })
