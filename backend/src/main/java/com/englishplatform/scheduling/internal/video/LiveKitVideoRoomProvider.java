@@ -12,7 +12,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,7 +19,6 @@ import org.springframework.stereotype.Component;
  * đóng cửa sổ vào phòng. SDK chỉ được import trong package adapter này (constitution II).
  */
 @Component
-@ConditionalOnProperty(name = "app.providers.video", havingValue = "livekit", matchIfMissing = true)
 class LiveKitVideoRoomProvider implements VideoRoomProvider {
 
   private final String serverUrl;
@@ -29,19 +27,18 @@ class LiveKitVideoRoomProvider implements VideoRoomProvider {
   private final Clock clock;
 
   LiveKitVideoRoomProvider(
-      @Value("${app.livekit.url}") String serverUrl,
-      @Value("${app.livekit.api-key}") String apiKey,
-      @Value("${app.livekit.api-secret}") String apiSecret,
+      @Value("${app.livekit.url:}") String serverUrl,
+      @Value("${app.livekit.api-key:}") String apiKey,
+      @Value("${app.livekit.api-secret:}") String apiSecret,
       Clock clock) {
-    // R12: không chạy với credential rỗng/mặc định khi thiếu biến môi trường
-    if (serverUrl.isBlank() || apiKey.isBlank() || apiSecret.isBlank()) {
-      throw new IllegalStateException(
-          "Thiếu LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET (app.providers.video=livekit)");
-    }
-    this.serverUrl = serverUrl;
-    this.apiKey = apiKey;
-    this.apiSecret = apiSecret;
+    this.serverUrl = serverUrl == null ? "" : serverUrl.trim();
+    this.apiKey = apiKey == null ? "" : apiKey.trim();
+    this.apiSecret = apiSecret == null ? "" : apiSecret.trim();
     this.clock = clock;
+  }
+
+  boolean isConfigured() {
+    return !serverUrl.isBlank() && !apiKey.isBlank() && !apiSecret.isBlank();
   }
 
   @Override
@@ -52,6 +49,10 @@ class LiveKitVideoRoomProvider implements VideoRoomProvider {
       String displayName,
       ParticipantRole role,
       Instant validUntil) {
+    if (!isConfigured()) {
+      throw new IllegalStateException(
+          "Thiếu LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET khi dùng chế độ LiveKit");
+    }
     String roomName = "session-" + sessionId;
     AccessToken token = new AccessToken(apiKey, apiSecret);
     token.setIdentity(userId.toString());

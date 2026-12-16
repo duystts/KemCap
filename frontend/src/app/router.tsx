@@ -69,6 +69,7 @@ const GradingQueuePage = lazy(() => import('@/features/tests/grading/GradingQueu
 const GradeAttemptPage = lazy(() => import('@/features/tests/grading/GradeAttemptPage'))
 const MyAssignedTestsPage = lazy(() => import('@/features/tests/assignment/MyAssignedTestsPage'))
 const PlacementSettingPage = lazy(() => import('@/features/admin/placement/PlacementSettingPage'))
+const VideoSettingPage = lazy(() => import('@/features/admin/video/VideoSettingPage'))
 const TopicsPage = lazy(() => import('@/features/admin/tests/TopicsPage'))
 const ConsultationsPage = lazy(() => import('@/features/admin/consultations/ConsultationsPage'))
 
@@ -125,6 +126,7 @@ export const router = createBrowserRouter([
           { path: 'tests/:id/preview', element: page(<TestPreviewPage />) },
           { path: 'test-topics', element: page(<TopicsPage />) },
           { path: 'placement', element: page(<PlacementSettingPage />) },
+          { path: 'video-setting', element: page(<VideoSettingPage />) },
           { path: 'consultations', element: page(<ConsultationsPage />) },
           { path: 'grading', element: page(<GradingQueuePage />) },
           { path: 'grading/:attemptId', element: page(<GradeAttemptPage />) },

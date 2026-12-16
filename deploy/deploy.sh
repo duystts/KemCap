@@ -65,10 +65,18 @@ if [ -z "$(get DOMAIN)" ]; then
   ok "DOMAIN = $(get DOMAIN) (sslip.io)"
 fi
 missing=()
-for v in SMTP_USER SMTP_PASSWORD MAIL_FROM LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET \
+for v in SMTP_USER SMTP_PASSWORD MAIL_FROM \
   R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
   [ -n "$(get "$v")" ] || missing+=("$v")
 done
+video_provider=$(get VIDEO_PROVIDER)
+if [ -z "$video_provider" ] || [ "$video_provider" = "livekit" ]; then
+  for v in LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+    [ -n "$(get "$v")" ] || missing+=("$v")
+  done
+elif [ -z "$(get LIVEKIT_URL)" ] || [ -z "$(get LIVEKIT_API_KEY)" ] || [ -z "$(get LIVEKIT_API_SECRET)" ]; then
+  warn "Chưa điền đủ LIVEKIT_* — Admin chỉ dùng được chế độ Link phòng họp ngoài trên /admin/video-setting"
+fi
 [ ${#missing[@]} -eq 0 ] || fail "Còn thiếu trong deploy/.env: ${missing[*]}"
 ok "Đủ cấu hình"
 DOMAIN=$(get DOMAIN)
