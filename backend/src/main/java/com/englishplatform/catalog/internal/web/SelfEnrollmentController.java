@@ -30,13 +30,13 @@ class SelfEnrollmentController {
     this.service = service;
   }
 
-  record SelfEnrollRequest(@NotNull UUID packageId) {}
+  record SelfEnrollRequest(@NotNull UUID packageId, Integer months) {}
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   EnrollmentDto create(@Valid @RequestBody SelfEnrollRequest r) {
     CurrentUser user = CurrentUser.require();
-    return EnrollmentDto.of(service.create(user.id(), r.packageId()), user);
+    return EnrollmentDto.of(service.create(user.id(), r.packageId(), r.months()), user);
   }
 
   @PostMapping("/{id}/cancel")

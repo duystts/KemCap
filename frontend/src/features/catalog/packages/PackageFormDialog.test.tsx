@@ -47,6 +47,42 @@ describe('PackageFormDialog: tạo gói kèm mở bán (review U7 F8)', () => {
       courseId: 'course-1',
       name: 'Gói 8 buổi',
       openForSelfEnrollment: true,
+      discountTiers: [],
+    })
+  })
+
+  it('thêm bậc giảm giá nhiều tháng bằng nút gợi ý, xem trước giá và gửi discountTiers khi tạo/sửa', async () => {
+    const calls: { method: string; url: string; body: unknown }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url.endsWith('/courses')) {
+        return json(200, [{ id: 'course-1', name: 'IELTS', status: 'ACTIVE' }])
+      }
+      calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
+      return json(201, { id: 'pkg-1', status: 'ACTIVE', openForSelfEnrollment: false })
+    })
+    const onClose = vi.fn()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <PackageFormDialog open defaultCourseId="course-1" onClose={onClose} />
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+    await screen.findByRole('option', { name: 'IELTS' })
+    await user.type(screen.getByPlaceholderText(/Gói 10 buổi/), 'Gói IELTS chuẩn')
+    await user.click(screen.getByRole('button', { name: '+ 3 tháng (-10%)' }))
+
+    // 10 buổi * 3 = 30 buổi, 60 ngày * 3 = 180 ngày, 4.500.000 * 3 * 0.9 = 12.150.000 đ
+    expect(screen.getByText(/30 buổi · 180 ngày/)).toBeInTheDocument()
+    expect(screen.getByText('12.150.000 đ')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Tạo gói học' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(calls[0].body).toMatchObject({
+      name: 'Gói IELTS chuẩn',
+      discountTiers: [{ months: 3, discountPercent: 10 }],
     })
   })
 })

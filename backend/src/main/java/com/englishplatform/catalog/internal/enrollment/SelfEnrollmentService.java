@@ -80,6 +80,12 @@ public class SelfEnrollmentService {
    */
   @Transactional
   public Enrollment create(UUID studentId, UUID packageId) {
+    return create(studentId, packageId, 1);
+  }
+
+  @Transactional
+  public Enrollment create(UUID studentId, UUID packageId, Integer months) {
+    int effectiveMonths = months == null ? 1 : months;
     userDirectory.requireNotAnonymized(studentId);
     CoursePackage pkg = courseService.requireOfferedPackage(packageId);
     studentProfiles.insertIfMissing(studentId);
@@ -96,7 +102,9 @@ public class SelfEnrollmentService {
                 studentId, EnrollmentStatus.CANCELLED));
     Enrollment enrollment;
     try {
-      enrollment = enrollments.saveAndFlush(Enrollment.selfEnroll(studentId, pkg, teacherId));
+      enrollment =
+          enrollments.saveAndFlush(
+              Enrollment.selfEnroll(studentId, pkg, teacherId, effectiveMonths));
     } catch (DataIntegrityViolationException e) {
       throw new BusinessException(ErrorCode.SELF_ENROLLMENT_PENDING_EXISTS);
     }

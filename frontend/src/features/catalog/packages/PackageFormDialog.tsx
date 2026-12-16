@@ -5,12 +5,16 @@ import {
   createPackage,
   updatePackage,
   fetchCourses,
+  calculateTierPricing,
   type PackageItem,
+  type PackageDiscountTier,
   type CourseItem,
 } from '@/lib/api/catalog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useApiErrorToast } from '@/components/useApiErrorToast'
+
+const EMPTY_COURSES: CourseItem[] = []
 
 interface PackageFormDialogProps {
   packageToEdit?: PackageItem | null
@@ -28,7 +32,7 @@ export default function PackageFormDialog({
   const queryClient = useQueryClient()
   const showError = useApiErrorToast()
 
-  const { data: courses = [] } = useQuery({
+  const { data: courses = EMPTY_COURSES } = useQuery({
     queryKey: ['courses'],
     queryFn: fetchCourses,
     enabled: open,
@@ -41,8 +45,10 @@ export default function PackageFormDialog({
   const [priceVnd, setPriceVnd] = useState(4500000)
   const [validityDays, setValidityDays] = useState(60)
   const [openForSelfEnrollment, setOpenForSelfEnrollment] = useState(false)
+  const [discountTiers, setDiscountTiers] = useState<PackageDiscountTier[]>([])
 
   useEffect(() => {
+    if (!open) return
     if (packageToEdit) {
       setCourseId(packageToEdit.courseId)
       setName(packageToEdit.name)
@@ -51,25 +57,39 @@ export default function PackageFormDialog({
       setPriceVnd(packageToEdit.priceVnd)
       setValidityDays(packageToEdit.validityDays)
       setOpenForSelfEnrollment(packageToEdit.openForSelfEnrollment ?? false)
+      setDiscountTiers(
+        [...(packageToEdit.discountTiers ?? [])].sort((a, b) => a.months - b.months),
+      )
     } else {
-      setCourseId(defaultCourseId || courses[0]?.id || '')
+      setCourseId(defaultCourseId || '')
       setName('')
       setSessionMinutes(60)
       setSessionCount(10)
       setPriceVnd(4500000)
       setValidityDays(60)
       setOpenForSelfEnrollment(false)
+      setDiscountTiers([])
     }
-  }, [packageToEdit, defaultCourseId, courses, open])
+  }, [packageToEdit, defaultCourseId, open])
+
+  useEffect(() => {
+    if (open && !packageToEdit && !courseId && courses.length > 0) {
+      setCourseId(courses[0].id)
+    }
+  }, [open, packageToEdit, courseId, courses])
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      const sortedTiers = [...discountTiers]
+        .map((t) => ({ months: Number(t.months), discountPercent: Number(t.discountPercent) }))
+        .sort((a, b) => a.months - b.months)
       const spec = {
         name: name.trim(),
         sessionMinutes,
         sessionCount: Number(sessionCount),
         priceVnd: Number(priceVnd),
         validityDays: Number(validityDays),
+        discountTiers: sortedTiers,
       }
       if (packageToEdit) {
         return updatePackage(packageToEdit.id, {
@@ -93,6 +113,35 @@ export default function PackageFormDialog({
 
   if (!open) return null
 
+  const QUICK_PRESETS: PackageDiscountTier[] = [
+    { months: 3, discountPercent: 10 },
+    { months: 6, discountPercent: 15 },
+    { months: 12, discountPercent: 20 },
+  ]
+
+  const addTier = (preset?: PackageDiscountTier) => {
+    if (discountTiers.length >= 10) {
+      toast.error('Tối đa 10 bậc giảm giá cho mỗi gói!')
+      return
+    }
+    if (preset) {
+      if (discountTiers.some((t) => t.months === preset.months)) return
+      setDiscountTiers((prev) => [...prev, preset].sort((a, b) => a.months - b.months))
+      return
+    }
+    const used = new Set(discountTiers.map((t) => t.months))
+    const nextMonth = [2, 3, 4, 6, 9, 12, 18, 24].find((m) => !used.has(m)) ?? 2
+    setDiscountTiers((prev) => [...prev, { months: nextMonth, discountPercent: 10 }])
+  }
+
+  const updateTier = (index: number, patch: Partial<PackageDiscountTier>) => {
+    setDiscountTiers((prev) => prev.map((t, i) => (i === index ? { ...t, ...patch } : t)))
+  }
+
+  const removeTier = (index: number) => {
+    setDiscountTiers((prev) => prev.filter((_, i) => i !== index))
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) {
@@ -103,13 +152,33 @@ export default function PackageFormDialog({
       toast.error('Vui lòng chọn khóa học tương ứng!')
       return
     }
+    const seenMonths = new Set<number>()
+    for (const tier of discountTiers) {
+      if (!Number.isInteger(tier.months) || tier.months < 2 || tier.months > 24) {
+        toast.error('Số tháng giảm giá phải từ 2 đến 24!')
+        return
+      }
+      if (
+        !Number.isInteger(tier.discountPercent) ||
+        tier.discountPercent < 1 ||
+        tier.discountPercent > 90
+      ) {
+        toast.error('Phần trăm giảm giá phải từ 1% đến 90%!')
+        return
+      }
+      if (seenMonths.has(tier.months)) {
+        toast.error(`Bị trùng mức ${tier.months} tháng trong danh sách giảm giá!`)
+        return
+      }
+      seenMonths.add(tier.months)
+    }
     saveMutation.mutate()
   }
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="p-5 border-b flex items-center justify-between">
+      <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="p-5 border-b flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold text-slate-800">
               {packageToEdit ? 'Chỉnh sửa gói học' : 'Tạo gói học mới'}
@@ -124,7 +193,7 @@ export default function PackageFormDialog({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Khóa học <span className="text-red-500">*</span>
@@ -215,6 +284,115 @@ export default function PackageFormDialog({
                 required
               />
             </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-slate-800">Ưu đãi đăng ký nhiều tháng</p>
+                <p className="text-[11px] text-slate-500">
+                  Tự nhân số buổi, hạn dùng và áp dụng % giảm khi chọn nhiều tháng.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => addTier()}
+                className="h-7 text-xs"
+              >
+                + Thêm mức khác
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_PRESETS.map((preset) => {
+                const exists = discountTiers.some((t) => t.months === preset.months)
+                return (
+                  <button
+                    key={preset.months}
+                    type="button"
+                    disabled={exists}
+                    onClick={() => addTier(preset)}
+                    className="px-2.5 py-1 rounded-full text-xs font-medium border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    + {preset.months} tháng (-{preset.discountPercent}%)
+                  </button>
+                )
+              })}
+            </div>
+
+            {discountTiers.length > 0 && (
+              <div className="space-y-2">
+                {discountTiers.map((tier, idx) => {
+                  const preview = calculateTierPricing(
+                    {
+                      sessionCount: Number(sessionCount) || 0,
+                      validityDays: Number(validityDays) || 0,
+                      priceVnd: Number(priceVnd) || 0,
+                    },
+                    tier.months,
+                    tier.discountPercent,
+                  )
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1">
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            Số tháng
+                          </label>
+                          <Input
+                            type="number"
+                            min={2}
+                            max={24}
+                            aria-label={`Số tháng mức ${idx + 1}`}
+                            value={tier.months}
+                            onChange={(e) => updateTier(idx, { months: Number(e.target.value) })}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="flex-1">
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            Giảm (%)
+                          </label>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={90}
+                            aria-label={`Phần trăm giảm mức ${idx + 1}`}
+                            value={tier.discountPercent}
+                            onChange={(e) =>
+                              updateTier(idx, { discountPercent: Number(e.target.value) })
+                            }
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeTier(idx)}
+                          aria-label={`Xóa mức ${tier.months} tháng`}
+                          className="mt-4 px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded"
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-slate-600">
+                        {preview.sessions} buổi · {preview.validityDays} ngày ·{' '}
+                        <span className="line-through text-slate-400">
+                          {preview.listPriceVnd.toLocaleString('vi-VN')} đ
+                        </span>{' '}
+                        <strong className="text-indigo-600">
+                          {preview.finalPriceVnd.toLocaleString('vi-VN')} đ
+                        </strong>
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           <div className="flex items-start gap-2">

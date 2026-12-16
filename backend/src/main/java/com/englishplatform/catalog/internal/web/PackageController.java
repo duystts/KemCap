@@ -39,6 +39,8 @@ class PackageController {
     this.service = service;
   }
 
+  record DiscountTierDto(int months, int discountPercent) {}
+
   record PackageDto(
       UUID id,
       UUID courseId,
@@ -48,7 +50,8 @@ class PackageController {
       int validityDays,
       Long priceVnd,
       CatalogItemStatus status,
-      boolean openForSelfEnrollment) {
+      boolean openForSelfEnrollment,
+      List<DiscountTierDto> discountTiers) {
 
     /** Giáo viên không cần biết học phí: {@code priceVnd} = null. */
     static PackageDto of(CoursePackage p, boolean showPrice) {
@@ -61,7 +64,10 @@ class PackageController {
           p.getValidityDays(),
           showPrice ? p.getPriceVnd() : null,
           p.getStatus(),
-          p.isOpenForSelfEnrollment());
+          p.isOpenForSelfEnrollment(),
+          p.getDiscountTiers().stream()
+              .map(t -> new DiscountTierDto(t.getMonths(), t.getDiscountPercent()))
+              .toList());
     }
   }
 
@@ -72,7 +78,8 @@ class PackageController {
       int sessionMinutes,
       int validityDays,
       long priceVnd,
-      Boolean openForSelfEnrollment) {}
+      Boolean openForSelfEnrollment,
+      List<DiscountTierDto> discountTiers) {}
 
   record UpdatePackageRequest(
       @NotBlank @Size(max = 150) String name,
@@ -81,7 +88,8 @@ class PackageController {
       int validityDays,
       long priceVnd,
       @NotNull CatalogItemStatus status,
-      Boolean openForSelfEnrollment) {}
+      Boolean openForSelfEnrollment,
+      List<DiscountTierDto> discountTiers) {}
 
   @GetMapping
   @PreAuthorize("isAuthenticated()")
@@ -102,7 +110,12 @@ class PackageController {
         service.createPackage(
             r.courseId(),
             new CourseService.PackageSpec(
-                r.name(), r.sessionCount(), r.sessionMinutes(), r.validityDays(), r.priceVnd()),
+                r.name(),
+                r.sessionCount(),
+                r.sessionMinutes(),
+                r.validityDays(),
+                r.priceVnd(),
+                toSpecs(r.discountTiers())),
             Boolean.TRUE.equals(r.openForSelfEnrollment())),
         true);
   }
@@ -114,9 +127,21 @@ class PackageController {
         service.updatePackage(
             id,
             new CourseService.PackageSpec(
-                r.name(), r.sessionCount(), r.sessionMinutes(), r.validityDays(), r.priceVnd()),
+                r.name(),
+                r.sessionCount(),
+                r.sessionMinutes(),
+                r.validityDays(),
+                r.priceVnd(),
+                toSpecs(r.discountTiers())),
             r.status(),
             r.openForSelfEnrollment()),
         true);
+  }
+
+  private static List<CourseService.DiscountTierSpec> toSpecs(List<DiscountTierDto> dtos) {
+    if (dtos == null) return null;
+    return dtos.stream()
+        .map(d -> new CourseService.DiscountTierSpec(d.months(), d.discountPercent()))
+        .toList();
   }
 }

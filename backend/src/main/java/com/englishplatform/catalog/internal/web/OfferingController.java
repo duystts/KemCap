@@ -1,5 +1,6 @@
 package com.englishplatform.catalog.internal.web;
 
+import com.englishplatform.catalog.internal.course.CoursePackage;
 import com.englishplatform.catalog.internal.enrollment.SelfEnrollmentService;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +29,24 @@ class OfferingController {
     this.paymentInstructions = paymentInstructions;
   }
 
+  record OfferingDiscountTierDto(
+      int months,
+      int discountPercent,
+      int sessions,
+      int validityDays,
+      long listPriceVnd,
+      long finalPriceVnd) {
+    static OfferingDiscountTierDto of(CoursePackage.Pricing pricing) {
+      return new OfferingDiscountTierDto(
+          pricing.months(),
+          pricing.discountPercent(),
+          pricing.sessions(),
+          pricing.validityDays(),
+          pricing.listPriceVnd(),
+          pricing.finalPriceVnd());
+    }
+  }
+
   record OfferingDto(
       UUID packageId,
       UUID courseId,
@@ -36,7 +55,8 @@ class OfferingController {
       int sessions,
       int sessionMinutes,
       int validityDays,
-      long priceVnd) {}
+      long priceVnd,
+      List<OfferingDiscountTierDto> discountTiers) {}
 
   record PaymentInstructionsDto(String text) {}
 
@@ -53,7 +73,10 @@ class OfferingController {
                     o.pkg().getSessionCount(),
                     o.pkg().getSessionMinutes(),
                     o.pkg().getValidityDays(),
-                    o.pkg().getPriceVnd()))
+                    o.pkg().getPriceVnd(),
+                    o.pkg().getDiscountTiers().stream()
+                        .map(t -> OfferingDiscountTierDto.of(o.pkg().pricingFor(t.getMonths())))
+                        .toList()))
         .toList();
   }
 
