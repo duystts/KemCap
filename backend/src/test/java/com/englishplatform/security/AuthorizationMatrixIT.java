@@ -290,6 +290,10 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     get("/api/v1/test-media/{assetId}", asset).ok(A, T).notFound(OT, G, S, OS, P);
     get("/api/v1/placement/setting").ok(A).forbidden(T, S, OT, OS, P, G);
     putJson("/api/v1/placement/setting", "{\"testId\":null}").ok(A).forbidden(T, S, OT, OS, P, G);
+    get("/api/v1/scheduling/video-setting").ok(A).forbidden(T, S, OT, OS, P, G);
+    putJson("/api/v1/scheduling/video-setting", "{\"provider\":null}")
+        .ok(A)
+        .forbidden(T, S, OT, OS, P, G);
   }
 
   /**

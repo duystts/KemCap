@@ -45,8 +45,12 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       FRONTEND_URL: http://localhost
+      # Chế độ phòng học video mặc định (Admin có thể bật/tắt LiveKit ↔ Link ngoài trên /admin/video-setting)
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-livekit}
       # trình duyệt nối thẳng tới LiveKit qua cổng đã mở trên máy
-      LIVEKIT_URL: ws://localhost:7880
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://localhost:7880}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
       STORAGE_LOCAL_DIR: /data/files
       # CHỈ CHO DEMO: cho đặt lịch sát giờ để đặt xong vào phòng học ngay.
       # Nghiệp vụ thật (application.yml app.scheduling.min-booking-lead-hours) là 2 giờ:

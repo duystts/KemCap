@@ -238,3 +238,23 @@ export async function joinClassroom(id: string) {
     method: 'POST',
   })
 }
+
+export type VideoProviderMode = 'LIVEKIT' | 'EXTERNAL_LINK' | 'FAKE'
+
+export interface VideoSettingView {
+  provider: VideoProviderMode
+  configuredInDb: boolean
+  envDefault: VideoProviderMode
+  livekitConfigured: boolean
+}
+
+export async function getVideoSetting() {
+  return api<VideoSettingView>('/scheduling/video-setting')
+}
+
+export async function updateVideoSetting(provider: VideoProviderMode | null) {
+  return api<VideoSettingView>('/scheduling/video-setting', {
+    method: 'PUT',
+    body: { provider },
+  })
+}

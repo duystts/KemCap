@@ -6,7 +6,6 @@ import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
 import java.time.Instant;
 import java.util.UUID;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,7 +14,6 @@ import org.springframework.stereotype.Component;
  * nên link chỉ đến tay hai người của buổi trong khung giờ mở phòng (NFR-SEC-15).
  */
 @Component
-@ConditionalOnProperty(name = "app.providers.video", havingValue = "external-link")
 class ExternalLinkVideoRoomProvider implements VideoRoomProvider {
 
   private final TeacherDirectory teachers;
