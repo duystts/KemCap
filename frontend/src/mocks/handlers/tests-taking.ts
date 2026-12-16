@@ -13,7 +13,9 @@ import type {
   MyAttempt,
   PaperQuestion,
   PaperView,
+  PlacementAim,
   PlacementInfo,
+  PlacementStartRequest,
   PreliminaryProficiency,
   SkillResult,
   TestKnowledge,
@@ -371,6 +373,7 @@ interface MockAttempt {
   audioIssueReported: boolean
   grades: Record<string, { points: number; comment: string | null }>
   graderId: string | null
+  aim?: PlacementAim | null
 }
 
 interface PlacementState {
@@ -608,6 +611,7 @@ function resultOf(a: MockAttempt, staff = false): AttemptResult {
     answers,
     diagnosis: a.source === 'PLACEMENT' ? s.diagnosis : null,
     unknownWords: a.unknownWords,
+    ...(a.aim ? { aim: a.aim } : {}),
   }
 }
 
@@ -626,6 +630,7 @@ function viewOf(a: MockAttempt): AttemptView {
       .map((g) => ({ groupId: g.id, plays: a.plays[g.id] ?? 0, maxPlays: g.maxPlays })),
     unknownWords: a.unknownWords,
     audioIssueReported: a.audioIssueReported,
+    ...(a.aim ? { aim: a.aim } : {}),
   }
 }
 
@@ -730,12 +735,23 @@ export const testsTakingHandlers: RequestHandler[] = [
   http.get(`${API}/placement`, ({ request }) => {
     const me = callerId(request)
     const open = openPlacementAttempt(me)
+    const url = new URL(request.url)
+    const goalType = url.searchParams.get('goalType')
+    const selfLevel = url.searchParams.get('selfLevel')
+    const tailored = Boolean(placement.available && (goalType || selfLevel))
     const info: PlacementInfo = {
       available: placement.available,
       testTitle: placement.available ? MOCK_PAPER.title : null,
       description: placement.available ? MOCK_PAPER.description : null,
-      durationMinutes: placement.available ? MOCK_PAPER.durationMinutes : null,
-      questionCount: placement.available ? ALL_QUESTIONS.length : null,
+      durationMinutes: placement.available
+        ? tailored
+          ? 16
+          : MOCK_PAPER.durationMinutes
+        : null,
+      questionCount: placement.available ? (tailored ? 8 : ALL_QUESTIONS.length) : null,
+      totalQuestionCount: placement.available ? ALL_QUESTIONS.length : null,
+      tailored,
+      matchedAimTest: false,
       canStart: placement.available && (placement.canStart || placement.retakeGranted.has(me)),
       nextAllowedAt: placement.retakeGranted.has(me) ? null : placement.nextAllowedAt,
       lastAttemptId: placement.lastAttemptId,
@@ -744,7 +760,7 @@ export const testsTakingHandlers: RequestHandler[] = [
     return HttpResponse.json(info)
   }),
 
-  http.post(`${API}/placement/attempts`, ({ request }) => {
+  http.post(`${API}/placement/attempts`, async ({ request }) => {
     const me = callerId(request)
     if (!placement.available) {
       return problem(404, 'PLACEMENT_UNAVAILABLE', 'Hiện chưa có bài test thử trình độ.')
@@ -756,7 +772,18 @@ export const testsTakingHandlers: RequestHandler[] = [
         nextAllowedAt: placement.nextAllowedAt,
       })
     }
-    const a = newAttempt({ id: `att-${++seq}`, studentId: me })
+    const body = (await request.json().catch(() => null)) as PlacementStartRequest | null
+    const aim: PlacementAim | null =
+      body && (body.goalType || body.targetCefr || body.targetLabel || body.selfLevel)
+        ? {
+            goalType: body.goalType ?? null,
+            targetCefr: body.targetCefr ?? null,
+            targetLabel: body.targetLabel ?? null,
+            selfLevel: body.selfLevel ?? null,
+            weeklyHours: body.weeklyHours ?? null,
+          }
+        : null
+    const a = newAttempt({ id: `att-${++seq}`, studentId: me, aim })
     attempts[a.id] = a
     return HttpResponse.json(viewOf(a), { status: 201 })
   }),

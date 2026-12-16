@@ -1,10 +1,12 @@
 package com.englishplatform.learning.internal.test.web;
 
+import com.englishplatform.learning.internal.proficiency.LearningGoal;
 import com.englishplatform.learning.internal.test.placement.PlacementSettingService;
 import com.englishplatform.shared.security.CurrentUser;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,5 +34,11 @@ class PlacementSettingController {
   @PutMapping
   PlacementSettingService.View set(@RequestBody SettingRequest r) {
     return service.set(r == null ? null : r.testId(), CurrentUser.require().id());
+  }
+
+  @PutMapping("/aims/{goalType}")
+  PlacementSettingService.View setForAim(
+      @PathVariable LearningGoal.Type goalType, @RequestBody(required = false) SettingRequest r) {
+    return service.setForAim(goalType, r == null ? null : r.testId(), CurrentUser.require().id());
   }
 }

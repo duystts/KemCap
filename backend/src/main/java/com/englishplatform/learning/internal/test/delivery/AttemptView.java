@@ -1,5 +1,6 @@
 package com.englishplatform.learning.internal.test.delivery;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,8 @@ public record AttemptView(
     PaperView paper,
     List<SavedAnswer> answers,
     List<Play> plays,
-    Map<UUID, List<String>> unknownWords) {
+    Map<UUID, List<String>> unknownWords,
+    @JsonInclude(JsonInclude.Include.NON_NULL) PlacementAimView aim) {
 
   public record SavedAnswer(UUID questionId, List<UUID> selectedOptionIds, String textAnswer) {}
 

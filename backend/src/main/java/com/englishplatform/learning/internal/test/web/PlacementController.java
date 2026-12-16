@@ -1,6 +1,8 @@
 package com.englishplatform.learning.internal.test.web;
 
+import com.englishplatform.learning.internal.proficiency.LearningGoal;
 import com.englishplatform.learning.internal.test.delivery.AttemptView;
+import com.englishplatform.learning.internal.test.delivery.SelfAssessedLevel;
 import com.englishplatform.learning.internal.test.placement.PlacementService;
 import com.englishplatform.shared.security.CurrentUser;
 import java.util.UUID;
@@ -10,6 +12,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,15 +29,18 @@ class PlacementController {
 
   @GetMapping("/api/v1/placement")
   @PreAuthorize("hasRole('STUDENT')")
-  PlacementService.Info info() {
-    return service.info(CurrentUser.require());
+  PlacementService.Info info(
+      @RequestParam(required = false) LearningGoal.Type goalType,
+      @RequestParam(required = false) SelfAssessedLevel selfLevel) {
+    return service.info(CurrentUser.require(), goalType, selfLevel);
   }
 
   /** 201 khi tạo lượt mới, 200 khi trả lại lượt đang mở. */
   @PostMapping("/api/v1/placement/attempts")
   @PreAuthorize("hasRole('STUDENT')")
-  ResponseEntity<AttemptView> start() {
-    PlacementService.Started started = service.start(CurrentUser.require());
+  ResponseEntity<AttemptView> start(
+      @RequestBody(required = false) PlacementService.StartRequest request) {
+    PlacementService.Started started = service.start(CurrentUser.require(), request);
     return ResponseEntity.status(started.created() ? HttpStatus.CREATED : HttpStatus.OK)
         .body(started.attempt());
   }

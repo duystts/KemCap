@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { Target } from 'lucide-react'
 import { getAttempt, isAttemptOpen } from '@/lib/api/tests'
 import type { AttemptResult, UnknownWordsResult, VocabLevel, WordCefr } from '@/lib/api/types'
 import { errorMessage } from '@/components/useApiErrorToast'
+import { GOAL_TYPE_LABEL, SELF_LEVEL_LABEL } from '../shared/aimOptions'
 import { QuestionRenderer } from '../shared/QuestionRenderer'
 import { answerValues } from '../shared/answerValues'
 import {
@@ -30,8 +32,8 @@ function formatDateTime(value: string): string {
 
 /**
  * Trang kết quả (FR-S17, FR-S20, FR-S31; S-US3.5, S-US3.12): bảng kỹ năng, mức tổng, phần chẩn
- * đoán, bài làm của người làm kèm điểm/nhận xét; đánh dấu thêm từ chưa hiểu sau khi nộp (FR-S30).
- * Lượt PLACEMENT không bao giờ hiện đáp án đúng, kể cả khi dữ liệu lỡ có.
+ * đoán, lộ trình AI + gợi ý gói học cho test đầu vào, bài làm của người làm kèm điểm/nhận xét;
+ * đánh dấu thêm từ chưa hiểu sau khi nộp (FR-S30). Lượt PLACEMENT không bao giờ hiện đáp án đúng.
  */
 export default function ResultPage() {
   const { id = '' } = useParams()
@@ -114,6 +116,38 @@ function ResultView({ attemptId, result }: { attemptId: string; result: AttemptR
           {result.late && <span className="ml-2 font-medium text-destructive">Nộp trễ</span>}
         </p>
       </header>
+
+      {isPlacement && result.aim && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-sm">
+          <Target className="h-4 w-4 text-indigo-600 shrink-0" />
+          <span className="font-medium text-indigo-950">Mục tiêu bạn đã chọn:</span>
+          {result.aim.goalType && (
+            <span className="rounded-full bg-white border border-indigo-200 px-2.5 py-0.5 text-xs font-medium text-indigo-800">
+              {GOAL_TYPE_LABEL[result.aim.goalType] ?? result.aim.goalType}
+            </span>
+          )}
+          {result.aim.targetLabel && (
+            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-medium text-white">
+              {result.aim.targetLabel}
+            </span>
+          )}
+          {result.aim.targetCefr && (
+            <span className="rounded-full bg-white border border-indigo-200 px-2.5 py-0.5 text-xs font-medium text-indigo-800">
+              Đích CEFR: {result.aim.targetCefr}
+            </span>
+          )}
+          {result.aim.selfLevel && (
+            <span className="text-xs text-indigo-900">
+              · Tự đánh giá: {SELF_LEVEL_LABEL[result.aim.selfLevel] ?? result.aim.selfLevel}
+            </span>
+          )}
+          {result.aim.weeklyHours && (
+            <span className="text-xs text-indigo-900">
+              · {result.aim.weeklyHours} giờ/tuần
+            </span>
+          )}
+        </div>
+      )}
 
       {isPlacement && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">

@@ -68,7 +68,34 @@ public final class ResultAssembler {
   }
 
   static PaperView paper(TestAttempt attempt, String title, TestVersion version) {
-    return PaperView.of(title, version, shuffleSeed(attempt.getId()));
+    Integer duration =
+        attempt.getDeadlineAt() != null
+            ? (int)
+                Math.max(
+                    1,
+                    java.time.Duration.between(attempt.getStartedAt(), attempt.getDeadlineAt())
+                        .toMinutes())
+            : version.getDurationMinutes();
+    return PaperView.of(
+        title, version, shuffleSeed(attempt.getId()), attempt.selectedQuestionIdSet(), duration);
+  }
+
+  static PlacementAimView aimView(TestAttempt attempt, TestVersion version) {
+    if (!attempt.hasAim()) {
+      return null;
+    }
+    int total = version.allQuestions().size();
+    java.util.Set<UUID> allowed = attempt.selectedQuestionIdSet();
+    int selected = allowed == null ? total : allowed.size();
+    return new PlacementAimView(
+        attempt.getAimGoalType(),
+        attempt.getAimTargetCefr(),
+        attempt.getAimTargetLabel(),
+        attempt.getAimSelfLevel(),
+        attempt.getAimWeeklyHours(),
+        allowed != null && selected < total,
+        total,
+        selected);
   }
 
   static Map<UUID, List<String>> wordsByQuestion(List<AttemptUnknownWord> words) {
@@ -91,6 +118,9 @@ public final class ResultAssembler {
     Map<UUID, Integer> playCount =
         plays.stream()
             .collect(Collectors.toMap(AttemptPlay::getGroupId, AttemptPlay::getPlays, (x, y) -> x));
+    PaperView paper = paper(attempt, title, version);
+    java.util.Set<UUID> visibleGroupIds =
+        paper.groups().stream().map(PaperView.PaperGroup::id).collect(Collectors.toSet());
     return new AttemptView(
         attempt.getId(),
         attempt.getId(),
@@ -100,7 +130,7 @@ public final class ResultAssembler {
         attempt.getDeadlineAt(),
         now,
         attempt.isAudioIssueReported(),
-        paper(attempt, title, version),
+        paper,
         answers.stream()
             .map(
                 a ->
@@ -108,13 +138,14 @@ public final class ResultAssembler {
                         a.getQuestionId(), a.getSelectedOptionIds(), a.getTextAnswer()))
             .toList(),
         version.getGroups().stream()
-            .filter(g -> g.getAudioAssetId() != null)
+            .filter(g -> g.getAudioAssetId() != null && visibleGroupIds.contains(g.getId()))
             .map(
                 g ->
                     new AttemptView.Play(
                         g.getId(), playCount.getOrDefault(g.getId(), 0), g.getMaxPlays()))
             .toList(),
-        wordsByQuestion(words));
+        wordsByQuestion(words),
+        aimView(attempt, version));
   }
 
   /**
@@ -152,8 +183,10 @@ public final class ResultAssembler {
         !staffViewer && (hideObjectivePoints || attempt.getSource() == AttemptSource.PLACEMENT);
     Map<UUID, TestAnswer> byQuestion =
         answers.stream().collect(Collectors.toMap(TestAnswer::getQuestionId, a -> a, (x, y) -> x));
+    java.util.Set<UUID> allowed = attempt.selectedQuestionIdSet();
     List<ResultView.AnswerResult> answerRows =
         version.allQuestions().stream()
+            .filter(q -> allowed == null || allowed.contains(q.getId()))
             .map(
                 q -> {
                   TestAnswer a = byQuestion.get(q.getId());
@@ -231,7 +264,8 @@ public final class ResultAssembler {
         answerRows,
         paper(attempt, title, version),
         wordsByQuestion(words),
-        diagnosis);
+        diagnosis,
+        aimView(attempt, version));
   }
 
   /** Từ đã đánh dấu (mỗi từ một lần), sắp theo mức rồi theo chữ. */

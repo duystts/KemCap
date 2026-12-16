@@ -36,7 +36,8 @@ public record ResultView(
     List<AnswerResult> answers,
     PaperView paper,
     Map<UUID, List<String>> unknownWords,
-    DiagnosisView diagnosis) {
+    DiagnosisView diagnosis,
+    @JsonInclude(JsonInclude.Include.NON_NULL) PlacementAimView aim) {
 
   /** {@code cefr}: {@code A1}…{@code C2}, {@code BELOW_A1}; null khi {@code pending}. */
   public record SkillRow(

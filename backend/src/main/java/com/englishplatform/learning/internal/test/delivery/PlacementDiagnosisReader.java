@@ -32,7 +32,18 @@ public class PlacementDiagnosisReader {
   /** Chẩn đoán của một lượt kèm học viên làm bài. */
   public record PlacementDiagnosis(UUID studentId, DiagnosisSnapshot snapshot) {}
 
-  /** Lượt test đầu vào đã chấm xong gần nhất. */
+  /** Chẩn đoán kèm trạng thái sơ bộ và mục tiêu (aim) của lượt test đầu vào cho trợ lý AI. */
+  public record PlacementDiagnosisForAi(
+      UUID studentId,
+      boolean preliminary,
+      String aimGoalType,
+      String aimTargetCefr,
+      String aimTargetLabel,
+      String aimSelfLevel,
+      Integer aimWeeklyHours,
+      DiagnosisSnapshot snapshot) {}
+
+  /** Lượt test đầu vào đã chấm xong hoặc đã nộp gần nhất. */
   public record LatestPlacement(UUID attemptId, Instant submittedAt) {}
 
   private final TestAttemptRepository attempts;
@@ -62,7 +73,36 @@ public class PlacementDiagnosisReader {
         || attempt.getStatus() != AttemptStatus.COMPLETED) {
       return Optional.empty();
     }
+    return Optional.of(new PlacementDiagnosis(attempt.getStudentId(), buildSnapshot(attempt)));
+  }
 
+  /**
+   * Bản chụp dành cho trợ lý AI: chấp nhận cả lượt {@code COMPLETED} lẫn {@code AWAITING_GRADING}
+   * (kết quả sơ bộ ngay sau khi nộp bài có câu tự luận) và giữ nguyên mục tiêu (aim) của lượt.
+   */
+  @Transactional(readOnly = true)
+  public Optional<PlacementDiagnosisForAi> snapshotForAi(UUID attemptId) {
+    TestAttempt attempt = attempts.findById(attemptId).orElse(null);
+    if (attempt == null
+        || attempt.getSource() != AttemptSource.PLACEMENT
+        || (attempt.getStatus() != AttemptStatus.COMPLETED
+            && attempt.getStatus() != AttemptStatus.AWAITING_GRADING)) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        new PlacementDiagnosisForAi(
+            attempt.getStudentId(),
+            attempt.getStatus() != AttemptStatus.COMPLETED,
+            attempt.getAimGoalType(),
+            attempt.getAimTargetCefr(),
+            attempt.getAimTargetLabel(),
+            attempt.getAimSelfLevel(),
+            attempt.getAimWeeklyHours(),
+            buildSnapshot(attempt)));
+  }
+
+  private DiagnosisSnapshot buildSnapshot(TestAttempt attempt) {
+    UUID attemptId = attempt.getId();
     List<DiagnosisSnapshot.SkillScore> skillScores =
         skills.findByAttemptId(attemptId).stream()
             .sorted(Comparator.comparing(AttemptSkill::getSkill))
@@ -86,19 +126,16 @@ public class PlacementDiagnosisReader {
                         k.getKnowledge(), k.getEarned(), k.getMax()))
             .toList();
 
-    return Optional.of(
-        new PlacementDiagnosis(
-            attempt.getStudentId(),
-            new DiagnosisSnapshot(
-                attempt.getId(),
-                attempt.getSubmittedAt(),
-                attempt.getOverallCefr(),
-                skillScores,
-                notAssessed,
-                knowledgeScores,
-                weakTopics(attemptId),
-                attempt.getVocabLevel(),
-                unknownWords(attemptId))));
+    return new DiagnosisSnapshot(
+        attempt.getId(),
+        attempt.getSubmittedAt(),
+        attempt.getOverallCefr(),
+        skillScores,
+        notAssessed,
+        knowledgeScores,
+        weakTopics(attemptId),
+        attempt.getVocabLevel(),
+        unknownWords(attemptId));
   }
 
   /** Lượt test đầu vào {@code COMPLETED} nộp gần nhất của học viên (nguồn "Sinh lại", M-5). */
@@ -106,6 +143,14 @@ public class PlacementDiagnosisReader {
   public Optional<LatestPlacement> latestCompletedPlacement(UUID studentId) {
     return attempts.findCompletedPlacements(studentId, Limit.of(1)).stream()
         .findFirst()
+        .map(a -> new LatestPlacement(a.getId(), a.getSubmittedAt()));
+  }
+
+  /** Lượt test đầu vào đã nộp gần nhất (gồm cả {@code AWAITING_GRADING}) cho trợ lý AI. */
+  @Transactional(readOnly = true)
+  public Optional<LatestPlacement> latestSubmittedPlacement(UUID studentId) {
+    return attempts
+        .findLatestSubmittedPlacement(studentId)
         .map(a -> new LatestPlacement(a.getId(), a.getSubmittedAt()));
   }
 

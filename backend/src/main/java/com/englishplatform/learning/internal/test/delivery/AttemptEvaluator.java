@@ -61,9 +61,23 @@ public class AttemptEvaluator {
       Collection<TestAnswer> answers,
       Collection<String> unknownWords,
       boolean submitting) {
+    return evaluate(version, answers, unknownWords, submitting, null);
+  }
+
+  Evaluation evaluate(
+      TestVersion version,
+      Collection<TestAnswer> answers,
+      Collection<String> unknownWords,
+      boolean submitting,
+      Set<UUID> allowedQuestionIds) {
     Map<UUID, TestAnswer> byQuestion = new HashMap<>();
     answers.forEach(a -> byQuestion.put(a.getQuestionId(), a));
-    List<TestQuestion> questions = version.allQuestions();
+    List<TestQuestion> questions =
+        allowedQuestionIds == null
+            ? version.allQuestions()
+            : version.allQuestions().stream()
+                .filter(q -> allowedQuestionIds.contains(q.getId()))
+                .toList();
 
     Map<UUID, Set<UUID>> selections = new HashMap<>();
     Map<UUID, BigDecimal> essayPoints = new HashMap<>();
@@ -84,7 +98,7 @@ public class AttemptEvaluator {
         selections,
         essayPoints,
         CefrBands.of(version.getCefrBands()),
-        vocabLevel(version, unknownWords));
+        vocabLevel(version, unknownWords, allowedQuestionIds));
   }
 
   /**
@@ -142,7 +156,12 @@ public class AttemptEvaluator {
 
   /** Mức từ vựng từ các từ đã hiển thị trong phiên bản và các từ bị đánh dấu (R-21). */
   String vocabLevel(TestVersion version, Collection<String> unknownWords) {
-    Map<String, VocabLevel> shown = vocab.levelsOf(PaperWords.of(version));
+    return vocabLevel(version, unknownWords, null);
+  }
+
+  String vocabLevel(
+      TestVersion version, Collection<String> unknownWords, Set<UUID> allowedQuestionIds) {
+    Map<String, VocabLevel> shown = vocab.levelsOf(PaperWords.of(version, allowedQuestionIds));
     Set<String> unknown = new LinkedHashSet<>();
     for (String w : unknownWords) {
       String key = PaperWords.normalize(w);

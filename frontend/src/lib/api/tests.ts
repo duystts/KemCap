@@ -13,12 +13,15 @@ import type {
   GradingView,
   MyAttempt,
   PaperView,
+  PlacementGoalType,
   PlacementInfo,
   PlacementSetting,
+  PlacementStartRequest,
   PlayResult,
   PreliminaryProficiency,
   PreviewScoreResult,
   ProgressTestResult,
+  SelfAssessedLevel,
   TestAssignment,
   TestDetail,
   TestDraft,
@@ -186,6 +189,17 @@ export function updatePlacementSetting(testId: string | null): Promise<Placement
   return api<PlacementSetting>('/placement/setting', { method: 'PUT', body: { testId } })
 }
 
+/** Gán hoặc bỏ gán (`testId: null`) bài test đầu vào riêng theo nhóm mục tiêu (Aim). */
+export function updatePlacementAimSetting(
+  goalType: PlacementGoalType,
+  testId: string | null,
+): Promise<PlacementSetting> {
+  return api<PlacementSetting>(`/placement/setting/aims/${goalType}`, {
+    method: 'PUT',
+    body: { testId },
+  })
+}
+
 /** Giáo vụ cho học viên làm lại test đầu vào sớm (dùng một lần). */
 export function grantPlacementRetake(studentId: string): Promise<void> {
   return api<void>(`/students/${studentId}/placement-retake`, { method: 'POST' })
@@ -195,13 +209,24 @@ export function grantPlacementRetake(studentId: string): Promise<void> {
 // Làm bài
 // ---------------------------------------------------------------------------
 
-export function getPlacement(): Promise<PlacementInfo> {
-  return api<PlacementInfo>('/placement')
+export function getPlacement(params?: {
+  goalType?: PlacementGoalType
+  selfLevel?: SelfAssessedLevel
+}): Promise<PlacementInfo> {
+  return api<PlacementInfo>(
+    withQuery('/placement', {
+      goalType: params?.goalType,
+      selfLevel: params?.selfLevel,
+    }),
+  )
 }
 
 /** Bắt đầu hoặc trả lượt đang mở; 409 RETAKE_NOT_YET (`details.nextAllowedAt`), 404 PLACEMENT_UNAVAILABLE. */
-export function startPlacementAttempt(): Promise<AttemptView> {
-  return api<AttemptView>('/placement/attempts', { method: 'POST' })
+export function startPlacementAttempt(aim?: PlacementStartRequest): Promise<AttemptView> {
+  return api<AttemptView>('/placement/attempts', {
+    method: 'POST',
+    body: aim,
+  })
 }
 
 /** Lượt còn mở trả đề + câu đã lưu; đã nộp trả kết quả. */
