@@ -142,9 +142,7 @@ function ResultView({ attemptId, result }: { attemptId: string; result: AttemptR
             </span>
           )}
           {result.aim.weeklyHours && (
-            <span className="text-xs text-indigo-900">
-              · {result.aim.weeklyHours} giờ/tuần
-            </span>
+            <span className="text-xs text-indigo-900">· {result.aim.weeklyHours} giờ/tuần</span>
           )}
         </div>
       )}

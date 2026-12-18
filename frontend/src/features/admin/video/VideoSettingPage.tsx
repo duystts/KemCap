@@ -3,11 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { errorMessage, useApiErrorToast } from '@/components/useApiErrorToast'
-import {
-  getVideoSetting,
-  updateVideoSetting,
-  type VideoProviderMode,
-} from '@/lib/api/scheduling'
+import { getVideoSetting, updateVideoSetting, type VideoProviderMode } from '@/lib/api/scheduling'
 
 const MODE_LABEL: Record<VideoProviderMode, string> = {
   LIVEKIT: 'Phòng học tích hợp (LiveKit)',
@@ -149,7 +145,9 @@ export default function VideoSettingPage() {
               </span>
               <span className="mt-1 block text-xs text-muted-foreground">{opt.description}</span>
             </span>
-            {opt.mode === current && <span className="text-xs font-medium text-primary">Đang dùng</span>}
+            {opt.mode === current && (
+              <span className="text-xs font-medium text-primary">Đang dùng</span>
+            )}
           </label>
         ))}
       </fieldset>
