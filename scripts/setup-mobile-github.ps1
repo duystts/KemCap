@@ -10,6 +10,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
 function Resolve-Assignees {
     param([string[]]$Keys)
@@ -370,22 +371,21 @@ $existingMilestonesJson = & gh api "repos/$Repo/milestones?state=all&per_page=10
 if ($LASTEXITCODE -ne 0) {
     throw "Không đọc được danh sách milestones từ $Repo"
 }
-$existingMilestones = @($existingMilestonesJson | ConvertFrom-Json)
 $existingMilestoneTitles = @()
-foreach ($item in $existingMilestones) {
-    $existingMilestoneTitles += $item.title
+if (-not [string]::IsNullOrWhiteSpace($existingMilestonesJson)) {
+    $parsedMilestones = $existingMilestonesJson | ConvertFrom-Json
+    foreach ($item in @($parsedMilestones)) {
+        if ($null -ne $item -and $item.PSObject.Properties['title']) {
+            $existingMilestoneTitles += $item.title
+        }
+    }
 }
 
 foreach ($ms in $milestones) {
     if ($existingMilestoneTitles -contains $ms.Title) {
         Write-Host "  [Skip] Milestone đã tồn tại: $($ms.Title)"
     } else {
-        $payload = @{
-            title       = $ms.Title
-            state       = "open"
-            description = $ms.Description
-        } | ConvertTo-Json -Compress
-        $payload | & gh api "repos/$Repo/milestones" -X POST --input - | Out-Null
+        & gh api "repos/$Repo/milestones" -X POST -f "title=$($ms.Title)" -f "state=open" -f "description=$($ms.Description)" | Out-Null
         if ($LASTEXITCODE -ne 0) {
             throw "Không tạo được milestone $($ms.Title)"
         }
@@ -398,10 +398,14 @@ $existingIssuesJson = & gh issue list --repo $Repo --state all --limit 200 --jso
 if ($LASTEXITCODE -ne 0) {
     throw "Không đọc được danh sách issues từ $Repo"
 }
-$existingIssues = @($existingIssuesJson | ConvertFrom-Json)
 $existingTitles = @()
-foreach ($item in $existingIssues) {
-    $existingTitles += $item.title
+if (-not [string]::IsNullOrWhiteSpace($existingIssuesJson)) {
+    $parsedIssues = $existingIssuesJson | ConvertFrom-Json
+    foreach ($item in @($parsedIssues)) {
+        if ($null -ne $item -and $item.PSObject.Properties['title']) {
+            $existingTitles += $item.title
+        }
+    }
 }
 
 foreach ($issue in $issues) {
