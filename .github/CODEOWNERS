@@ -1,0 +1,34 @@
+# CODEOWNERS cho mảng KemCap Mobile (Flutter)
+# Đã xác minh đầy đủ 4 username GitHub của nhóm:
+# - Phạm Anh Duy (2380600371): @duystts
+# - Nguyễn Văn Nhật (2380601556): @nhatnguyen120805-gif
+# - Ngô Mạnh Hùng (2380600773): @ngohung55235-cmd
+# - Nguyễn Tiến Đức (2380600542): @bornbe
+
+# --- Slot A: Phạm Anh Duy (Core, Auth, Classroom, Android, Shell, CI) ---
+/mobile/lib/core/ @duystts
+/mobile/lib/features/auth/ @duystts
+/mobile/lib/features/classroom/ @duystts
+/mobile/lib/features/student/presentation/student_shell.dart @duystts
+/mobile/lib/features/teacher/presentation/teacher_shell.dart @duystts
+/mobile/pubspec.yaml @duystts
+/mobile/android/ @duystts
+/.github/ @duystts
+
+# --- Slot B: Nguyễn Văn Nhật (Scheduling & Lịch học/Lịch dạy) ---
+/mobile/lib/features/scheduling/ @nhatnguyen120805-gif @duystts
+/mobile/lib/features/student/presentation/student_home_tab.dart @nhatnguyen120805-gif @duystts
+/mobile/lib/features/student/presentation/student_schedule_tab.dart @nhatnguyen120805-gif @duystts
+/mobile/lib/features/teacher/presentation/teacher_schedule_tab.dart @nhatnguyen120805-gif @duystts
+
+# --- Slot C: Ngô Mạnh Hùng (Learning, Phiếu đánh giá & Chấm bài) ---
+/mobile/lib/features/learning/ @ngohung55235-cmd @duystts
+/mobile/lib/features/student/presentation/student_learning_tab.dart @ngohung55235-cmd @duystts
+/mobile/lib/features/teacher/presentation/teacher_students_tab.dart @ngohung55235-cmd @duystts
+
+# --- Slot D & QA: Nguyễn Tiến Đức (Availability, Notifications, Profile & QA Tests) ---
+/mobile/lib/features/notifications/ @bornbe @duystts
+/mobile/lib/features/profile/ @bornbe @duystts
+/mobile/lib/features/scheduling/data/availability_repository.dart @bornbe @duystts
+/mobile/lib/features/teacher/presentation/teacher_availability_tab.dart @bornbe @duystts
+/mobile/test/ @bornbe @duystts

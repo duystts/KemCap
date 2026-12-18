@@ -743,11 +743,7 @@ export const testsTakingHandlers: RequestHandler[] = [
       available: placement.available,
       testTitle: placement.available ? MOCK_PAPER.title : null,
       description: placement.available ? MOCK_PAPER.description : null,
-      durationMinutes: placement.available
-        ? tailored
-          ? 16
-          : MOCK_PAPER.durationMinutes
-        : null,
+      durationMinutes: placement.available ? (tailored ? 16 : MOCK_PAPER.durationMinutes) : null,
       questionCount: placement.available ? (tailored ? 8 : ALL_QUESTIONS.length) : null,
       totalQuestionCount: placement.available ? ALL_QUESTIONS.length : null,
       tailored,
