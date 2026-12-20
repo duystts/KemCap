@@ -1,0 +1,71 @@
+name: KemCap Mobile Task
+description: Tạo tác vụ phát triển cho ứng dụng Flutter KemCap Mobile
+title: "[MOB-XX] "
+labels: ["mobile"]
+body:
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Thành viên phụ trách (Slot)
+      options:
+        - "Phạm Anh Duy (2380600371) — Slot A (Core / Auth / Classroom / CI)"
+        - "Nguyễn Văn Nhật (2380601556) — Slot B (Scheduling / Home / Schedule)"
+        - "Ngô Mạnh Hùng (2380600773) — Slot C (Learning / Students / Grading)"
+        - "Nguyễn Tiến Đức (2380600542) — Slot D (Availability / Notifications / Profile / QA)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: milestone_week
+    attributes:
+      label: Mốc kế hoạch (Milestone)
+      options:
+        - "Mobile M1 — Core & Data Models (Tuần 1)"
+        - "Mobile M2 — Student & Teacher Features (Tuần 2)"
+        - "Mobile M3 — Classroom, QA & Demo (Tuần 3)"
+    validations:
+      required: true
+
+  - type: input
+    id: git_branch
+    attributes:
+      label: Nhánh Git & Issue phụ thuộc
+      description: Tên nhánh ngắn hạn từ main và các mã MOB phụ thuộc (nếu có)
+      placeholder: "Nhánh: feat/mobile-... | Phụ thuộc: MOB-02"
+    validations:
+      required: true
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Mục tiêu & Yêu cầu nghiệp vụ
+      description: Mô tả ngắn gọn đầu ra cần đạt và các ràng buộc nghiệp vụ
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope_files_api
+    attributes:
+      label: API Backend & Phạm vi File dự kiến
+      description: Liệt kê các endpoint /api/v1 và đường dẫn file trong mobile/
+      placeholder: |
+        API:
+        - GET /api/v1/...
+        Files:
+        - mobile/lib/features/...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: dod
+    attributes:
+      label: Tiêu chí nghiệm thu (Definition of Done)
+      options:
+        - label: "flutter analyze đạt No issues found!"
+          required: true
+        - label: "flutter test pass 100% (có test cho logic/validator/error mới)"
+          required: true
+        - label: "Đã test thực tế trên Android Emulator với backend local,demo-seed"
+          required: false
+        - label: "PR nhỏ hơn 400 dòng và không thêm Co-authored-by vào commit"
+          required: true
