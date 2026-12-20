@@ -308,5 +308,29 @@ void main() {
       expect(storage.refreshToken, isNull);
       expect(expiredCalled, 1);
     });
+
+    test('createRefreshDio kế thừa baseUrl và đầy đủ timeout từ dio gốc', () {
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'http://test.local/api/v1',
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 20),
+          sendTimeout: const Duration(seconds: 10),
+        ),
+      );
+      final interceptor = AuthInterceptor(
+        dio: dio,
+        storage: _FakeTokenStorage(),
+      );
+
+      final client = interceptor.createRefreshDio();
+      addTearDown(client.close);
+
+      expect(client.options.baseUrl, 'http://test.local/api/v1');
+      expect(client.options.connectTimeout, const Duration(seconds: 15));
+      expect(client.options.receiveTimeout, const Duration(seconds: 20));
+      expect(client.options.sendTimeout, const Duration(seconds: 10));
+      expect(client.options.headers['Accept'], 'application/json');
+    });
   });
 }

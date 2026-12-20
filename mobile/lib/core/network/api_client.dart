@@ -133,6 +133,19 @@ class AuthInterceptor extends Interceptor {
     handler.next(err.copyWith(error: ApiError.fromDioException(err)));
   }
 
+  @visibleForTesting
+  Dio createRefreshDio() {
+    return Dio(
+      BaseOptions(
+        baseUrl: dio.options.baseUrl,
+        connectTimeout: dio.options.connectTimeout,
+        receiveTimeout: dio.options.receiveTimeout,
+        sendTimeout: dio.options.sendTimeout,
+        headers: const {'Accept': 'application/json'},
+      ),
+    );
+  }
+
   Future<_RefreshResult> _performSingleFlightRefresh() async {
     final existing = _refreshCompleter;
     if (existing != null) {
@@ -152,12 +165,19 @@ class AuthInterceptor extends Interceptor {
         return result;
       }
 
-      final client =
-          refreshDio ?? Dio(BaseOptions(baseUrl: dio.options.baseUrl));
-      final refreshRes = await client.post<Map<String, dynamic>>(
-        '/auth/refresh',
-        options: Options(headers: {'Cookie': 'refresh_token=$refreshToken'}),
-      );
+      final ownsClient = refreshDio == null;
+      final client = refreshDio ?? createRefreshDio();
+      late final Response<Map<String, dynamic>> refreshRes;
+      try {
+        refreshRes = await client.post<Map<String, dynamic>>(
+          '/auth/refresh',
+          options: Options(headers: {'Cookie': 'refresh_token=$refreshToken'}),
+        );
+      } finally {
+        if (ownsClient) {
+          client.close();
+        }
+      }
 
       final body = refreshRes.data;
       final newAccess = body?['accessToken'] as String?;
