@@ -24,6 +24,8 @@ final dioProvider = Provider<Dio>((ref) {
       storage: storage,
       onSessionExpired: () =>
           ref.read(authProvider.notifier).handleSessionExpired(),
+      onConsentRequired: () =>
+          ref.read(authProvider.notifier).markConsentRequired(),
     ),
   );
   return dio;
@@ -71,12 +73,14 @@ class AuthInterceptor extends Interceptor {
     required this.storage,
     this.refreshDio,
     this.onSessionExpired,
+    this.onConsentRequired,
   });
 
   final Dio dio;
   final TokenStorage storage;
   final Dio? refreshDio;
   final VoidCallback? onSessionExpired;
+  final VoidCallback? onConsentRequired;
 
   Completer<_RefreshResult>? _refreshCompleter;
 
@@ -128,6 +132,10 @@ class AuthInterceptor extends Interceptor {
           );
         }
       }
+    }
+
+    if (statusCode == 403 && errorCode == 'CONSENT_REQUIRED') {
+      onConsentRequired?.call();
     }
 
     handler.next(err.copyWith(error: ApiError.fromDioException(err)));

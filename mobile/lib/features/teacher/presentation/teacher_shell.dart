@@ -1,58 +1,75 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../auth/providers/auth_provider.dart';
 
-class TeacherShell extends ConsumerStatefulWidget {
-  const TeacherShell({super.key});
+class TeacherShell extends StatelessWidget {
+  const TeacherShell({required this.navigationShell, super.key});
 
-  @override
-  ConsumerState<TeacherShell> createState() => _TeacherShellState();
-}
+  final StatefulNavigationShell navigationShell;
 
-class _TeacherShellState extends ConsumerState<TeacherShell> {
-  int _selectedIndex = 0;
-
-  static const _tabs = [
-    _TabMeta(
-      title: 'Lịch dạy',
-      icon: Icons.today_outlined,
-      activeIcon: Icons.today,
-      description: 'Danh sách buổi dạy sắp tới, vào phòng LiveKit và chấm hoàn thành buổi.',
+  static const _destinations = [
+    NavigationDestination(
+      icon: Icon(Icons.today_outlined),
+      selectedIcon: Icon(Icons.today),
+      label: 'Lịch dạy',
     ),
-    _TabMeta(
-      title: 'Lịch rảnh',
-      icon: Icons.event_available_outlined,
-      activeIcon: Icons.event_available,
-      description: 'Thiết lập và cập nhật khung giờ rảnh để học viên đặt lịch.',
+    NavigationDestination(
+      icon: Icon(Icons.event_available_outlined),
+      selectedIcon: Icon(Icons.event_available),
+      label: 'Lịch rảnh',
     ),
-    _TabMeta(
-      title: 'Học viên',
-      icon: Icons.groups_outlined,
-      activeIcon: Icons.groups,
-      description: 'Danh sách học viên được phân công, nộp phiếu đánh giá và giao bài tập.',
+    NavigationDestination(
+      icon: Icon(Icons.groups_outlined),
+      selectedIcon: Icon(Icons.groups),
+      label: 'Học viên',
     ),
-    _TabMeta(
-      title: 'Thông báo',
-      icon: Icons.notifications_outlined,
-      activeIcon: Icons.notifications,
-      description: 'Lịch đặt mới, yêu cầu đổi/hủy lịch và nhắc nộp phiếu đánh giá.',
+    NavigationDestination(
+      icon: Icon(Icons.notifications_outlined),
+      selectedIcon: Icon(Icons.notifications),
+      label: 'Thông báo',
     ),
-    _TabMeta(
-      title: 'Hồ sơ',
-      icon: Icons.person_outline,
-      activeIcon: Icons.person,
-      description: 'Thông tin giáo viên, thống kê buổi đã dạy và đăng xuất.',
+    NavigationDestination(
+      icon: Icon(Icons.person_outline),
+      selectedIcon: Icon(Icons.person),
+      label: 'Hồ sơ',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider).user;
-    final current = _tabs[_selectedIndex];
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (index) => navigationShell.goBranch(
+          index,
+          initialLocation: index == navigationShell.currentIndex,
+        ),
+        destinations: _destinations,
+      ),
+    );
+  }
+}
 
+class TeacherTabPlaceholder extends ConsumerWidget {
+  const TeacherTabPlaceholder({
+    required this.title,
+    required this.icon,
+    required this.description,
+    super.key,
+  });
+
+  final String title;
+  final IconData icon;
+  final String description;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider).user;
     return Scaffold(
       appBar: AppBar(
-        title: Text(current.title),
+        title: Text(title),
         actions: [
           IconButton(
             tooltip: 'Đăng xuất',
@@ -76,7 +93,9 @@ class _TeacherShellState extends ConsumerState<TeacherShell> {
                   ),
                 ),
                 title: Text(user?.fullName ?? 'Giáo viên'),
-                subtitle: Text('${user?.role.displayName ?? ''} • ${user?.email ?? ''}'),
+                subtitle: Text(
+                  '${user?.role.displayName ?? ''} • ${user?.email ?? ''}',
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -86,18 +105,15 @@ class _TeacherShellState extends ConsumerState<TeacherShell> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      current.activeIcon,
+                      icon,
                       size: 48,
                       color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      current.title,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                    Text(title, style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),
                     Text(
-                      current.description,
+                      description,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -110,32 +126,6 @@ class _TeacherShellState extends ConsumerState<TeacherShell> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-        destinations: [
-          for (final t in _tabs)
-            NavigationDestination(
-              icon: Icon(t.icon),
-              selectedIcon: Icon(t.activeIcon),
-              label: t.title,
-            ),
-        ],
-      ),
     );
   }
-}
-
-class _TabMeta {
-  const _TabMeta({
-    required this.title,
-    required this.icon,
-    required this.activeIcon,
-    required this.description,
-  });
-
-  final String title;
-  final IconData icon;
-  final IconData activeIcon;
-  final String description;
 }

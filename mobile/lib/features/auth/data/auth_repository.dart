@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_error.dart';
 import '../../../core/storage/token_storage.dart';
 import '../models/user_summary.dart';
 
@@ -40,12 +41,13 @@ class AuthRepository {
       }
 
       final accessToken = data['accessToken'] as String;
-      final user = UserSummary.fromJson(data['user'] as Map<String, dynamic>);
+      final loginUser = UserSummary.fromJson(
+        data['user'] as Map<String, dynamic>,
+      );
       final refreshToken = extractRefreshCookie(res.headers);
 
-      if (user.role != UserRole.student &&
-          user.role != UserRole.teacher &&
-          user.role != UserRole.prospect) {
+      if (loginUser.role != UserRole.student &&
+          loginUser.role != UserRole.teacher) {
         throw const AuthException(
           'Ứng dụng di động dành cho Học viên và Giáo viên. Vui lòng dùng bản Web cho tài khoản Giáo vụ.',
         );
@@ -54,31 +56,86 @@ class AuthRepository {
       await storage.saveSession(
         accessToken: accessToken,
         refreshToken: refreshToken,
-        user: user,
+        user: loginUser,
       );
-      return user;
-    } on DioException catch (e) {
-      final body = e.response?.data;
-      if (body is Map<String, dynamic> && body['detail'] is String) {
-        throw AuthException(body['detail'] as String);
+
+      // Gọi GET /me để lấy consentRequired & currentPolicyVersion mới nhất.
+      try {
+        final me = await fetchMe();
+        await storage.saveSession(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+          user: me,
+        );
+        return me;
+      } on DioException catch (e) {
+        final apiErr = ApiError.fromDioException(e);
+        if (apiErr.isNetworkError) {
+          return loginUser;
+        }
+        if (apiErr.code == 'CONSENT_REQUIRED') {
+          return loginUser.copyWith(consentRequired: true);
+        }
+        throw AuthException(apiErr.displayMessage);
       }
-      if (e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.connectionTimeout) {
+    } on DioException catch (e) {
+      final apiErr = ApiError.fromDioException(e);
+      if (apiErr.isNetworkError) {
         throw const AuthException(
           'Không thể kết nối máy chủ. Kiểm tra lại backend đang chạy và API_BASE_URL.',
         );
       }
-      throw const AuthException('Đăng nhập thất bại. Vui lòng thử lại.');
+      throw AuthException(apiErr.displayMessage);
     }
+  }
+
+  Future<UserSummary> fetchMe() async {
+    final res = await dio.get<Map<String, dynamic>>('/me');
+    final data = res.data;
+    if (data == null) {
+      throw const AuthException('Phản hồi thông tin tài khoản không hợp lệ.');
+    }
+    return UserSummary.fromJson(data);
+  }
+
+  Future<StudentStatus> fetchStudentStatus() async {
+    final res = await dio.get<Map<String, dynamic>>('/me/student-status');
+    final data = res.data;
+    if (data == null) {
+      return const StudentStatus(prospect: false);
+    }
+    return StudentStatus.fromJson(data);
+  }
+
+  Future<void> acceptPolicy(String policyVersion) async {
+    await dio.post<void>(
+      '/me/consents',
+      data: {'policyVersion': policyVersion},
+    );
   }
 
   Future<UserSummary?> restoreSession() async {
     final token = await storage.readAccessToken();
-    final user = await storage.readUser();
-    if (token == null || token.isEmpty || user == null) {
+    final cachedUser = await storage.readUser();
+    if (token == null || token.isEmpty || cachedUser == null) {
       return null;
     }
-    return user;
+    try {
+      final me = await fetchMe();
+      await storage.saveSession(accessToken: token, user: me);
+      return me;
+    } on DioException catch (e) {
+      final apiErr = ApiError.fromDioException(e);
+      if (apiErr.isNetworkError) {
+        return cachedUser;
+      }
+      if (apiErr.code == 'CONSENT_REQUIRED') {
+        return cachedUser.copyWith(consentRequired: true);
+      }
+      return null;
+    } catch (_) {
+      return cachedUser;
+    }
   }
 
   Future<void> logout() async {
