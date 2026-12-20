@@ -31,15 +31,22 @@ class TokenStorage {
     }
   }
 
-  Future<void> saveSession({
+  Future<void> saveTokens({
     required String accessToken,
     String? refreshToken,
-    required UserSummary user,
   }) async {
     await _storage.write(key: _keyAccessToken, value: accessToken);
     if (refreshToken != null && refreshToken.isNotEmpty) {
       await _storage.write(key: _keyRefreshToken, value: refreshToken);
     }
+  }
+
+  Future<void> saveSession({
+    required String accessToken,
+    String? refreshToken,
+    required UserSummary user,
+  }) async {
+    await saveTokens(accessToken: accessToken, refreshToken: refreshToken);
     await _storage.write(key: _keyUser, value: jsonEncode(user.toJson()));
   }
 

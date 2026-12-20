@@ -88,4 +88,9 @@ class AuthNotifier extends Notifier<AuthState> {
     await ref.read(authRepositoryProvider).logout();
     state = const AuthState(isInitialized: true);
   }
+
+  /// Được gọi khi refresh token bị thu hồi / hết hạn để đưa người dùng về `/login`.
+  void handleSessionExpired() {
+    state = const AuthState(isInitialized: true);
+  }
 }
