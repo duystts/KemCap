@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/auth_repository.dart';
 import '../models/user_summary.dart';
@@ -49,6 +50,8 @@ final authProvider = NotifierProvider<AuthNotifier, AuthState>(
 );
 
 class AuthNotifier extends Notifier<AuthState> {
+  bool _refreshingPolicy = false;
+
   @override
   AuthState build() {
     Future.microtask(_restore);
@@ -138,8 +141,25 @@ class AuthNotifier extends Notifier<AuthState> {
 
   void markConsentRequired() {
     final current = state.user;
-    if (current != null && !current.consentRequired) {
+    if (current == null) {
+      return;
+    }
+    if (!current.consentRequired) {
       state = state.copyWith(user: current.copyWith(consentRequired: true));
+    }
+    if (!_refreshingPolicy) {
+      _refreshingPolicy = true;
+      unawaited(_refreshPolicyVersion());
+    }
+  }
+
+  Future<void> _refreshPolicyVersion() async {
+    try {
+      await reloadMe();
+    } catch (_) {
+      // Giữ nguyên trạng thái consentRequired=true để người dùng không vượt qua gate.
+    } finally {
+      _refreshingPolicy = false;
     }
   }
 
