@@ -308,5 +308,44 @@ void main() {
       expect(storage.refreshToken, isNull);
       expect(expiredCalled, 1);
     });
+
+    test('403 CONSENT_REQUIRED gọi onConsentRequired mà không xóa phiên', () async {
+      final storage = _FakeTokenStorage(
+        accessToken: 'valid-access',
+        refreshToken: 'valid-refresh',
+        user: demoUser,
+      );
+
+      final dio = Dio(BaseOptions(baseUrl: 'http://test.local/api/v1'));
+      dio.httpClientAdapter = _MockAdapter(
+        (_) async => _jsonResponse(
+          {'code': 'CONSENT_REQUIRED', 'detail': 'Consent required'},
+          statusCode: 403,
+        ),
+      );
+
+      var consentCalled = 0;
+      dio.interceptors.add(
+        AuthInterceptor(
+          dio: dio,
+          storage: storage,
+          onConsentRequired: () => consentCalled++,
+        ),
+      );
+
+      await expectLater(
+        () => dio.get<Map<String, dynamic>>('/sessions'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.error,
+            'error',
+            isA<ApiError>().having((a) => a.code, 'code', 'CONSENT_REQUIRED'),
+          ),
+        ),
+      );
+
+      expect(consentCalled, 1);
+      expect(storage.cleared, isFalse);
+    });
   });
 }
