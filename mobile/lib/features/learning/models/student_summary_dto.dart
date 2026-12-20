@@ -1,32 +1,34 @@
-/// Thông tin học viên tóm tắt (dùng trong danh sách)
+import 'json_parsing.dart';
+
+/// Thông tin học viên tóm tắt (khớp ProfileController.StudentListItem)
 class StudentSummaryDto {
   const StudentSummaryDto({
     required this.id,
     required this.fullName,
     required this.email,
-    this.phone,
     required this.status,
-    this.currentLevel,
+    this.selfReportedLevel,
+    required this.teacherIds,
     required this.needsConsulting,
   });
 
   final String id;
   final String fullName;
   final String email;
-  final String? phone;
   final String status; // 'ACTIVE' | 'INACTIVE' | 'AWAITING_GUARDIAN_CONSENT'
-  final String? currentLevel; // CEFR Level
+  final String? selfReportedLevel; // CEFR Level: 'A1'..'C2'
+  final List<String> teacherIds;
   final bool needsConsulting;
 
   factory StudentSummaryDto.fromJson(Map<String, dynamic> json) {
     return StudentSummaryDto(
-      id: json['id'] as String? ?? '',
-      fullName: json['fullName'] as String? ?? '',
-      email: json['email'] as String? ?? '',
-      phone: json['phone'] as String?,
-      status: json['status'] as String? ?? 'ACTIVE',
-      currentLevel: json['currentLevel'] as String?,
-      needsConsulting: json['needsConsulting'] as bool? ?? false,
+      id: requireString(json, 'id'),
+      fullName: requireString(json, 'fullName'),
+      email: requireString(json, 'email'),
+      status: requireString(json, 'status'),
+      selfReportedLevel: optionalString(json, 'selfReportedLevel'),
+      teacherIds: requireStringList(json, 'teacherIds'),
+      needsConsulting: requireBool(json, 'needsConsulting'),
     );
   }
 
@@ -34,9 +36,9 @@ class StudentSummaryDto {
         'id': id,
         'fullName': fullName,
         'email': email,
-        if (phone != null) 'phone': phone,
         'status': status,
-        if (currentLevel != null) 'currentLevel': currentLevel,
+        if (selfReportedLevel != null) 'selfReportedLevel': selfReportedLevel,
+        'teacherIds': teacherIds,
         'needsConsulting': needsConsulting,
       };
 }

@@ -1,4 +1,6 @@
-/// Lộ trình học cá nhân hóa
+import 'json_parsing.dart';
+
+/// Lộ trình học cá nhân hóa (khớp LearningPathController.PathDto)
 class LearningPathDto {
   const LearningPathDto({
     required this.id,
@@ -20,31 +22,30 @@ class LearningPathDto {
   final String title;
   final String status; // 'ACTIVE' | 'ARCHIVED'
   final List<MilestoneItem> milestones;
-  final double completionPercent;
+  final int completionPercent;
   final int? version;
   final String? source; // 'TEACHER' | 'PLACEMENT'
-  final String? sourceSubmittedAt;
-  final String? approvedAt;
+  final DateTime? sourceSubmittedAt;
+  final DateTime? approvedAt;
   final String? approvedBy;
-  final String? archivedAt;
+  final DateTime? archivedAt;
 
   factory LearningPathDto.fromJson(Map<String, dynamic> json) {
     return LearningPathDto(
-      id: json['id'] as String? ?? '',
-      studentId: json['studentId'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      status: json['status'] as String? ?? 'ACTIVE',
-      milestones: (json['milestones'] as List<dynamic>?)
-              ?.map((e) => MilestoneItem.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-      completionPercent: (json['completionPercent'] as num?)?.toDouble() ?? 0.0,
-      version: json['version'] as int?,
-      source: json['source'] as String?,
-      sourceSubmittedAt: json['sourceSubmittedAt'] as String?,
-      approvedAt: json['approvedAt'] as String?,
-      approvedBy: json['approvedBy'] as String?,
-      archivedAt: json['archivedAt'] as String?,
+      id: requireString(json, 'id'),
+      studentId: requireString(json, 'studentId'),
+      title: requireString(json, 'title'),
+      status: requireString(json, 'status'),
+      milestones: requireList(json, 'milestones')
+          .map((e) => MilestoneItem.fromJson(requireMap(e, 'milestones[]')))
+          .toList(),
+      completionPercent: requireInt(json, 'completionPercent'),
+      version: optionalInt(json, 'version'),
+      source: optionalString(json, 'source'),
+      sourceSubmittedAt: optionalUtcDateTime(json, 'sourceSubmittedAt'),
+      approvedAt: optionalUtcDateTime(json, 'approvedAt'),
+      approvedBy: optionalString(json, 'approvedBy'),
+      archivedAt: optionalUtcDateTime(json, 'archivedAt'),
     );
   }
 
@@ -57,10 +58,13 @@ class LearningPathDto {
         'completionPercent': completionPercent,
         if (version != null) 'version': version,
         if (source != null) 'source': source,
-        if (sourceSubmittedAt != null) 'sourceSubmittedAt': sourceSubmittedAt,
-        if (approvedAt != null) 'approvedAt': approvedAt,
+        if (sourceSubmittedAt != null)
+          'sourceSubmittedAt': sourceSubmittedAt!.toUtc().toIso8601String(),
+        if (approvedAt != null)
+          'approvedAt': approvedAt!.toUtc().toIso8601String(),
         if (approvedBy != null) 'approvedBy': approvedBy,
-        if (archivedAt != null) 'archivedAt': archivedAt,
+        if (archivedAt != null)
+          'archivedAt': archivedAt!.toUtc().toIso8601String(),
       };
 }
 
@@ -70,25 +74,27 @@ class MilestoneItem {
     required this.position,
     required this.title,
     this.targetDate,
+    required this.status,
     required this.topics,
   });
 
   final String id;
   final int position;
   final String title;
-  final String? targetDate;
+  final String? targetDate; // LocalDate: YYYY-MM-DD
+  final String status; // 'PLANNED' | 'IN_PROGRESS' | 'DONE'
   final List<TopicItem> topics;
 
   factory MilestoneItem.fromJson(Map<String, dynamic> json) {
     return MilestoneItem(
-      id: json['id'] as String? ?? '',
-      position: json['position'] as int? ?? 0,
-      title: json['title'] as String? ?? '',
-      targetDate: json['targetDate'] as String?,
-      topics: (json['topics'] as List<dynamic>?)
-              ?.map((e) => TopicItem.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
+      id: requireString(json, 'id'),
+      position: requireInt(json, 'position'),
+      title: requireString(json, 'title'),
+      targetDate: optionalString(json, 'targetDate'),
+      status: requireString(json, 'status'),
+      topics: requireList(json, 'topics')
+          .map((e) => TopicItem.fromJson(requireMap(e, 'topics[]')))
+          .toList(),
     );
   }
 
@@ -97,6 +103,7 @@ class MilestoneItem {
         'position': position,
         'title': title,
         if (targetDate != null) 'targetDate': targetDate,
+        'status': status,
         'topics': topics.map((e) => e.toJson()).toList(),
       };
 }
@@ -118,11 +125,11 @@ class TopicItem {
 
   factory TopicItem.fromJson(Map<String, dynamic> json) {
     return TopicItem(
-      id: json['id'] as String? ?? '',
-      position: json['position'] as int? ?? 0,
-      title: json['title'] as String? ?? '',
-      objective: json['objective'] as String?,
-      status: json['status'] as String? ?? 'PLANNED',
+      id: requireString(json, 'id'),
+      position: requireInt(json, 'position'),
+      title: requireString(json, 'title'),
+      objective: optionalString(json, 'objective'),
+      status: requireString(json, 'status'),
     );
   }
 

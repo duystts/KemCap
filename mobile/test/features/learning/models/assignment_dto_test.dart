@@ -3,7 +3,7 @@ import 'package:kemcap_mobile/features/learning/models/assignment_dto.dart';
 
 void main() {
   group('AssignmentDto', () {
-    test('Parse JSON bài tập chưa nộp', () {
+    test('Parse JSON bài tập chưa nộp với dueAt UTC', () {
       final json = {
         'id': 'assign123',
         'sessionId': 'session456',
@@ -19,11 +19,13 @@ void main() {
 
       expect(dto.id, 'assign123');
       expect(dto.title, 'Write an essay about your hobby');
+      expect(dto.dueAt, DateTime.utc(2026, 12, 15, 23, 59, 59));
+      expect(dto.dueAt!.isUtc, isTrue);
       expect(dto.status, 'PENDING');
-      expect(dto.submission, null);
+      expect(dto.submission, isNull);
     });
 
-    test('Parse JSON bài tập đã chấm', () {
+    test('Parse JSON bài tập đã chấm và chuẩn hóa DateTime về UTC', () {
       final json = {
         'id': 'assign123',
         'sessionId': 'session456',
@@ -33,7 +35,7 @@ void main() {
         'status': 'GRADED',
         'submission': {
           'textAnswer': 'My answer here...',
-          'submittedAt': '2026-12-10T10:30:00Z',
+          'submittedAt': '2026-12-10T17:30:00+07:00',
           'late': false,
           'score': 8.5,
           'feedback': 'Good job!',
@@ -46,53 +48,36 @@ void main() {
 
       expect(dto.status, 'GRADED');
       expect(dto.submission, isNotNull);
+      expect(
+        dto.submission!.submittedAt,
+        DateTime.utc(2026, 12, 10, 10, 30, 0),
+      );
+      expect(dto.submission!.submittedAt.isUtc, isTrue);
+      expect(dto.submission!.gradedAt, DateTime.utc(2026, 12, 11, 9, 0, 0));
       expect(dto.submission!.score, 8.5);
       expect(dto.submission!.feedback, 'Good job!');
-      expect(dto.submission!.late, false);
+      expect(dto.submission!.late, isFalse);
     });
 
-    test('Parse JSON với fields null', () {
-      final json = {
-        'id': 'assign123',
-        'sessionId': 'session456',
-        'studentId': 'student789',
-        'teacherId': 'teacher101',
-        'title': 'Simple task',
-        'status': 'PENDING',
-      };
-
-      final dto = AssignmentDto.fromJson(json);
-
-      expect(dto.instructions, null);
-      expect(dto.dueAt, null);
-      expect(dto.submission, null);
-    });
-  });
-
-  group('AssignmentSubmission', () {
-    test('Parse submission đầy đủ', () {
-      final json = {
-        'textAnswer': 'Complete answer',
-        'submittedAt': '2026-12-10T10:00:00Z',
-        'late': true,
-        'score': 7.0,
-        'feedback': 'Could be better',
-        'gradedBy': 'teacher123',
-        'gradedAt': '2026-12-11T14:00:00Z',
-      };
-
-      final submission = AssignmentSubmission.fromJson(json);
-
-      expect(submission.textAnswer, 'Complete answer');
-      expect(submission.late, true);
-      expect(submission.score, 7.0);
-      expect(submission.feedback, 'Could be better');
+    test('Fail-closed khi thiếu trường bắt buộc hoặc sai định dạng timestamp', () {
+      expect(
+        () => AssignmentDto.fromJson({'id': 'a1', 'status': 'PENDING'}),
+        throwsFormatException,
+      );
+      expect(
+        () => AssignmentSubmission.fromJson({
+          'textAnswer': 'ans',
+          'submittedAt': 'not-a-date',
+          'late': false,
+        }),
+        throwsFormatException,
+      );
     });
 
-    test('toJson() conversion', () {
+    test('toJson() xuất ISO-8601 UTC', () {
       final submission = AssignmentSubmission(
         textAnswer: 'My answer',
-        submittedAt: '2026-12-10T10:00:00Z',
+        submittedAt: DateTime.utc(2026, 12, 10, 10, 0, 0),
         late: false,
         score: 9.5,
       );
@@ -100,9 +85,10 @@ void main() {
       final json = submission.toJson();
 
       expect(json['textAnswer'], 'My answer');
-      expect(json['late'], false);
+      expect(json['submittedAt'], '2026-12-10T10:00:00.000Z');
+      expect(json['late'], isFalse);
       expect(json['score'], 9.5);
-      expect(json['feedback'], null);
+      expect(json.containsKey('feedback'), isFalse);
     });
   });
 }

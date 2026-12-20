@@ -3,74 +3,65 @@ import 'package:kemcap_mobile/features/learning/models/assignment_validator.dart
 
 void main() {
   group('AssignmentValidator - validateScore', () {
-    test('Điểm null được chấp nhận', () {
-      expect(() => AssignmentValidator.validateScore(null), returnsNormally);
+    test('Điểm hợp lệ bội 0.5 trong 0.0..10.0', () {
+      for (final score in [0.0, 0.5, 1.0, 5.5, 8.5, 9.0, 9.5, 10.0]) {
+        expect(() => AssignmentValidator.validateScore(score), returnsNormally);
+      }
     });
 
-    test('Điểm 0.0 hợp lệ', () {
-      expect(() => AssignmentValidator.validateScore(0.0), returnsNormally);
-    });
-
-    test('Điểm 0.5 hợp lệ', () {
-      expect(() => AssignmentValidator.validateScore(0.5), returnsNormally);
-    });
-
-    test('Điểm 1.0 hợp lệ', () {
-      expect(() => AssignmentValidator.validateScore(1.0), returnsNormally);
-    });
-
-    test('Điểm 8.5 hợp lệ', () {
-      expect(() => AssignmentValidator.validateScore(8.5), returnsNormally);
-    });
-
-    test('Điểm 9.0 hợp lệ', () {
-      expect(() => AssignmentValidator.validateScore(9.0), returnsNormally);
-    });
-
-    test('Điểm 9.5 hợp lệ', () {
-      expect(() => AssignmentValidator.validateScore(9.5), returnsNormally);
-    });
-
-    test('Điểm 10.0 hợp lệ', () {
-      expect(() => AssignmentValidator.validateScore(10.0), returnsNormally);
-    });
-
-    test('Điểm 8.3 bị chặn (không phải bội của 0.5)', () {
+    test('Điểm null bị chặn (GradeRequest @NotNull)', () {
       expect(
-        () => AssignmentValidator.validateScore(8.3),
+        () => AssignmentValidator.validateScore(null),
         throwsArgumentError,
       );
     });
 
-    test('Điểm 8.7 bị chặn (không phải bội của 0.5)', () {
+    test('Điểm NaN và Infinity bị chặn', () {
+      expect(
+        () => AssignmentValidator.validateScore(double.nan),
+        throwsArgumentError,
+      );
+      expect(
+        () => AssignmentValidator.validateScore(double.infinity),
+        throwsArgumentError,
+      );
+      expect(
+        () => AssignmentValidator.validateScore(double.negativeInfinity),
+        throwsArgumentError,
+      );
+    });
+
+    test('Điểm lệch nhỏ như 8.00004 và 7.99996 bị chặn', () {
+      expect(
+        () => AssignmentValidator.validateScore(8.00004),
+        throwsArgumentError,
+      );
+      expect(
+        () => AssignmentValidator.validateScore(7.99996),
+        throwsArgumentError,
+      );
+    });
+
+    test('Điểm không phải bội 0.5 bị chặn (8.3, 8.7)', () {
+      expect(
+        () => AssignmentValidator.validateScore(8.3),
+        throwsArgumentError,
+      );
       expect(
         () => AssignmentValidator.validateScore(8.7),
         throwsArgumentError,
       );
     });
 
-    test('Điểm -0.5 bị chặn (< 0.0)', () {
+    test('Điểm ngoài khoảng 0.0..10.0 bị chặn', () {
       expect(
         () => AssignmentValidator.validateScore(-0.5),
         throwsArgumentError,
       );
-    });
-
-    test('Điểm -1.0 bị chặn (< 0.0)', () {
-      expect(
-        () => AssignmentValidator.validateScore(-1.0),
-        throwsArgumentError,
-      );
-    });
-
-    test('Điểm 10.1 bị chặn (> 10.0)', () {
       expect(
         () => AssignmentValidator.validateScore(10.1),
         throwsArgumentError,
       );
-    });
-
-    test('Điểm 10.5 bị chặn (> 10.0)', () {
       expect(
         () => AssignmentValidator.validateScore(10.5),
         throwsArgumentError,
@@ -79,17 +70,20 @@ void main() {
   });
 
   group('AssignmentValidator - isValidScore', () {
-    test('Điểm hợp lệ trả về true', () {
-      expect(AssignmentValidator.isValidScore(0.0), true);
-      expect(AssignmentValidator.isValidScore(5.5), true);
-      expect(AssignmentValidator.isValidScore(10.0), true);
-      expect(AssignmentValidator.isValidScore(null), true);
+    test('Trả về true cho điểm hợp lệ', () {
+      expect(AssignmentValidator.isValidScore(0.0), isTrue);
+      expect(AssignmentValidator.isValidScore(8.5), isTrue);
+      expect(AssignmentValidator.isValidScore(10.0), isTrue);
     });
 
-    test('Điểm không hợp lệ trả về false', () {
-      expect(AssignmentValidator.isValidScore(8.3), false);
-      expect(AssignmentValidator.isValidScore(-1.0), false);
-      expect(AssignmentValidator.isValidScore(10.5), false);
+    test('Trả về false cho null, NaN, Infinity, 8.00004, 8.3, ngoài khoảng', () {
+      expect(AssignmentValidator.isValidScore(null), isFalse);
+      expect(AssignmentValidator.isValidScore(double.nan), isFalse);
+      expect(AssignmentValidator.isValidScore(double.infinity), isFalse);
+      expect(AssignmentValidator.isValidScore(8.00004), isFalse);
+      expect(AssignmentValidator.isValidScore(8.3), isFalse);
+      expect(AssignmentValidator.isValidScore(-0.5), isFalse);
+      expect(AssignmentValidator.isValidScore(10.5), isFalse);
     });
   });
 }

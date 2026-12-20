@@ -1,4 +1,6 @@
-/// Bài tập giao cho học viên
+import 'json_parsing.dart';
+
+/// Bài tập giao cho học viên (khớp AssignmentController.AssignmentDto)
 class AssignmentDto {
   const AssignmentDto({
     required this.id,
@@ -18,23 +20,23 @@ class AssignmentDto {
   final String teacherId;
   final String title;
   final String? instructions;
-  final String? dueAt;
+  final DateTime? dueAt;
   final String status; // 'PENDING' | 'SUBMITTED' | 'GRADED'
   final AssignmentSubmission? submission;
 
   factory AssignmentDto.fromJson(Map<String, dynamic> json) {
+    final submissionJson = optionalMap(json, 'submission');
     return AssignmentDto(
-      id: json['id'] as String? ?? '',
-      sessionId: json['sessionId'] as String? ?? '',
-      studentId: json['studentId'] as String? ?? '',
-      teacherId: json['teacherId'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      instructions: json['instructions'] as String?,
-      dueAt: json['dueAt'] as String?,
-      status: json['status'] as String? ?? 'PENDING',
-      submission: json['submission'] != null
-          ? AssignmentSubmission.fromJson(
-              json['submission'] as Map<String, dynamic>)
+      id: requireString(json, 'id'),
+      sessionId: requireString(json, 'sessionId'),
+      studentId: requireString(json, 'studentId'),
+      teacherId: requireString(json, 'teacherId'),
+      title: requireString(json, 'title'),
+      instructions: optionalString(json, 'instructions'),
+      dueAt: optionalUtcDateTime(json, 'dueAt'),
+      status: requireString(json, 'status'),
+      submission: submissionJson != null
+          ? AssignmentSubmission.fromJson(submissionJson)
           : null,
     );
   }
@@ -46,7 +48,7 @@ class AssignmentDto {
         'teacherId': teacherId,
         'title': title,
         if (instructions != null) 'instructions': instructions,
-        if (dueAt != null) 'dueAt': dueAt,
+        if (dueAt != null) 'dueAt': dueAt!.toUtc().toIso8601String(),
         'status': status,
         if (submission != null) 'submission': submission!.toJson(),
       };
@@ -64,32 +66,32 @@ class AssignmentSubmission {
   });
 
   final String textAnswer;
-  final String submittedAt;
+  final DateTime submittedAt;
   final bool late;
   final double? score;
   final String? feedback;
   final String? gradedBy;
-  final String? gradedAt;
+  final DateTime? gradedAt;
 
   factory AssignmentSubmission.fromJson(Map<String, dynamic> json) {
     return AssignmentSubmission(
-      textAnswer: json['textAnswer'] as String? ?? '',
-      submittedAt: json['submittedAt'] as String? ?? '',
-      late: json['late'] as bool? ?? false,
-      score: (json['score'] as num?)?.toDouble(),
-      feedback: json['feedback'] as String?,
-      gradedBy: json['gradedBy'] as String?,
-      gradedAt: json['gradedAt'] as String?,
+      textAnswer: requireString(json, 'textAnswer'),
+      submittedAt: requireUtcDateTime(json, 'submittedAt'),
+      late: requireBool(json, 'late'),
+      score: optionalDouble(json, 'score'),
+      feedback: optionalString(json, 'feedback'),
+      gradedBy: optionalString(json, 'gradedBy'),
+      gradedAt: optionalUtcDateTime(json, 'gradedAt'),
     );
   }
 
   Map<String, dynamic> toJson() => {
         'textAnswer': textAnswer,
-        'submittedAt': submittedAt,
+        'submittedAt': submittedAt.toUtc().toIso8601String(),
         'late': late,
         if (score != null) 'score': score,
         if (feedback != null) 'feedback': feedback,
         if (gradedBy != null) 'gradedBy': gradedBy,
-        if (gradedAt != null) 'gradedAt': gradedAt,
+        if (gradedAt != null) 'gradedAt': gradedAt!.toUtc().toIso8601String(),
       };
 }

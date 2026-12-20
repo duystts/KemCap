@@ -1,4 +1,7 @@
-/// Phiếu đánh giá buổi học - LƯU Ý: có trường teacherAssigned quan trọng
+import 'json_parsing.dart';
+
+/// Phiếu đánh giá buổi học (khớp SessionReportController.ReportDto)
+/// LƯU Ý: có trường teacherAssigned bắt buộc (fail-closed)
 class SessionReportDto {
   const SessionReportDto({
     required this.id,
@@ -24,43 +27,41 @@ class SessionReportDto {
   final String teacherId;
   final String studentId;
   final String status; // 'PENDING' | 'SUBMITTED' | 'CLOSED'
-  final String sessionEndsAt;
-  final String dueAt;
+  final DateTime sessionEndsAt;
+  final DateTime dueAt;
   final bool overdue;
   final bool? onTime;
   final List<String> taughtTopicIds;
   final ReportScores? scores;
   final String? comment;
-  final String? submittedAt;
-  
+  final DateTime? submittedAt;
+
   /// **QUAN TRỌNG**: Nếu false, giáo viên không còn phụ trách học viên
   /// → UI phải ẩn/không gửi taughtTopicIds và completedTopicIds
   final bool teacherAssigned;
-  
+
   final String? closeReason;
-  final String? closedAt;
+  final DateTime? closedAt;
 
   factory SessionReportDto.fromJson(Map<String, dynamic> json) {
+    final scoresJson = optionalMap(json, 'scores');
     return SessionReportDto(
-      id: json['id'] as String? ?? '',
-      sessionId: json['sessionId'] as String? ?? '',
-      teacherId: json['teacherId'] as String? ?? '',
-      studentId: json['studentId'] as String? ?? '',
-      status: json['status'] as String? ?? 'PENDING',
-      sessionEndsAt: json['sessionEndsAt'] as String? ?? '',
-      dueAt: json['dueAt'] as String? ?? '',
-      overdue: json['overdue'] as bool? ?? false,
-      onTime: json['onTime'] as bool?,
-      taughtTopicIds:
-          (json['taughtTopicIds'] as List<dynamic>?)?.cast<String>() ?? [],
-      scores: json['scores'] != null
-          ? ReportScores.fromJson(json['scores'] as Map<String, dynamic>)
-          : null,
-      comment: json['comment'] as String?,
-      submittedAt: json['submittedAt'] as String?,
-      teacherAssigned: json['teacherAssigned'] as bool? ?? true,
-      closeReason: json['closeReason'] as String?,
-      closedAt: json['closedAt'] as String?,
+      id: requireString(json, 'id'),
+      sessionId: requireString(json, 'sessionId'),
+      teacherId: requireString(json, 'teacherId'),
+      studentId: requireString(json, 'studentId'),
+      status: requireString(json, 'status'),
+      sessionEndsAt: requireUtcDateTime(json, 'sessionEndsAt'),
+      dueAt: requireUtcDateTime(json, 'dueAt'),
+      overdue: requireBool(json, 'overdue'),
+      onTime: optionalBool(json, 'onTime'),
+      taughtTopicIds: requireStringList(json, 'taughtTopicIds'),
+      scores: scoresJson != null ? ReportScores.fromJson(scoresJson) : null,
+      comment: optionalString(json, 'comment'),
+      submittedAt: optionalUtcDateTime(json, 'submittedAt'),
+      teacherAssigned: requireBool(json, 'teacherAssigned'),
+      closeReason: optionalString(json, 'closeReason'),
+      closedAt: optionalUtcDateTime(json, 'closedAt'),
     );
   }
 
@@ -70,20 +71,78 @@ class SessionReportDto {
         'teacherId': teacherId,
         'studentId': studentId,
         'status': status,
-        'sessionEndsAt': sessionEndsAt,
-        'dueAt': dueAt,
+        'sessionEndsAt': sessionEndsAt.toUtc().toIso8601String(),
+        'dueAt': dueAt.toUtc().toIso8601String(),
         'overdue': overdue,
         if (onTime != null) 'onTime': onTime,
         'taughtTopicIds': taughtTopicIds,
         if (scores != null) 'scores': scores!.toJson(),
         if (comment != null) 'comment': comment,
-        if (submittedAt != null) 'submittedAt': submittedAt,
+        if (submittedAt != null)
+          'submittedAt': submittedAt!.toUtc().toIso8601String(),
         'teacherAssigned': teacherAssigned,
         if (closeReason != null) 'closeReason': closeReason,
-        if (closedAt != null) 'closedAt': closedAt,
+        if (closedAt != null) 'closedAt': closedAt!.toUtc().toIso8601String(),
       };
 }
 
+/// Dòng tóm tắt phiếu đánh giá cho GET /api/v1/session-reports
+/// (khớp SessionReportController.ReportListItem)
+class ReportListItem {
+  const ReportListItem({
+    required this.sessionId,
+    required this.teacherId,
+    this.teacherName,
+    required this.studentId,
+    required this.studentName,
+    required this.status,
+    required this.sessionEndsAt,
+    required this.dueAt,
+    required this.overdue,
+    this.onTime,
+  });
+
+  final String sessionId;
+  final String teacherId;
+  final String? teacherName;
+  final String studentId;
+  final String studentName;
+  final String status; // 'PENDING' | 'SUBMITTED' | 'CLOSED'
+  final DateTime sessionEndsAt;
+  final DateTime dueAt;
+  final bool overdue;
+  final bool? onTime;
+
+  factory ReportListItem.fromJson(Map<String, dynamic> json) {
+    return ReportListItem(
+      sessionId: requireString(json, 'sessionId'),
+      teacherId: requireString(json, 'teacherId'),
+      teacherName: optionalString(json, 'teacherName'),
+      studentId: requireString(json, 'studentId'),
+      studentName: requireString(json, 'studentName'),
+      status: requireString(json, 'status'),
+      sessionEndsAt: requireUtcDateTime(json, 'sessionEndsAt'),
+      dueAt: requireUtcDateTime(json, 'dueAt'),
+      overdue: requireBool(json, 'overdue'),
+      onTime: optionalBool(json, 'onTime'),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'sessionId': sessionId,
+        'teacherId': teacherId,
+        if (teacherName != null) 'teacherName': teacherName,
+        'studentId': studentId,
+        'studentName': studentName,
+        'status': status,
+        'sessionEndsAt': sessionEndsAt.toUtc().toIso8601String(),
+        'dueAt': dueAt.toUtc().toIso8601String(),
+        'overdue': overdue,
+        if (onTime != null) 'onTime': onTime,
+      };
+}
+
+/// Điểm 5 kỹ năng trong phiếu đánh giá (thang nguyên 1..5)
 class ReportScores {
   const ReportScores({
     this.listening,
@@ -93,19 +152,19 @@ class ReportScores {
     this.grammarVocab,
   });
 
-  final double? listening;
-  final double? speaking;
-  final double? reading;
-  final double? writing;
-  final double? grammarVocab;
+  final int? listening;
+  final int? speaking;
+  final int? reading;
+  final int? writing;
+  final int? grammarVocab;
 
   factory ReportScores.fromJson(Map<String, dynamic> json) {
     return ReportScores(
-      listening: (json['listening'] as num?)?.toDouble(),
-      speaking: (json['speaking'] as num?)?.toDouble(),
-      reading: (json['reading'] as num?)?.toDouble(),
-      writing: (json['writing'] as num?)?.toDouble(),
-      grammarVocab: (json['grammarVocab'] as num?)?.toDouble(),
+      listening: optionalInt(json, 'listening'),
+      speaking: optionalInt(json, 'speaking'),
+      reading: optionalInt(json, 'reading'),
+      writing: optionalInt(json, 'writing'),
+      grammarVocab: optionalInt(json, 'grammarVocab'),
     );
   }
 

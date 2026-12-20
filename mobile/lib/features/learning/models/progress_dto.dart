@@ -1,30 +1,35 @@
-/// Tiến độ học tập (kỹ năng, lộ trình, phiếu đánh giá, bài test)
+import 'json_parsing.dart';
+import 'session_report_dto.dart';
+
+/// Tiến độ học tập (khớp ProgressController.ProgressDto)
 class ProgressDto {
   const ProgressDto({
     required this.skillSeries,
     this.pathCompletion,
     required this.recentReports,
-    this.testResults,
+    required this.testResults,
   });
 
   final List<SkillPoint> skillSeries;
-  final double? pathCompletion;
+  final int? pathCompletion;
   final List<RecentReport> recentReports;
-  final List<ProgressTestResultDto>? testResults;
+  final List<ProgressTestResultDto> testResults;
 
   factory ProgressDto.fromJson(Map<String, dynamic> json) {
     return ProgressDto(
-      skillSeries: (json['skillSeries'] as List<dynamic>?)
-              ?.map((e) => SkillPoint.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-      pathCompletion: (json['pathCompletion'] as num?)?.toDouble(),
-      recentReports: (json['recentReports'] as List<dynamic>?)
-              ?.map((e) => RecentReport.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-      testResults: (json['testResults'] as List<dynamic>?)
-          ?.map((e) => ProgressTestResultDto.fromJson(e as Map<String, dynamic>))
+      skillSeries: requireList(json, 'skillSeries')
+          .map((e) => SkillPoint.fromJson(requireMap(e, 'skillSeries[]')))
+          .toList(),
+      pathCompletion: optionalInt(json, 'pathCompletion'),
+      recentReports: requireList(json, 'recentReports')
+          .map((e) => RecentReport.fromJson(requireMap(e, 'recentReports[]')))
+          .toList(),
+      testResults: requireList(json, 'testResults')
+          .map(
+            (e) => ProgressTestResultDto.fromJson(
+              requireMap(e, 'testResults[]'),
+            ),
+          )
           .toList(),
     );
   }
@@ -33,7 +38,7 @@ class ProgressDto {
         'skillSeries': skillSeries.map((e) => e.toJson()).toList(),
         if (pathCompletion != null) 'pathCompletion': pathCompletion,
         'recentReports': recentReports.map((e) => e.toJson()).toList(),
-        if (testResults != null) 'testResults': testResults!.map((e) => e.toJson()).toList(),
+        'testResults': testResults.map((e) => e.toJson()).toList(),
       };
 }
 
@@ -49,22 +54,22 @@ class SkillPoint {
   });
 
   final String sessionId;
-  final String date; // YYYY-MM-DD
-  final double? listening;
-  final double? speaking;
-  final double? reading;
-  final double? writing;
-  final double? grammarVocab;
+  final String date; // LocalDate: YYYY-MM-DD
+  final int? listening;
+  final int? speaking;
+  final int? reading;
+  final int? writing;
+  final int? grammarVocab;
 
   factory SkillPoint.fromJson(Map<String, dynamic> json) {
     return SkillPoint(
-      sessionId: json['sessionId'] as String? ?? '',
-      date: json['date'] as String? ?? '',
-      listening: (json['listening'] as num?)?.toDouble(),
-      speaking: (json['speaking'] as num?)?.toDouble(),
-      reading: (json['reading'] as num?)?.toDouble(),
-      writing: (json['writing'] as num?)?.toDouble(),
-      grammarVocab: (json['grammarVocab'] as num?)?.toDouble(),
+      sessionId: requireString(json, 'sessionId'),
+      date: requireString(json, 'date'),
+      listening: optionalInt(json, 'listening'),
+      speaking: optionalInt(json, 'speaking'),
+      reading: optionalInt(json, 'reading'),
+      writing: optionalInt(json, 'writing'),
+      grammarVocab: optionalInt(json, 'grammarVocab'),
     );
   }
 
@@ -84,27 +89,32 @@ class RecentReport {
     required this.sessionId,
     required this.sessionEndsAt,
     required this.submittedAt,
+    this.scores,
     this.comment,
   });
 
   final String sessionId;
-  final String sessionEndsAt;
-  final String submittedAt;
+  final DateTime sessionEndsAt;
+  final DateTime submittedAt;
+  final ReportScores? scores;
   final String? comment;
 
   factory RecentReport.fromJson(Map<String, dynamic> json) {
+    final scoresJson = optionalMap(json, 'scores');
     return RecentReport(
-      sessionId: json['sessionId'] as String? ?? '',
-      sessionEndsAt: json['sessionEndsAt'] as String? ?? '',
-      submittedAt: json['submittedAt'] as String? ?? '',
-      comment: json['comment'] as String?,
+      sessionId: requireString(json, 'sessionId'),
+      sessionEndsAt: requireUtcDateTime(json, 'sessionEndsAt'),
+      submittedAt: requireUtcDateTime(json, 'submittedAt'),
+      scores: scoresJson != null ? ReportScores.fromJson(scoresJson) : null,
+      comment: optionalString(json, 'comment'),
     );
   }
 
   Map<String, dynamic> toJson() => {
         'sessionId': sessionId,
-        'sessionEndsAt': sessionEndsAt,
-        'submittedAt': submittedAt,
+        'sessionEndsAt': sessionEndsAt.toUtc().toIso8601String(),
+        'submittedAt': submittedAt.toUtc().toIso8601String(),
+        if (scores != null) 'scores': scores!.toJson(),
         if (comment != null) 'comment': comment,
       };
 }
@@ -120,24 +130,24 @@ class ProgressTestResultDto {
 
   final String assignmentId;
   final String title;
-  final String submittedAt;
+  final DateTime submittedAt;
   final double? score10;
   final bool late;
 
   factory ProgressTestResultDto.fromJson(Map<String, dynamic> json) {
     return ProgressTestResultDto(
-      assignmentId: json['assignmentId'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      submittedAt: json['submittedAt'] as String? ?? '',
-      score10: (json['score10'] as num?)?.toDouble(),
-      late: json['late'] as bool? ?? false,
+      assignmentId: requireString(json, 'assignmentId'),
+      title: requireString(json, 'title'),
+      submittedAt: requireUtcDateTime(json, 'submittedAt'),
+      score10: optionalDouble(json, 'score10'),
+      late: requireBool(json, 'late'),
     );
   }
 
   Map<String, dynamic> toJson() => {
         'assignmentId': assignmentId,
         'title': title,
-        'submittedAt': submittedAt,
+        'submittedAt': submittedAt.toUtc().toIso8601String(),
         if (score10 != null) 'score10': score10,
         'late': late,
       };
