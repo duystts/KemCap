@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.englishplatform.catalog.internal.course.CoursePackage;
+import com.englishplatform.catalog.internal.course.PackageDiscountTier;
 import com.englishplatform.catalog.internal.enrollment.Enrollment;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -238,6 +240,41 @@ class EnrollmentTest {
     fresh.unconsume(NOW.plus(Duration.ofDays(1)));
     assertThat(fresh.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
     assertThat(fresh.sessionsRemaining()).isEqualTo(1);
+  }
+
+  @Test
+  void pricingForMultiMonthAppliesTierDiscountAndSnapshotIsImmutable() {
+    CoursePackage pkg = new CoursePackage(UUID.randomUUID(), "Gói 10", 10, 60, 30, 1_000_000L);
+    pkg.setDiscountTiers(List.of(new PackageDiscountTier(6, 15), new PackageDiscountTier(3, 10)));
+
+    CoursePackage.Pricing oneMonth = pkg.pricingFor(1);
+    assertThat(oneMonth.months()).isEqualTo(1);
+    assertThat(oneMonth.sessions()).isEqualTo(10);
+    assertThat(oneMonth.validityDays()).isEqualTo(30);
+    assertThat(oneMonth.listPriceVnd()).isEqualTo(1_000_000L);
+    assertThat(oneMonth.discountPercent()).isZero();
+    assertThat(oneMonth.finalPriceVnd()).isEqualTo(1_000_000L);
+
+    CoursePackage.Pricing threeMonths = pkg.pricingFor(3);
+    assertThat(threeMonths.months()).isEqualTo(3);
+    assertThat(threeMonths.sessions()).isEqualTo(30);
+    assertThat(threeMonths.validityDays()).isEqualTo(90);
+    assertThat(threeMonths.listPriceVnd()).isEqualTo(3_000_000L);
+    assertThat(threeMonths.discountPercent()).isEqualTo(10);
+    assertThat(threeMonths.finalPriceVnd()).isEqualTo(2_700_000L);
+
+    assertCode(() -> pkg.pricingFor(0), ErrorCode.VALIDATION_FAILED);
+    assertCode(() -> pkg.pricingFor(4), ErrorCode.VALIDATION_FAILED);
+
+    Enrollment e = Enrollment.selfEnroll(UUID.randomUUID(), pkg, null, 3);
+    assertThat(e.getDurationMonths()).isEqualTo(3);
+    assertThat(e.getSessionsTotal()).isEqualTo(30);
+    assertThat(e.getValidityDays()).isEqualTo(90);
+    assertThat(e.getPriceVnd()).isEqualTo(2_700_000L);
+
+    // đổi bậc giảm giá sau khi tạo ghi danh không ảnh hưởng ghi danh đã có
+    pkg.setDiscountTiers(List.of(new PackageDiscountTier(3, 50)));
+    assertThat(e.getPriceVnd()).isEqualTo(2_700_000L);
   }
 
   private static Enrollment enrollment(int sessions) {

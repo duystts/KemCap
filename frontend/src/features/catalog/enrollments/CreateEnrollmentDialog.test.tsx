@@ -18,6 +18,7 @@ const packages = [
     validityDays: 90,
     priceVnd: 3000000,
     status: 'ACTIVE',
+    discountTiers: [{ months: 3, discountPercent: 10 }],
   },
 ]
 
@@ -97,5 +98,29 @@ describe('CreateEnrollmentDialog: một học viên một giáo viên (FR-S32)',
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận ghi danh' }))
 
     await vi.waitFor(() => expect(postedBody(fetchSpy)).toMatchObject({ teacherId: 't-1' }))
+  })
+
+  it('chọn kỳ hạn nhiều tháng tự cập nhật học phí giảm và gửi months lên server', async () => {
+    const fetchSpy = mockApi([])
+    renderDialog()
+
+    await screen.findByRole('option', { name: /Cô Lan/ })
+    await userEvent.selectOptions(screen.getByLabelText(/Giáo viên 1 kèm 1 phụ trách/), 't-1')
+    await screen.findByRole('option', { name: /Giao tiếp 12 buổi/ })
+    await userEvent.selectOptions(screen.getByLabelText(/Gói học đăng ký/), 'p-1')
+
+    const monthsSelect = await screen.findByLabelText(/Kỳ hạn đăng ký/)
+    await userEvent.selectOptions(monthsSelect, '3')
+
+    expect(screen.getByText(/36 buổi · hạn 270 ngày · giảm 10%/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận ghi danh' }))
+    await vi.waitFor(() =>
+      expect(postedBody(fetchSpy)).toMatchObject({
+        packageId: 'p-1',
+        months: 3,
+        priceVnd: 8100000,
+      }),
+    )
   })
 })

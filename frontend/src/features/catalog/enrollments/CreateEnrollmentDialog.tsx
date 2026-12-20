@@ -6,6 +6,7 @@ import {
   currentTeacherId,
   fetchEnrollments,
   fetchPackages,
+  calculateTierPricing,
   type PackageItem,
 } from '@/lib/api/catalog'
 import { fetchUsers, type UserItem } from '@/lib/api/users'
@@ -29,6 +30,7 @@ export default function CreateEnrollmentDialog({
 
   const [studentId, setStudentId] = useState(defaultStudentId || '')
   const [packageId, setPackageId] = useState('')
+  const [months, setMonths] = useState(1)
   const [teacherId, setTeacherId] = useState('')
   const [priceVnd, setPriceVnd] = useState<number | ''>('')
 
@@ -64,14 +66,28 @@ export default function CreateEnrollmentDialog({
   const effectiveTeacherId = lockedTeacherId ?? teacherId
 
   const activePackages = packages.filter((p: PackageItem) => p.status === 'ACTIVE')
+  const selectedPkg = activePackages.find((p: PackageItem) => p.id === packageId)
+  const selectedTier = selectedPkg?.discountTiers?.find((t) => t.months === months)
+  const activePricing = selectedPkg
+    ? calculateTierPricing(selectedPkg, months, selectedTier?.discountPercent ?? 0)
+    : null
 
   // Khi chọn gói học, tự động điền học phí mặc định từ gói (T055)
   const handleSelectPackage = (pkgId: string) => {
     setPackageId(pkgId)
+    setMonths(1)
     const pkg = activePackages.find((p: PackageItem) => p.id === pkgId)
     if (pkg) {
       setPriceVnd(pkg.priceVnd)
     }
+  }
+
+  const handleSelectMonths = (nextMonths: number) => {
+    setMonths(nextMonths)
+    if (!selectedPkg) return
+    const tier = selectedPkg.discountTiers?.find((t) => t.months === nextMonths)
+    const pricing = calculateTierPricing(selectedPkg, nextMonths, tier?.discountPercent ?? 0)
+    setPriceVnd(pricing.finalPriceVnd)
   }
 
   const createMutation = useMutation({
@@ -81,6 +97,7 @@ export default function CreateEnrollmentDialog({
         packageId,
         teacherId: effectiveTeacherId,
         priceVnd: priceVnd !== '' ? Number(priceVnd) : undefined,
+        months: months > 1 ? months : undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['enrollments'] })
@@ -88,6 +105,7 @@ export default function CreateEnrollmentDialog({
       toast.success('Đã tạo ghi danh mới thành công! Trạng thái: Chờ thanh toán (PENDING_PAYMENT).')
       onClose()
       setPackageId('')
+      setMonths(1)
       setTeacherId('')
       setPriceVnd('')
     },
@@ -166,6 +184,43 @@ export default function CreateEnrollmentDialog({
               ))}
             </select>
           </div>
+
+          {selectedPkg?.discountTiers && selectedPkg.discountTiers.length > 0 && (
+            <div>
+              <label
+                htmlFor="enrollment-months"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Kỳ hạn đăng ký
+              </label>
+              <select
+                id="enrollment-months"
+                value={months}
+                onChange={(e) => handleSelectMonths(Number(e.target.value))}
+                className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white"
+              >
+                <option value={1}>
+                  1 tháng (giá gốc — {selectedPkg.priceVnd.toLocaleString('vi-VN')} đ)
+                </option>
+                {selectedPkg.discountTiers.map((tier) => {
+                  const p = calculateTierPricing(selectedPkg, tier.months, tier.discountPercent)
+                  return (
+                    <option key={tier.months} value={tier.months}>
+                      {tier.months} tháng (-{tier.discountPercent}%) —{' '}
+                      {p.finalPriceVnd.toLocaleString('vi-VN')} đ ({p.sessions} buổi)
+                    </option>
+                  )
+                })}
+              </select>
+              {activePricing && months > 1 && (
+                <p className="text-xs text-indigo-700 mt-1">
+                  {activePricing.sessions} buổi · hạn {activePricing.validityDays} ngày · giảm{' '}
+                  {activePricing.discountPercent}% từ{' '}
+                  {activePricing.listPriceVnd.toLocaleString('vi-VN')} đ
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <label

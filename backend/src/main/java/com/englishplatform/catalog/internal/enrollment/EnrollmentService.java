@@ -74,6 +74,12 @@ public class EnrollmentService {
    */
   @Transactional
   public Enrollment create(UUID studentId, UUID packageId, UUID teacherId, Long priceVnd, UUID by) {
+    return create(studentId, packageId, teacherId, priceVnd, 1, by);
+  }
+
+  @Transactional
+  public Enrollment create(
+      UUID studentId, UUID packageId, UUID teacherId, Long priceVnd, Integer months, UUID by) {
     userDirectory
         .find(studentId)
         .filter(u -> u.role() == Role.STUDENT && u.status() != UserStatus.INACTIVE)
@@ -95,7 +101,9 @@ public class EnrollmentService {
     }
     userDirectory.requireActive(teacherId, Role.TEACHER);
     CoursePackage pkg = courseService.requireActivePackage(packageId);
-    long price = priceVnd == null ? pkg.getPriceVnd() : priceVnd;
+    int effectiveMonths = months == null ? 1 : months;
+    CoursePackage.Pricing pricing = pkg.pricingFor(effectiveMonths);
+    long price = priceVnd == null ? pricing.finalPriceVnd() : priceVnd;
     if (price < 0) {
       throw BusinessException.validation("priceVnd", "Giá không được âm");
     }
@@ -105,10 +113,11 @@ public class EnrollmentService {
                 studentId,
                 packageId,
                 teacherId,
-                pkg.getSessionCount(),
+                pricing.sessions(),
                 pkg.getSessionMinutes(),
-                pkg.getValidityDays(),
-                price));
+                pricing.validityDays(),
+                price,
+                pricing.months()));
     history.save(new TeacherAssignmentHistory(enrollment.getId(), null, teacherId, by, null));
     events.publishEvent(new EnrollmentCreated(enrollment.getId(), studentId, teacherId, price));
     // ghi danh chưa có giáo viên (tự đăng ký đang chờ) hoặc còn giáo viên đã ngừng: nhận luôn giáo

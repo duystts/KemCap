@@ -4,6 +4,7 @@ import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,8 +30,20 @@ public class CourseService {
     this.packages = packages;
   }
 
+  public record DiscountTierSpec(int months, int discountPercent) {}
+
   public record PackageSpec(
-      String name, int sessionCount, int sessionMinutes, int validityDays, long priceVnd) {}
+      String name,
+      int sessionCount,
+      int sessionMinutes,
+      int validityDays,
+      long priceVnd,
+      List<DiscountTierSpec> discountTiers) {
+    public PackageSpec(
+        String name, int sessionCount, int sessionMinutes, int validityDays, long priceVnd) {
+      this(name, sessionCount, sessionMinutes, validityDays, priceVnd, null);
+    }
+  }
 
   @Transactional(readOnly = true)
   public List<Course> listCourses(boolean includeInactive) {
@@ -83,6 +96,9 @@ public class CourseService {
             spec.validityDays(),
             spec.priceVnd());
     pkg.setOpenForSelfEnrollment(openForSelfEnrollment);
+    if (spec.discountTiers() != null) {
+      pkg.setDiscountTiers(toEntities(spec.discountTiers()));
+    }
     return packages.save(pkg);
   }
 
@@ -107,6 +123,9 @@ public class CourseService {
     if (openForSelfEnrollment != null) {
       pkg.setOpenForSelfEnrollment(openForSelfEnrollment);
     }
+    if (spec.discountTiers() != null) {
+      pkg.setDiscountTiers(toEntities(spec.discountTiers()));
+    }
     return pkg;
   }
 
@@ -122,6 +141,14 @@ public class CourseService {
     Map<UUID, String> names = new HashMap<>();
     courses.findAllById(courseIds).forEach(c -> names.put(c.getId(), c.getName()));
     return names;
+  }
+
+  /** Thông tin khóa học theo id (tên + mô tả cho gợi ý gói học). */
+  @Transactional(readOnly = true)
+  public Map<UUID, Course> coursesById(Collection<UUID> courseIds) {
+    Map<UUID, Course> map = new HashMap<>();
+    courses.findAllById(courseIds).forEach(c -> map.put(c.getId(), c));
+    return map;
   }
 
   /**
@@ -190,5 +217,38 @@ public class CourseService {
     if (spec.priceVnd() < 0) {
       throw BusinessException.validation("priceVnd", "Giá không được âm");
     }
+    if (spec.discountTiers() != null) {
+      if (spec.discountTiers().size() > 10) {
+        throw BusinessException.validation("discountTiers", "Tối đa 10 bậc giảm giá cho mỗi gói");
+      }
+      Set<Integer> seenMonths = new HashSet<>();
+      for (DiscountTierSpec tier : spec.discountTiers()) {
+        if (tier.months() < 2 || tier.months() > 24) {
+          throw BusinessException.validation("discountTiers", "Số tháng giảm giá phải từ 2 đến 24");
+        }
+        if (tier.discountPercent() < 1 || tier.discountPercent() > 90) {
+          throw BusinessException.validation(
+              "discountTiers", "Phần trăm giảm giá phải từ 1% đến 90%");
+        }
+        if (!seenMonths.add(tier.months())) {
+          throw BusinessException.validation(
+              "discountTiers", "Không được trùng số tháng trong các bậc giảm giá");
+        }
+        try {
+          Math.multiplyExact(spec.sessionCount(), tier.months());
+          Math.multiplyExact(spec.validityDays(), tier.months());
+          Math.multiplyExact(spec.priceVnd(), (long) tier.months());
+        } catch (ArithmeticException ex) {
+          throw BusinessException.validation(
+              "discountTiers", "Giá trị sau khi nhân số tháng vượt quá giới hạn");
+        }
+      }
+    }
+  }
+
+  private static List<PackageDiscountTier> toEntities(List<DiscountTierSpec> specs) {
+    return specs.stream()
+        .map(t -> new PackageDiscountTier(t.months(), t.discountPercent()))
+        .toList();
   }
 }

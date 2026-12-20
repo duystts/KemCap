@@ -66,6 +66,9 @@ public class Enrollment extends BaseEntity {
   @Column(name = "price_vnd", nullable = false)
   private long priceVnd;
 
+  @Column(name = "duration_months", nullable = false)
+  private int durationMonths = 1;
+
   @Column(name = "sessions_reserved", nullable = false)
   private int sessionsReserved;
 
@@ -115,6 +118,18 @@ public class Enrollment extends BaseEntity {
       int sessionMinutes,
       int validityDays,
       long priceVnd) {
+    this(studentId, packageId, teacherId, sessionsTotal, sessionMinutes, validityDays, priceVnd, 1);
+  }
+
+  public Enrollment(
+      UUID studentId,
+      UUID packageId,
+      UUID teacherId,
+      int sessionsTotal,
+      int sessionMinutes,
+      int validityDays,
+      long priceVnd,
+      int durationMonths) {
     this.studentId = studentId;
     this.packageId = packageId;
     this.teacherId = teacherId;
@@ -122,6 +137,7 @@ public class Enrollment extends BaseEntity {
     this.sessionMinutes = sessionMinutes;
     this.validityDays = validityDays;
     this.priceVnd = priceVnd;
+    this.durationMonths = durationMonths;
   }
 
   /**
@@ -130,15 +146,22 @@ public class Enrollment extends BaseEntity {
    * viên hiện tại của học viên (FR-S32), null nếu chưa có.
    */
   public static Enrollment selfEnroll(UUID studentId, CoursePackage pkg, UUID currentTeacherId) {
+    return selfEnroll(studentId, pkg, currentTeacherId, 1);
+  }
+
+  public static Enrollment selfEnroll(
+      UUID studentId, CoursePackage pkg, UUID currentTeacherId, int months) {
+    CoursePackage.Pricing pricing = pkg.pricingFor(months);
     Enrollment e =
         new Enrollment(
             studentId,
             pkg.getId(),
             currentTeacherId,
-            pkg.getSessionCount(),
+            pricing.sessions(),
             pkg.getSessionMinutes(),
-            pkg.getValidityDays(),
-            pkg.getPriceVnd());
+            pricing.validityDays(),
+            pricing.finalPriceVnd(),
+            pricing.months());
     e.source = EnrollmentSource.SELF;
     return e;
   }
@@ -377,6 +400,10 @@ public class Enrollment extends BaseEntity {
 
   public long getPriceVnd() {
     return priceVnd;
+  }
+
+  public int getDurationMonths() {
+    return durationMonths;
   }
 
   public int getSessionsReserved() {

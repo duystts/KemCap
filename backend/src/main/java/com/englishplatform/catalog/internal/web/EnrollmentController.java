@@ -61,6 +61,7 @@ class EnrollmentController {
       UUID cancelledBy,
       Instant cancelledAt,
       EnrollmentSource source,
+      int durationMonths,
       long version) {
 
     static EnrollmentDto of(Enrollment e, CurrentUser viewer) {
@@ -84,6 +85,7 @@ class EnrollmentController {
           admin ? e.getCancelledBy() : null,
           admin ? e.getCancelledAt() : null,
           e.getSource(),
+          e.getDurationMonths(),
           e.getVersion());
     }
   }
@@ -102,7 +104,11 @@ class EnrollmentController {
 
   /** {@code teacherId} bỏ trống được khi học viên đã có giáo viên phụ trách (FR-S32, R-22). */
   record CreateEnrollmentRequest(
-      @NotNull UUID studentId, @NotNull UUID packageId, UUID teacherId, Long priceVnd) {}
+      @NotNull UUID studentId,
+      @NotNull UUID packageId,
+      UUID teacherId,
+      Long priceVnd,
+      Integer months) {}
 
   /**
    * {@code reason} bỏ trống được khi phân công lần đầu (002 FR-S23); đổi giáo viên thì bắt buộc.
@@ -119,7 +125,9 @@ class EnrollmentController {
   EnrollmentDto create(@Valid @RequestBody CreateEnrollmentRequest r) {
     CurrentUser user = CurrentUser.require();
     return EnrollmentDto.of(
-        service.create(r.studentId(), r.packageId(), r.teacherId(), r.priceVnd(), user.id()), user);
+        service.create(
+            r.studentId(), r.packageId(), r.teacherId(), r.priceVnd(), r.months(), user.id()),
+        user);
   }
 
   @GetMapping
