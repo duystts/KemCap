@@ -10,9 +10,9 @@ A persistent knowledge graph exists at `graphify-out/` (`GRAPH_REPORT.md` and `g
   3. Open only the specific source files identified by the graph.
 - **Skip the graph** when you already know the exact file path to read or edit.
 
-## 2. Keep Graphify Updated on Meaningful Changes
+## 2. Keep Graphify Updated Before Pushing Features
 
-- After completing a **new feature**, adding a **new module/subproject** (e.g. `mobile/`), or performing a **structural refactor** (new/renamed/deleted files or cross-module flows), run an incremental graphify update (`--update`) so new nodes and edges are added without rebuilding everything.
+- **Before pushing any feature branch or opening a PR** that adds a **new feature**, adds a **new module/subproject** (e.g. `mobile/`, `ai`), or performs a **structural refactor** (new/renamed/deleted files or cross-module flows), everyone (developers and AI agents) **must** run `/graphify --update` and commit the updated tracked `graphify-out/` artifacts (`graph.json`, `GRAPH_REPORT.md`, `graph.html`, `manifest.json`, `cost.json`).
 - Do **not** run graphify updates after minor 1–2 line edits or formatting tweaks.
 - Never commit `graphify-out/cache/`, `graphify-out/transcripts/`, `.graphify_python`, or `.graphify_root` (already excluded in `.gitignore`).
 

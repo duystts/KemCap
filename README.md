@@ -133,6 +133,7 @@ Javadoc; nếu không, `ModularityTests.writesModuleDocumentation` sẽ lỗi v�
 - CI đỏ thì không merge. Logic trọng yếu (đặt lịch, trừ buổi, học phí, phân quyền) có test trước; lỗi ở phần
   này phải có test tái hiện trước khi sửa.
 - Schema chỉ đổi qua migration Flyway mới, không sửa migration đã merge. Secret không vào Git.
+- **Cập nhật Graphify trước khi push feature**: trước khi push nhánh tính năng mới, thêm module/subproject hoặc refactor cấu trúc, bắt buộc chạy `/graphify --update` và commit các tệp cập nhật trong `graphify-out/` (`graph.json`, `GRAPH_REPORT.md`, `graph.html`, `manifest.json`, `cost.json`). Không cần chạy cho các sửa nhỏ 1–2 dòng hoặc format.
 
 ## Demo và triển khai
 
