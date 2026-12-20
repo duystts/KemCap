@@ -308,20 +308,10 @@ export interface AudioUpload {
   sizeBytes: number
 }
 
-export type PlacementGoalType =
-  | 'IELTS'
-  | 'TOEIC'
-  | 'COMMUNICATION'
-  | 'BUSINESS'
-  | 'KIDS'
-  | 'OTHER'
+export type PlacementGoalType = 'IELTS' | 'TOEIC' | 'COMMUNICATION' | 'BUSINESS' | 'KIDS' | 'OTHER'
 
 export type SelfAssessedLevel =
-  | 'BEGINNER'
-  | 'ELEMENTARY'
-  | 'INTERMEDIATE'
-  | 'UPPER_INTERMEDIATE'
-  | 'ADVANCED'
+  'BEGINNER' | 'ELEMENTARY' | 'INTERMEDIATE' | 'UPPER_INTERMEDIATE' | 'ADVANCED'
 
 export interface PlacementAim {
   goalType: PlacementGoalType | null

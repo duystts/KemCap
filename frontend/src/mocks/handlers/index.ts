@@ -1,3 +1,4 @@
+import { aiHandlers } from './ai'
 import { authHandlers } from './auth'
 import { authSignupHandlers } from './auth-signup'
 import { notificationHandlers } from './notifications'
@@ -24,4 +25,5 @@ export const handlers = [
   ...testsTakingHandlers,
   ...prospectHandlers,
   ...testsAssignmentHandlers,
+  ...aiHandlers,
 ]

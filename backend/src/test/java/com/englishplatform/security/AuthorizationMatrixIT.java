@@ -196,6 +196,7 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     rowsSingleTeacher002(f);
     rowsAudit002(f);
     rowsPathDraft003(f);
+    rowsAi(f);
   }
 
   /** Dòng 001: actor mới kỳ vọng như actor "người ngoài" cùng vai trò. */
@@ -290,6 +291,9 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     get("/api/v1/test-media/{assetId}", asset).ok(A, T).notFound(OT, G, S, OS, P);
     get("/api/v1/placement/setting").ok(A).forbidden(T, S, OT, OS, P, G);
     putJson("/api/v1/placement/setting", "{\"testId\":null}").ok(A).forbidden(T, S, OT, OS, P, G);
+    putJson("/api/v1/placement/setting/aims/{goalType}", "{\"testId\":null}", "IELTS")
+        .ok(A)
+        .forbidden(T, S, OT, OS, P, G);
     get("/api/v1/scheduling/video-setting").ok(A).forbidden(T, S, OT, OS, P, G);
     putJson("/api/v1/scheduling/video-setting", "{\"provider\":null}")
         .ok(A)
@@ -628,6 +632,30 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     get("/api/v1/students/{studentId}/learning-paths/archived", f.s())
         .ok(A, T, S)
         .notFound(OT, OS, P, G);
+  }
+
+  /**
+   * Trợ lý AI local (Ollama/RAG): status/chat/vocab cho mọi người đã đăng nhập; learning-plan theo
+   * quyền học viên/giáo viên phụ trách; tri thức RAG chỉ giáo vụ.
+   */
+  private void rowsAi(Fixture f) {
+    UUID docId = UUID.fromString("a1000000-0000-0000-0000-000000000001");
+    String docBody =
+        "{\"title\":\"Tài liệu ma trận\",\"category\":\"GENERAL\",\"content\":\"Nội dung kiểm thử\"}";
+
+    get("/api/v1/ai/status").ok(A, T, S, OT, OS, P, G);
+    post("/api/v1/ai/chat", "{\"question\":\"Cách đặt lịch học?\"}").ok(A, T, S, OT, OS, P, G);
+    post("/api/v1/ai/vocab/explain", "{\"word\":\"teacher\"}").ok(A, T, S, OT, OS, P, G);
+    post("/api/v1/ai/learning-plan", "{\"studentId\":\"" + f.s() + "\",\"weeklyHours\":4}")
+        .ok(A, T, S, OS, P)
+        .notFound(OT, G);
+    get("/api/v1/ai/knowledge").ok(A).forbidden(T, S, OT, OS, P, G);
+    post("/api/v1/ai/knowledge", docBody).ok(A).forbidden(T, S, OT, OS, P, G);
+    putJson("/api/v1/ai/knowledge/{id}", docBody, docId).ok(A).forbidden(T, S, OT, OS, P, G);
+    row(HttpMethod.DELETE, "/api/v1/ai/knowledge/{id}", null, docId)
+        .ok(A)
+        .forbidden(T, S, OT, OS, P, G);
+    post("/api/v1/ai/knowledge/reindex", null).ok(A).forbidden(T, S, OT, OS, P, G);
   }
 
   /**

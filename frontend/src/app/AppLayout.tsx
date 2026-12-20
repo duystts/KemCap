@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { AiChatWidget } from '@/features/ai/AiChatWidget'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { getStudentStatus } from '@/lib/api/catalog'
 import type { Role } from '@/lib/api/types'
@@ -33,6 +34,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/video-setting', label: 'Phòng học video' },
     { to: '/admin/consultations', label: 'Yêu cầu tư vấn' },
     { to: '/admin/privacy', label: 'Dữ liệu cá nhân' },
+    { to: '/admin/ai-knowledge', label: 'Kiến thức AI (RAG)' },
   ],
   TEACHER: [
     { to: '/teacher', label: 'Trang chủ' },
@@ -56,6 +58,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/student/offerings', label: 'Gói mở bán', prospect: true },
     { to: '/student/consultation', label: 'Tư vấn', prospect: true },
     { to: '/student/packages', label: 'Gói học', prospect: true },
+    { to: '/student/ai-assistant', label: 'Trợ lý AI', prospect: true },
   ],
 }
 
@@ -130,6 +133,7 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+      <AiChatWidget />
     </div>
   )
 }

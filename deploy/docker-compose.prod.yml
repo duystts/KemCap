@@ -44,6 +44,7 @@ services:
       LIVEKIT_URL: ${LIVEKIT_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      AI_PROVIDER: ${AI_PROVIDER:-fake}
     volumes:
       - files:/data/files
     depends_on:

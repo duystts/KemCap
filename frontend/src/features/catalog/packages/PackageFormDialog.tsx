@@ -57,9 +57,7 @@ export default function PackageFormDialog({
       setPriceVnd(packageToEdit.priceVnd)
       setValidityDays(packageToEdit.validityDays)
       setOpenForSelfEnrollment(packageToEdit.openForSelfEnrollment ?? false)
-      setDiscountTiers(
-        [...(packageToEdit.discountTiers ?? [])].sort((a, b) => a.months - b.months),
-      )
+      setDiscountTiers([...(packageToEdit.discountTiers ?? [])].sort((a, b) => a.months - b.months))
     } else {
       setCourseId(defaultCourseId || '')
       setName('')

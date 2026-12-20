@@ -1,11 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
-import { Target } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Sparkles, Target } from 'lucide-react'
+import { generateAiLearningPlan, type AiLearningPlan } from '@/lib/api/ai'
 import { getAttempt, isAttemptOpen } from '@/lib/api/tests'
-import type { AttemptResult, UnknownWordsResult, VocabLevel, WordCefr } from '@/lib/api/types'
+import type {
+  AttemptResult,
+  PlacementGoalType,
+  UnknownWordsResult,
+  VocabLevel,
+  WordCefr,
+} from '@/lib/api/types'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/components/useApiErrorToast'
-import { GOAL_TYPE_LABEL, SELF_LEVEL_LABEL } from '../shared/aimOptions'
+import { AiPlanAndPackagesSection } from '@/features/ai/AiPlanAndPackagesSection'
+import {
+  CEFR_TARGET_OPTIONS,
+  GOAL_TYPE_LABEL,
+  GOAL_TYPE_OPTIONS,
+  SELF_LEVEL_LABEL,
+} from '../shared/aimOptions'
 import { QuestionRenderer } from '../shared/QuestionRenderer'
 import { answerValues } from '../shared/answerValues'
 import {
@@ -102,6 +118,32 @@ function ResultView({ attemptId, result }: { attemptId: string; result: AttemptR
     [marker.marked],
   )
 
+  // State sinh lộ trình AI & gói gợi ý ngay tại trang kết quả test đầu vào
+  const [aiGoalType, setAiGoalType] = useState<PlacementGoalType | ''>(result.aim?.goalType ?? '')
+  const [aiTargetCefr, setAiTargetCefr] = useState<string>(result.aim?.targetCefr ?? '')
+  const [aiGoalNote, setAiGoalNote] = useState<string>(result.aim?.targetLabel ?? '')
+  const [aiWeeklyHours, setAiWeeklyHours] = useState<number>(result.aim?.weeklyHours ?? 4)
+  const [aiPlan, setAiPlan] = useState<AiLearningPlan | null>(null)
+  const [aiError, setAiError] = useState<string | null>(null)
+
+  const planMutation = useMutation({
+    mutationFn: () =>
+      generateAiLearningPlan({
+        attemptId,
+        goalType: aiGoalType || undefined,
+        targetCefr: aiTargetCefr || undefined,
+        goalNote: aiGoalNote.trim() || undefined,
+        weeklyHours: Number(aiWeeklyHours) || 4,
+      }),
+    onSuccess: (plan) => {
+      setAiError(null)
+      setAiPlan(plan)
+    },
+    onError: (err) => {
+      setAiError(errorMessage(err))
+    },
+  })
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 pb-16">
       <header className="space-y-1">
@@ -142,9 +184,7 @@ function ResultView({ attemptId, result }: { attemptId: string; result: AttemptR
             </span>
           )}
           {result.aim.weeklyHours && (
-            <span className="text-xs text-indigo-900">
-              · {result.aim.weeklyHours} giờ/tuần
-            </span>
+            <span className="text-xs text-indigo-900">· {result.aim.weeklyHours} giờ/tuần</span>
           )}
         </div>
       )}
@@ -171,6 +211,123 @@ function ResultView({ attemptId, result }: { attemptId: string; result: AttemptR
           markedWords={markedWords}
           wordLevels={wordLevels}
         />
+      )}
+
+      {/* Sinh lộ trình AI & gợi ý gói học ngay sau test đầu vào */}
+      {isPlacement && (
+        <section aria-labelledby="result-ai-roadmap" className="space-y-4">
+          <Card className="p-5 space-y-4 border-indigo-200 bg-gradient-to-br from-indigo-50/40 to-white">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
+                  <h2 id="result-ai-roadmap" className="font-serif text-lg font-semibold">
+                    Lộ trình AI đạt mục tiêu &amp; gói học gợi ý
+                  </h2>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Dựa trên trình độ CEFR, chủ đề yếu và từ vựng từ bài test này, trợ lý AI sẽ thiết
+                  kế các chặng học cụ thể và đề xuất gói 1 kèm 1 phù hợp nhất.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => planMutation.mutate()}
+                disabled={planMutation.isPending}
+                className="shrink-0"
+              >
+                {planMutation.isPending
+                  ? 'AI đang xây dựng lộ trình…'
+                  : aiPlan
+                    ? 'Tạo lại lộ trình AI'
+                    : 'Sinh lộ trình AI & gợi ý gói'}
+              </Button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div>
+                <label
+                  htmlFor="result-ai-goal-type"
+                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                >
+                  Nhóm mục tiêu
+                </label>
+                <select
+                  id="result-ai-goal-type"
+                  value={aiGoalType}
+                  onChange={(e) => setAiGoalType(e.target.value as PlacementGoalType | '')}
+                  className="flex h-10 w-full rounded-[var(--radius)] border border-input bg-white px-2.5 text-sm"
+                >
+                  <option value="">Theo bài test</option>
+                  {GOAL_TYPE_OPTIONS.map((g) => (
+                    <option key={g.value} value={g.value}>
+                      {g.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="result-ai-target-cefr"
+                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                >
+                  Đích CEFR
+                </label>
+                <select
+                  id="result-ai-target-cefr"
+                  value={aiTargetCefr}
+                  onChange={(e) => setAiTargetCefr(e.target.value)}
+                  className="flex h-10 w-full rounded-[var(--radius)] border border-input bg-white px-2.5 text-sm"
+                >
+                  <option value="">Tự động</option>
+                  {CEFR_TARGET_OPTIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="result-ai-hours"
+                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                >
+                  Giờ học / tuần
+                </label>
+                <Input
+                  id="result-ai-hours"
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={aiWeeklyHours}
+                  onChange={(e) => setAiWeeklyHours(Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="result-ai-note"
+                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                >
+                  Mục tiêu cụ thể
+                </label>
+                <Input
+                  id="result-ai-note"
+                  value={aiGoalNote}
+                  onChange={(e) => setAiGoalNote(e.target.value)}
+                  placeholder="VD: IELTS 6.5"
+                />
+              </div>
+            </div>
+
+            {aiError && (
+              <p role="alert" className="text-sm text-destructive">
+                {aiError}
+              </p>
+            )}
+          </Card>
+
+          {aiPlan && <AiPlanAndPackagesSection plan={aiPlan} />}
+        </section>
       )}
 
       {isPlacement && (

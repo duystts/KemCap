@@ -70,11 +70,12 @@ public final class ResultAssembler {
   static PaperView paper(TestAttempt attempt, String title, TestVersion version) {
     Integer duration =
         attempt.getDeadlineAt() != null
-            ? (int)
-                Math.max(
-                    1,
-                    java.time.Duration.between(attempt.getStartedAt(), attempt.getDeadlineAt())
-                        .toMinutes())
+            ? Integer.valueOf(
+                (int)
+                    Math.max(
+                        1,
+                        java.time.Duration.between(attempt.getStartedAt(), attempt.getDeadlineAt())
+                            .toMinutes()))
             : version.getDurationMinutes();
     return PaperView.of(
         title, version, shuffleSeed(attempt.getId()), attempt.selectedQuestionIdSet(), duration);

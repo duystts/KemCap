@@ -20,6 +20,7 @@ app:
   providers:
     video: ${VIDEO_PROVIDER:livekit}
     email: ${EMAIL_PROVIDER:smtp}
+    ai: ${AI_PROVIDER:ollama}
 
 logging:
   level:

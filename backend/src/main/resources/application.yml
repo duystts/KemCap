@@ -91,6 +91,13 @@ app:
     video: ${VIDEO_PROVIDER:livekit}   # fake | livekit | external-link (R-23)
     email: ${EMAIL_PROVIDER:smtp}      # fake | smtp
     storage: ${STORAGE_PROVIDER:local} # fake | local
+    ai: ${AI_PROVIDER:fake}            # fake | ollama
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat-model: ${AI_CHAT_MODEL:qwen2.5:3b}
+      embed-model: ${AI_EMBED_MODEL:granite-embedding:278m}
+      timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
   storage:
     # thư mục tệp âm thanh của adapter local; sao lưu cùng DB (002 quickstart §1)
     local-dir: ${STORAGE_LOCAL_DIR:./data/files}

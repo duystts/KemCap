@@ -4,19 +4,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Sparkles, Target } from 'lucide-react'
 import { ApiError } from '@/lib/api/client'
 import { getPlacement, startPlacementAttempt } from '@/lib/api/tests'
-import type {
-  PlacementGoalType,
-  PlacementStartRequest,
-  SelfAssessedLevel,
-} from '@/lib/api/types'
+import type { PlacementGoalType, PlacementStartRequest, SelfAssessedLevel } from '@/lib/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/components/useApiErrorToast'
-import {
-  CEFR_TARGET_OPTIONS,
-  GOAL_TYPE_OPTIONS,
-  SELF_LEVEL_OPTIONS,
-} from '../shared/aimOptions'
+import { CEFR_TARGET_OPTIONS, GOAL_TYPE_OPTIONS, SELF_LEVEL_OPTIONS } from '../shared/aimOptions'
 
 const linkButton =
   'inline-flex h-10 items-center justify-center rounded-[var(--radius)] px-4 text-sm font-medium'
@@ -49,8 +41,7 @@ export default function PlacementPage() {
 
   const info = useQuery({
     queryKey: ['placement', goalType ?? null, selfLevel ?? null],
-    queryFn: () =>
-      goalType || selfLevel ? getPlacement({ goalType, selfLevel }) : getPlacement(),
+    queryFn: () => (goalType || selfLevel ? getPlacement({ goalType, selfLevel }) : getPlacement()),
     placeholderData: (prev) => prev,
   })
 
@@ -374,11 +365,13 @@ export default function PlacementPage() {
             <dt className="text-muted-foreground">Số câu</dt>
             <dd className="font-medium">
               {data.questionCount ?? '—'} câu
-              {data.tailored && data.totalQuestionCount && data.totalQuestionCount !== data.questionCount && (
-                <span className="ml-1 text-xs font-normal text-indigo-700">
-                  (lọc từ {data.totalQuestionCount} câu)
-                </span>
-              )}
+              {data.tailored &&
+                data.totalQuestionCount &&
+                data.totalQuestionCount !== data.questionCount && (
+                  <span className="ml-1 text-xs font-normal text-indigo-700">
+                    (lọc từ {data.totalQuestionCount} câu)
+                  </span>
+                )}
             </dd>
           </div>
         </dl>

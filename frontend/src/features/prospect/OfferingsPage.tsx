@@ -84,8 +84,8 @@ export default function OfferingsPage() {
           <p className="text-sm text-muted-foreground">
             Gói <strong className="text-foreground">{created.offering.packageName}</strong>
             {created.months > 1 ? ` (${created.months} tháng)` : ''} đang chờ thanh toán. Học phí{' '}
-            <strong className="text-foreground">{formatVnd(enrolledPrice)}</strong>. Giáo vụ sẽ
-            phân công giáo viên (nếu bạn chưa có) và kích hoạt gói sau khi nhận thanh toán.
+            <strong className="text-foreground">{formatVnd(enrolledPrice)}</strong>. Giáo vụ sẽ phân
+            công giáo viên (nếu bạn chưa có) và kích hoạt gói sau khi nhận thanh toán.
           </p>
         </div>
         <PaymentInstructions />
@@ -241,12 +241,15 @@ export default function OfferingsPage() {
         open={selected !== null}
         title="Xác nhận đăng ký gói học"
         description={
-          selected && (() => {
+          selected &&
+          (() => {
             const option = getOptionFor(selected.offering, selected.months)
             return (
               <span>
                 Đăng ký <strong>{selected.offering.packageName}</strong>
-                {selected.months > 1 ? ` (${selected.months} tháng, ${option.sessions} buổi)` : ''}{' '}
+                {selected.months > 1
+                  ? ` (${selected.months} tháng, ${option.sessions} buổi)`
+                  : ''}{' '}
                 với học phí <strong>{formatVnd(option.finalPriceVnd)}</strong>
                 {option.discountPercent > 0 ? ` (đã giảm ${option.discountPercent}%)` : ''}. Gói sẽ
                 ở trạng thái &quot;Chờ thanh toán&quot; cho tới khi giáo vụ nhận thanh toán.
