@@ -3,11 +3,13 @@ package com.englishplatform.ai.internal.web;
 import com.englishplatform.ai.internal.rag.KnowledgeCategory;
 import com.englishplatform.ai.internal.service.AiAssistantService;
 import com.englishplatform.ai.internal.service.AiKnowledgeService;
+import com.englishplatform.shared.ratelimit.RateLimiter;
 import com.englishplatform.shared.security.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,12 +30,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/ai")
 class AiController {
 
+  private static final Duration AI_WINDOW = Duration.ofMinutes(1);
+  private static final int AI_CHAT_LIMIT_PER_MIN = 20;
+  private static final int AI_VOCAB_LIMIT_PER_MIN = 30;
+  private static final int AI_PLAN_LIMIT_PER_MIN = 10;
+
   private final AiAssistantService assistant;
   private final AiKnowledgeService knowledge;
+  private final RateLimiter rateLimiter;
 
-  AiController(AiAssistantService assistant, AiKnowledgeService knowledge) {
+  AiController(
+      AiAssistantService assistant, AiKnowledgeService knowledge, RateLimiter rateLimiter) {
     this.assistant = assistant;
     this.knowledge = knowledge;
+    this.rateLimiter = rateLimiter;
   }
 
   record ChatRequest(@NotBlank @Size(max = 1000) String question) {}
@@ -66,12 +76,16 @@ class AiController {
   @PostMapping("/chat")
   @PreAuthorize("isAuthenticated()")
   AiAssistantService.AiChatResponseDto chat(@Valid @RequestBody ChatRequest request) {
+    rateLimiter.acquireOrThrow(
+        "ai-chat", CurrentUser.require().id().toString(), AI_CHAT_LIMIT_PER_MIN, AI_WINDOW);
     return assistant.chatRag(request.question());
   }
 
   @PostMapping("/vocab/explain")
   @PreAuthorize("isAuthenticated()")
   AiAssistantService.VocabCardDto explainVocab(@Valid @RequestBody VocabExplainRequest request) {
+    rateLimiter.acquireOrThrow(
+        "ai-vocab", CurrentUser.require().id().toString(), AI_VOCAB_LIMIT_PER_MIN, AI_WINDOW);
     return assistant.explainVocab(request.word(), request.contextSentence(), request.targetCefr());
   }
 
@@ -80,6 +94,7 @@ class AiController {
   AiAssistantService.AiLearningPlanDto learningPlan(
       @Valid @RequestBody(required = false) LearningPlanRequest request) {
     CurrentUser actor = CurrentUser.require();
+    rateLimiter.acquireOrThrow("ai-plan", actor.id().toString(), AI_PLAN_LIMIT_PER_MIN, AI_WINDOW);
     LearningPlanRequest r =
         request == null ? new LearningPlanRequest(null, null, null, null, null, null) : request;
     return assistant.generateLearningPlan(

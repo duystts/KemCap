@@ -23,7 +23,6 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -137,7 +136,6 @@ public class AiAssistantService {
     this.objectMapper = objectMapper;
   }
 
-  @Transactional(readOnly = true)
   public AiStatusDto status() {
     return new AiStatusDto(
         aiClient.providerName(),
@@ -147,7 +145,6 @@ public class AiAssistantService {
         knowledgeRepo.countByActiveTrue());
   }
 
-  @Transactional(readOnly = true)
   public AiChatResponseDto chatRag(String question) {
     if (question == null || question.isBlank()) {
       throw BusinessException.validation("question", "Vui lòng nhập câu hỏi");
@@ -252,13 +249,11 @@ public class AiAssistantService {
     return fallbackVocabCard(cleanWord, cefrLevel, contextSentence);
   }
 
-  @Transactional(readOnly = true)
   public AiLearningPlanDto generateLearningPlan(
       CurrentUser actor, UUID requestedStudentId, Integer weeklyHours, String goalNote) {
     return generateLearningPlan(actor, requestedStudentId, null, weeklyHours, goalNote, null, null);
   }
 
-  @Transactional(readOnly = true)
   public AiLearningPlanDto generateLearningPlan(
       CurrentUser actor,
       UUID requestedStudentId,

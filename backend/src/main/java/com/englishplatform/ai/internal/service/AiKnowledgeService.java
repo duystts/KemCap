@@ -8,9 +8,11 @@ import com.englishplatform.ai.internal.rag.RagRetriever;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Quản lý tài liệu tri thức RAG cho trợ lý AI (chỉ Admin). */
 @Service
@@ -37,12 +39,17 @@ public class AiKnowledgeService {
   private final KnowledgeDocRepository repository;
   private final AiClient aiClient;
   private final RagRetriever retriever;
+  private final TransactionTemplate txTemplate;
 
   public AiKnowledgeService(
-      KnowledgeDocRepository repository, AiClient aiClient, RagRetriever retriever) {
+      KnowledgeDocRepository repository,
+      AiClient aiClient,
+      RagRetriever retriever,
+      TransactionTemplate txTemplate) {
     this.repository = repository;
     this.aiClient = aiClient;
     this.retriever = retriever;
+    this.txTemplate = txTemplate;
   }
 
   @Transactional(readOnly = true)
@@ -52,22 +59,28 @@ public class AiKnowledgeService {
         .toList();
   }
 
-  @Transactional
   public KnowledgeDocDto create(
       String title, KnowledgeCategory category, String content, boolean active) {
+    Optional<String> embedding = computeEmbedding(title, content);
     KnowledgeDoc doc = new KnowledgeDoc(title, category, content, active);
-    embedInto(doc);
+    embedding.ifPresent(doc::setEmbedding);
     return KnowledgeDocDto.of(repository.save(doc));
   }
 
-  @Transactional
   public KnowledgeDocDto update(
       UUID id, String title, KnowledgeCategory category, String content, boolean active) {
-    KnowledgeDoc doc =
-        repository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
-    doc.update(title, category, content, active);
-    embedInto(doc);
-    return KnowledgeDocDto.of(doc);
+    if (!repository.existsById(id)) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    Optional<String> embedding = computeEmbedding(title, content);
+    return txTemplate.execute(
+        status -> {
+          KnowledgeDoc doc =
+              repository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+          doc.update(title, category, content, active);
+          embedding.ifPresent(doc::setEmbedding);
+          return KnowledgeDocDto.of(repository.save(doc));
+        });
   }
 
   @Transactional
@@ -78,27 +91,30 @@ public class AiKnowledgeService {
     repository.deleteById(id);
   }
 
-  @Transactional
   public int reindexAll() {
     List<KnowledgeDoc> docs = repository.findAllByOrderByCategoryAscTitleAsc();
     int embedded = 0;
     for (KnowledgeDoc doc : docs) {
-      if (embedInto(doc)) {
+      Optional<String> embedding = computeEmbedding(doc.getTitle(), doc.getContent());
+      if (embedding.isPresent()) {
+        String value = embedding.get();
+        UUID docId = doc.getId();
+        txTemplate.executeWithoutResult(
+            status ->
+                repository
+                    .findById(docId)
+                    .ifPresent(
+                        current -> {
+                          current.setEmbedding(value);
+                          repository.save(current);
+                        }));
         embedded++;
       }
     }
     return embedded;
   }
 
-  private boolean embedInto(KnowledgeDoc doc) {
-    return aiClient
-        .embed(doc.getTitle() + "\n" + doc.getContent())
-        .map(retriever::serializeEmbedding)
-        .map(
-            json -> {
-              doc.setEmbedding(json);
-              return true;
-            })
-        .orElse(false);
+  private Optional<String> computeEmbedding(String title, String content) {
+    return aiClient.embed(title + "\n" + content).map(retriever::serializeEmbedding);
   }
 }
