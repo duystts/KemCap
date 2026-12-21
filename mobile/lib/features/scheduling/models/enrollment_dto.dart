@@ -76,6 +76,7 @@ class EnrollmentDto {
     this.expiresAt,
     required this.status,
     required this.source,
+    this.durationMonths = 1,
     required this.version,
   });
 
@@ -93,6 +94,7 @@ class EnrollmentDto {
   final DateTime? expiresAt;
   final EnrollmentStatus status;
   final EnrollmentSource source;
+  final int durationMonths;
   final int version;
 
   bool get isActive => status == EnrollmentStatus.active;
@@ -113,6 +115,7 @@ class EnrollmentDto {
       expiresAt: _optionalUtcDateTime(json, 'expiresAt'),
       status: EnrollmentStatus.fromApi(_optionalString(json, 'status')),
       source: EnrollmentSource.fromApi(_optionalString(json, 'source')),
+      durationMonths: _optionalInt(json, 'durationMonths') ?? 1,
       version: _requireInt(json, 'version'),
     );
   }
@@ -132,6 +135,7 @@ class EnrollmentDto {
     'expiresAt': expiresAt?.toUtc().toIso8601String(),
     'status': status.toApi(),
     'source': source.toApi(),
+    'durationMonths': durationMonths,
     'version': version,
   };
 
@@ -153,6 +157,7 @@ class EnrollmentDto {
           expiresAt == other.expiresAt &&
           status == other.status &&
           source == other.source &&
+          durationMonths == other.durationMonths &&
           version == other.version;
 
   @override
@@ -171,6 +176,7 @@ class EnrollmentDto {
     expiresAt,
     status,
     source,
+    durationMonths,
     version,
   );
 }
