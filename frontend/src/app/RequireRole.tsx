@@ -29,6 +29,7 @@ const PROSPECT_ALLOWED = [
   'packages',
   'notifications',
   'profile',
+  'ai-assistant',
 ]
 
 function prospectMayOpen(pathname: string): boolean {

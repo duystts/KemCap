@@ -78,6 +78,15 @@ export interface StudentStatus {
   pendingPackageName?: string | null
 }
 
+export interface OfferingDiscountTier {
+  months: number
+  discountPercent: number
+  sessions: number
+  validityDays: number
+  listPriceVnd: number
+  finalPriceVnd: number
+}
+
 export interface Offering {
   packageId: string
   courseId?: string
@@ -87,6 +96,7 @@ export interface Offering {
   sessionMinutes: number
   validityDays: number
   priceVnd: number
+  discountTiers?: OfferingDiscountTier[]
 }
 
 export interface PaymentInstructions {
@@ -111,6 +121,7 @@ export interface EnrollmentDto {
   expiresAt?: string | null
   status: 'PENDING_PAYMENT' | 'ACTIVE' | 'COMPLETED' | 'EXPIRED' | 'CANCELLED'
   source: EnrollmentSource
+  durationMonths?: number
   version: number
 }
 

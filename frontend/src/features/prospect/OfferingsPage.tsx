@@ -23,17 +23,45 @@ const PENDING_EXISTS_MESSAGE =
 export default function OfferingsPage() {
   const queryClient = useQueryClient()
   const offerings = useQuery({ queryKey: ['offerings'], queryFn: listOfferings })
-  const [selected, setSelected] = useState<Offering | null>(null)
-  const [created, setCreated] = useState<{ enrollment: EnrollmentDto; offering: Offering } | null>(
-    null,
-  )
+  const [selectedMonths, setSelectedMonths] = useState<Record<string, number>>({})
+  const [selected, setSelected] = useState<{ offering: Offering; months: number } | null>(null)
+  const [created, setCreated] = useState<{
+    enrollment: EnrollmentDto
+    offering: Offering
+    months: number
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const getOptionFor = (o: Offering, months: number) => {
+    if (months > 1) {
+      const tier = o.discountTiers?.find((t) => t.months === months)
+      if (tier) {
+        return {
+          months: tier.months,
+          sessions: tier.sessions,
+          validityDays: tier.validityDays,
+          listPriceVnd: tier.listPriceVnd,
+          discountPercent: tier.discountPercent,
+          finalPriceVnd: tier.finalPriceVnd,
+        }
+      }
+    }
+    return {
+      months: 1,
+      sessions: o.sessions,
+      validityDays: o.validityDays,
+      listPriceVnd: o.priceVnd,
+      discountPercent: 0,
+      finalPriceVnd: o.priceVnd,
+    }
+  }
+
   const enroll = useMutation({
-    mutationFn: (offering: Offering) => createSelfEnrollment(offering.packageId),
-    onSuccess: async (enrollment, offering) => {
+    mutationFn: ({ offering, months }: { offering: Offering; months: number }) =>
+      createSelfEnrollment(offering.packageId, months),
+    onSuccess: async (enrollment, { offering, months }) => {
       setSelected(null)
-      setCreated({ enrollment, offering })
+      setCreated({ enrollment, offering, months })
       await queryClient.invalidateQueries({ queryKey: ['student-status'] })
     },
     onError: (err) => {
@@ -47,18 +75,17 @@ export default function OfferingsPage() {
   })
 
   if (created) {
+    const enrolledPrice =
+      created.enrollment.priceVnd ?? getOptionFor(created.offering, created.months).finalPriceVnd
     return (
       <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
         <div className="space-y-1">
           <h1 className="font-serif text-2xl font-semibold">Đã đăng ký gói học</h1>
           <p className="text-sm text-muted-foreground">
-            Gói <strong className="text-foreground">{created.offering.packageName}</strong> đang chờ
-            thanh toán. Học phí{' '}
-            <strong className="text-foreground">
-              {formatVnd(created.enrollment.priceVnd ?? created.offering.priceVnd)}
-            </strong>
-            . Giáo vụ sẽ phân công giáo viên (nếu bạn chưa có) và kích hoạt gói sau khi nhận thanh
-            toán.
+            Gói <strong className="text-foreground">{created.offering.packageName}</strong>
+            {created.months > 1 ? ` (${created.months} tháng)` : ''} đang chờ thanh toán. Học phí{' '}
+            <strong className="text-foreground">{formatVnd(enrolledPrice)}</strong>. Giáo vụ sẽ phân
+            công giáo viên (nếu bạn chưa có) và kích hoạt gói sau khi nhận thanh toán.
           </p>
         </div>
         <PaymentInstructions />
@@ -111,40 +138,102 @@ export default function OfferingsPage() {
         />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2" aria-label="Gói học mở đăng ký">
-          {offerings.data.map((o) => (
-            <li key={o.packageId}>
-              <Card className="flex h-full flex-col gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {o.courseName}
-                  </p>
-                  <h2 className="font-serif text-lg font-semibold">{o.packageName}</h2>
-                </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-muted-foreground">Số buổi</dt>
-                  <dd>{o.sessions} buổi</dd>
-                  <dt className="text-muted-foreground">Mỗi buổi</dt>
-                  <dd>{o.sessionMinutes} phút</dd>
-                  <dt className="text-muted-foreground">Thời hạn</dt>
-                  <dd>{o.validityDays} ngày</dd>
-                  <dt className="text-muted-foreground">Học phí</dt>
-                  <dd className="font-semibold text-primary">{formatVnd(o.priceVnd)}</dd>
-                </dl>
-                <div className="mt-auto pt-2">
-                  <Button
-                    className="w-full"
-                    onClick={() => {
-                      setError(null)
-                      setSelected(o)
-                    }}
-                    aria-label={`Đăng ký ${o.packageName}`}
-                  >
-                    Đăng ký
-                  </Button>
-                </div>
-              </Card>
-            </li>
-          ))}
+          {offerings.data.map((o) => {
+            const activeMonths = selectedMonths[o.packageId] ?? 1
+            const option = getOptionFor(o, activeMonths)
+            const hasTiers = (o.discountTiers?.length ?? 0) > 0
+            return (
+              <li key={o.packageId}>
+                <Card className="flex h-full flex-col gap-3">
+                  <div className="space-y-1">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {o.courseName}
+                    </p>
+                    <h2 className="font-serif text-lg font-semibold">{o.packageName}</h2>
+                  </div>
+
+                  {hasTiers && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground">Chọn kỳ hạn:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedMonths((prev) => ({ ...prev, [o.packageId]: 1 }))
+                          }
+                          aria-pressed={activeMonths === 1}
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                            activeMonths === 1
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-border bg-background text-foreground hover:bg-muted'
+                          }`}
+                        >
+                          1 tháng
+                        </button>
+                        {o.discountTiers!.map((tier) => (
+                          <button
+                            key={tier.months}
+                            type="button"
+                            onClick={() =>
+                              setSelectedMonths((prev) => ({
+                                ...prev,
+                                [o.packageId]: tier.months,
+                              }))
+                            }
+                            aria-pressed={activeMonths === tier.months}
+                            className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                              activeMonths === tier.months
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border bg-background text-foreground hover:bg-muted'
+                            }`}
+                          >
+                            {tier.months} tháng (-{tier.discountPercent}%)
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                    <dt className="text-muted-foreground">Số buổi</dt>
+                    <dd>{option.sessions} buổi</dd>
+                    <dt className="text-muted-foreground">Mỗi buổi</dt>
+                    <dd>{o.sessionMinutes} phút</dd>
+                    <dt className="text-muted-foreground">Thời hạn</dt>
+                    <dd>{option.validityDays} ngày</dd>
+                    <dt className="text-muted-foreground">Học phí</dt>
+                    <dd className="flex flex-wrap items-center gap-1.5">
+                      {option.discountPercent > 0 && (
+                        <>
+                          <span className="text-xs line-through text-muted-foreground">
+                            {formatVnd(option.listPriceVnd)}
+                          </span>
+                          <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                            -{option.discountPercent}%
+                          </span>
+                        </>
+                      )}
+                      <span className="font-semibold text-primary">
+                        {formatVnd(option.finalPriceVnd)}
+                      </span>
+                    </dd>
+                  </dl>
+                  <div className="mt-auto pt-2">
+                    <Button
+                      className="w-full"
+                      onClick={() => {
+                        setError(null)
+                        setSelected({ offering: o, months: activeMonths })
+                      }}
+                      aria-label={`Đăng ký ${o.packageName}`}
+                    >
+                      Đăng ký
+                    </Button>
+                  </div>
+                </Card>
+              </li>
+            )
+          })}
         </ul>
       )}
 
@@ -152,13 +241,21 @@ export default function OfferingsPage() {
         open={selected !== null}
         title="Xác nhận đăng ký gói học"
         description={
-          selected && (
-            <span>
-              Đăng ký <strong>{selected.packageName}</strong> với học phí{' '}
-              <strong>{formatVnd(selected.priceVnd)}</strong>. Gói sẽ ở trạng thái "Chờ thanh toán"
-              cho tới khi giáo vụ nhận thanh toán.
-            </span>
-          )
+          selected &&
+          (() => {
+            const option = getOptionFor(selected.offering, selected.months)
+            return (
+              <span>
+                Đăng ký <strong>{selected.offering.packageName}</strong>
+                {selected.months > 1
+                  ? ` (${selected.months} tháng, ${option.sessions} buổi)`
+                  : ''}{' '}
+                với học phí <strong>{formatVnd(option.finalPriceVnd)}</strong>
+                {option.discountPercent > 0 ? ` (đã giảm ${option.discountPercent}%)` : ''}. Gói sẽ
+                ở trạng thái &quot;Chờ thanh toán&quot; cho tới khi giáo vụ nhận thanh toán.
+              </span>
+            )
+          })()
         }
         confirmLabel="Xác nhận đăng ký"
         busy={enroll.isPending}

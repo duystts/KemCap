@@ -236,6 +236,8 @@ export const catalogHandlers = [
       priceVnd: body.priceVnd,
       validityDays: body.validityDays,
       status: 'ACTIVE',
+      openForSelfEnrollment: body.openForSelfEnrollment ?? false,
+      discountTiers: Array.isArray(body.discountTiers) ? body.discountTiers : [],
     }
     mockPackages.push(newPkg)
     return HttpResponse.json(newPkg, { status: 201 })
@@ -251,6 +253,12 @@ export const catalogHandlers = [
     p.priceVnd = body.priceVnd ?? p.priceVnd
     p.validityDays = body.validityDays ?? p.validityDays
     p.status = body.status ?? p.status
+    if (body.openForSelfEnrollment !== undefined) {
+      p.openForSelfEnrollment = body.openForSelfEnrollment
+    }
+    if (body.discountTiers !== undefined) {
+      p.discountTiers = body.discountTiers
+    }
     return HttpResponse.json(p)
   }),
 

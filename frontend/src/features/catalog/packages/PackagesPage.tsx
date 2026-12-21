@@ -6,6 +6,7 @@ import {
   fetchPackages,
   fetchCourses,
   updatePackage,
+  calculateTierPricing,
   type PackageItem,
   type CourseItem,
 } from '@/lib/api/catalog'
@@ -171,6 +172,29 @@ export default function PackagesPage() {
                         {pkg.openForSelfEnrollment ? 'Mở bán' : 'Không mở'}
                       </strong>
                     </div>
+                    {pkg.discountTiers && pkg.discountTiers.length > 0 && (
+                      <div className="pt-2 border-t border-dashed space-y-1.5">
+                        <span className="text-slate-500 block">Ưu đãi nhiều tháng:</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {pkg.discountTiers.map((tier) => {
+                            const pricing = calculateTierPricing(
+                              pkg,
+                              tier.months,
+                              tier.discountPercent,
+                            )
+                            return (
+                              <span
+                                key={tier.months}
+                                className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+                              >
+                                {tier.months} tháng -{tier.discountPercent}% (
+                                {formatVnd(pricing.finalPriceVnd)})
+                              </span>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 

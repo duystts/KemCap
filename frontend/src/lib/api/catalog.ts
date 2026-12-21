@@ -21,6 +21,11 @@ export interface CourseItem {
   status: CatalogStatus
 }
 
+export interface PackageDiscountTier {
+  months: number
+  discountPercent: number
+}
+
 export interface PackageItem {
   id: string
   courseId: string
@@ -32,6 +37,37 @@ export interface PackageItem {
   status: CatalogStatus
   /** 002 FR-S24: gói mở cho học viên tự đăng ký */
   openForSelfEnrollment?: boolean
+  discountTiers?: PackageDiscountTier[]
+}
+
+export interface TierPricingPreview {
+  months: number
+  sessions: number
+  validityDays: number
+  listPriceVnd: number
+  discountPercent: number
+  finalPriceVnd: number
+}
+
+export function calculateTierPricing(
+  pkg: Pick<PackageItem, 'sessionCount' | 'validityDays' | 'priceVnd'>,
+  months: number,
+  discountPercent: number,
+): TierPricingPreview {
+  const safeMonths = Math.max(1, Math.round(months))
+  const safeDiscount = safeMonths === 1 ? 0 : Math.min(90, Math.max(0, discountPercent))
+  const sessions = pkg.sessionCount * safeMonths
+  const validityDays = pkg.validityDays * safeMonths
+  const listPriceVnd = pkg.priceVnd * safeMonths
+  const finalPriceVnd = Math.round((listPriceVnd * (100 - safeDiscount)) / 100)
+  return {
+    months: safeMonths,
+    sessions,
+    validityDays,
+    listPriceVnd,
+    discountPercent: safeDiscount,
+    finalPriceVnd,
+  }
 }
 
 export interface TeacherProfile {
@@ -77,6 +113,7 @@ export interface EnrollmentDetail {
   status: EnrollmentStatus
   /** 002 FR-S22: nguồn ghi danh (giáo vụ tạo / học viên tự đăng ký). */
   source?: EnrollmentSource
+  durationMonths?: number
   version: number
 }
 
@@ -125,6 +162,7 @@ export function createPackage(data: {
   validityDays: number
   /** Bỏ trống = đóng (FR-S24); tạo và mở bán trong một lần gọi. */
   openForSelfEnrollment?: boolean
+  discountTiers?: PackageDiscountTier[]
 }): Promise<PackageItem> {
   return api<PackageItem>('/packages', {
     method: 'POST',
@@ -142,6 +180,7 @@ export function updatePackage(
     validityDays: number
     status?: CatalogStatus
     openForSelfEnrollment?: boolean
+    discountTiers?: PackageDiscountTier[]
   },
 ): Promise<PackageItem> {
   return api<PackageItem>(`/packages/${id}`, {
@@ -234,6 +273,7 @@ export function createEnrollment(data: {
   packageId: string
   teacherId?: string
   priceVnd?: number
+  months?: number
 }): Promise<EnrollmentDetail> {
   return api<EnrollmentDetail>('/enrollments', {
     method: 'POST',
@@ -318,8 +358,11 @@ export function getPaymentInstructions(): Promise<PaymentInstructions> {
 }
 
 /** 409 SELF_ENROLLMENT_PENDING_EXISTS, 422 PACKAGE_NOT_OPEN. */
-export function createSelfEnrollment(packageId: string): Promise<EnrollmentDto> {
-  return api<EnrollmentDto>('/me/enrollments', { method: 'POST', body: { packageId } })
+export function createSelfEnrollment(packageId: string, months?: number): Promise<EnrollmentDto> {
+  return api<EnrollmentDto>('/me/enrollments', {
+    method: 'POST',
+    body: months && months > 1 ? { packageId, months } : { packageId },
+  })
 }
 
 /** 409 ENROLLMENT_NOT_CANCELLABLE. */

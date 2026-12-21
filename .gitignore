@@ -45,3 +45,7 @@ graphify-out/.graphify_python
 graphify-out/.graphify_root
 backend/graphify-out/
 frontend/graphify-out/
+
+# Python
+__pycache__/
+*.pyc

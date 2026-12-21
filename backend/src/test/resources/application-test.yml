@@ -5,6 +5,7 @@ app:
     video: fake
     email: fake
     storage: fake
+    ai: fake
   jobs:
     # test tự gọi job; không để job nền chạy chen (ShedLock sẽ bỏ qua lần gọi của test)
     initial-delay: PT1H

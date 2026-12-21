@@ -171,7 +171,10 @@ export const prospectHandlers: RequestHandler[] = [
   ),
 
   http.post(`${API}/me/enrollments`, async ({ request }) => {
-    const { packageId } = (await request.json()) as { packageId?: string }
+    const { packageId, months } = (await request.json()) as {
+      packageId?: string
+      months?: number
+    }
     const offering = MOCK_OFFERINGS.find((o) => o.packageId === packageId)
     if (!offering) {
       return problem(422, 'PACKAGE_NOT_OPEN', 'Gói học không mở cho tự đăng ký')
@@ -179,21 +182,37 @@ export const prospectHandlers: RequestHandler[] = [
     if (pendingSelfOf(PROSPECT_ID)) {
       return problem(409, 'SELF_ENROLLMENT_PENDING_EXISTS', 'Bạn đã có một gói đang chờ thanh toán')
     }
+    const effectiveMonths = months ?? 1
+    let sessions = offering.sessions
+    let priceVnd = offering.priceVnd
+    if (effectiveMonths !== 1) {
+      const tier = offering.discountTiers?.find((t) => t.months === effectiveMonths)
+      if (!tier) {
+        return problem(
+          400,
+          'VALIDATION_FAILED',
+          `Gói học không có mức ưu đãi cho ${effectiveMonths} tháng`,
+        )
+      }
+      sessions = tier.sessions
+      priceVnd = tier.finalPriceVnd
+    }
     const enrollment: EnrollmentDto = {
       id: `enr-self-${state.seq++}`,
       studentId: PROSPECT_ID,
       teacherId: null,
       packageId: offering.packageId,
-      sessionsTotal: offering.sessions,
+      sessionsTotal: sessions,
       sessionsReserved: 0,
       sessionsConsumed: 0,
-      sessionsRemaining: offering.sessions,
+      sessionsRemaining: sessions,
       sessionMinutes: offering.sessionMinutes,
-      priceVnd: offering.priceVnd,
+      priceVnd,
       activatedAt: null,
       expiresAt: null,
       status: 'PENDING_PAYMENT',
       source: 'SELF',
+      durationMonths: effectiveMonths,
       version: 0,
     }
     state.enrollments.push(enrollment)

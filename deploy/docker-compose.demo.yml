@@ -58,6 +58,11 @@ services:
       APP_SCHEDULING_MINBOOKINGLEADHOURS: "0"
       # Sau Caddy: rate limit theo IP thật (NFR-SEC-13)
       SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # Trợ lý AI: gọi Ollama trên máy host (hoặc đặt AI_PROVIDER=fake nếu không chạy Ollama)
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - demo_files:/data/files
     depends_on:

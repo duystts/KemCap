@@ -529,4 +529,57 @@ class SelfEnrollmentIT extends ApiTestSupport {
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.teacherId").doesNotExist());
   }
+
+  @Test
+  void selfEnrollmentWithMultiMonthDiscountTierScalesSessionsAndPrice() throws Exception {
+    TestUser admin = user(Role.ADMIN);
+    TestUser prospect = createProspect();
+    String courseId =
+        read(
+            call(
+                    post("/api/v1/courses"),
+                    admin,
+                    "{\"name\":\"Khóa ưu đãi "
+                        + UUID.randomUUID().toString().substring(0, 6)
+                        + "\"}")
+                .andExpect(status().isCreated()),
+            "$.id");
+    String pkgId =
+        read(
+            call(
+                    post("/api/v1/packages"),
+                    admin,
+                    "{\"courseId\":\""
+                        + courseId
+                        + "\",\"name\":\"Gói 10 buổi\",\"sessionCount\":10,\"sessionMinutes\":60,"
+                        + "\"validityDays\":30,\"priceVnd\":1000000,\"openForSelfEnrollment\":true,"
+                        + "\"discountTiers\":[{\"months\":3,\"discountPercent\":10}]}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.discountTiers[0].months").value(3))
+                .andExpect(jsonPath("$.discountTiers[0].discountPercent").value(10)),
+            "$.id");
+
+    String offeringsBody =
+        call(get("/api/v1/offerings"), prospect)
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(
+            JsonPath.<List<Integer>>read(
+                offeringsBody,
+                "$[?(@.packageId == '" + pkgId + "')].discountTiers[0].finalPriceVnd"))
+        .containsExactly(2_700_000);
+
+    // chọn số tháng chưa cấu hình → 400
+    call(post("/api/v1/me/enrollments"), prospect, "{\"packageId\":\"" + pkgId + "\",\"months\":4}")
+        .andExpect(status().isBadRequest());
+
+    // chọn 3 tháng → nhân buổi, hạn dùng và giảm 10%
+    call(post("/api/v1/me/enrollments"), prospect, "{\"packageId\":\"" + pkgId + "\",\"months\":3}")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.durationMonths").value(3))
+        .andExpect(jsonPath("$.sessionsTotal").value(30))
+        .andExpect(jsonPath("$.priceVnd").value(2_700_000));
+  }
 }

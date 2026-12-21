@@ -122,4 +122,76 @@ describe('OfferingsPage (S-US4.4)', () => {
     renderPage()
     expect(await screen.findByText('Chưa có gói nào mở đăng ký')).toBeInTheDocument()
   })
+
+  it('chọn kỳ hạn nhiều tháng cập nhật số buổi, giá giảm và gửi months khi tự đăng ký', async () => {
+    let postedBody: unknown = null
+    server.use(
+      http.get('*/api/v1/offerings', () =>
+        HttpResponse.json([
+          {
+            packageId: 'pkg-multi',
+            courseName: 'IELTS',
+            packageName: 'IELTS 10 buổi',
+            sessions: 10,
+            sessionMinutes: 60,
+            validityDays: 30,
+            priceVnd: 1_000_000,
+            discountTiers: [
+              {
+                months: 3,
+                discountPercent: 10,
+                sessions: 30,
+                validityDays: 90,
+                listPriceVnd: 3_000_000,
+                finalPriceVnd: 2_700_000,
+              },
+            ],
+          },
+        ]),
+      ),
+      http.post('*/api/v1/me/enrollments', async ({ request }) => {
+        postedBody = await request.json()
+        return HttpResponse.json(
+          {
+            id: 'enr-multi',
+            studentId: 'user-student-1',
+            teacherId: null,
+            packageId: 'pkg-multi',
+            sessionsTotal: 30,
+            sessionsReserved: 0,
+            sessionsConsumed: 0,
+            sessionsRemaining: 30,
+            sessionMinutes: 60,
+            priceVnd: 2_700_000,
+            activatedAt: null,
+            expiresAt: null,
+            status: 'PENDING_PAYMENT',
+            source: 'SELF',
+            durationMonths: 3,
+            version: 0,
+          },
+          { status: 201 },
+        )
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderPage()
+    const tierBtn = await screen.findByRole('button', { name: '3 tháng (-10%)' })
+    await user.click(tierBtn)
+
+    expect(screen.getByText('30 buổi')).toBeInTheDocument()
+    expect(screen.getByText('90 ngày')).toBeInTheDocument()
+    expect(screen.getByText(vnd(3_000_000))).toBeInTheDocument()
+    expect(screen.getByText(vnd(2_700_000))).toBeInTheDocument()
+    expect(screen.getByText('-10%')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Đăng ký IELTS 10 buổi' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(vnd(2_700_000))).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận đăng ký' }))
+
+    expect(await screen.findByRole('heading', { name: 'Đã đăng ký gói học' })).toBeInTheDocument()
+    expect(postedBody).toEqual({ packageId: 'pkg-multi', months: 3 })
+  })
 })

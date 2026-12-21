@@ -15,10 +15,11 @@ import {
   seedAttempt,
   testsTakingHandlers,
 } from '@/mocks/handlers/tests-taking'
+import { aiHandlers } from '@/mocks/handlers/ai'
 import ResultPage from './ResultPage'
 
 // FR-S17, FR-S20, FR-S30, FR-S31; S-US3.5, S-US3.11 AC2, S-US3.12.
-const server = setupServer(...testsTakingHandlers)
+const server = setupServer(...testsTakingHandlers, ...aiHandlers)
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -279,7 +280,8 @@ describe('ResultPage', () => {
     expect(await screen.findByText('Trang làm bài')).toBeInTheDocument()
   })
 
-  it('hiển thị mục tiêu (Aim) đã chọn trên trang kết quả', async () => {
+  it('hiển thị mục tiêu (Aim) đã chọn và sinh lộ trình AI kèm gói gợi ý ngay trên trang kết quả', async () => {
+    const user = userEvent.setup()
     seedSubmitted({
       aim: {
         goalType: 'IELTS',
@@ -294,6 +296,13 @@ describe('ResultPage', () => {
     expect(await screen.findByText(/Mục tiêu bạn đã chọn/i)).toBeInTheDocument()
     expect(screen.getByText('IELTS 6.5')).toBeInTheDocument()
     expect(screen.getByText(/Đích CEFR: B2/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Sinh lộ trình AI & gợi ý gói/i }))
+
+    expect(await screen.findByText(/Lộ trình đề xuất: A2 → B2/i)).toBeInTheDocument()
+    const pkgList = await screen.findByRole('list', { name: 'Gói học AI gợi ý' })
+    expect(within(pkgList).getByText(/IELTS 24 buổi/i)).toBeInTheDocument()
+    expect(within(pkgList).getByText(/Khớp mục tiêu IELTS/i)).toBeInTheDocument()
   })
 })
 

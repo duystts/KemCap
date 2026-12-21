@@ -72,6 +72,8 @@ const PlacementSettingPage = lazy(() => import('@/features/admin/placement/Place
 const VideoSettingPage = lazy(() => import('@/features/admin/video/VideoSettingPage'))
 const TopicsPage = lazy(() => import('@/features/admin/tests/TopicsPage'))
 const ConsultationsPage = lazy(() => import('@/features/admin/consultations/ConsultationsPage'))
+const AiAssistantPage = lazy(() => import('@/features/ai/AiAssistantPage'))
+const AdminAiKnowledgePage = lazy(() => import('@/features/ai/AdminAiKnowledgePage'))
 
 function page(node: ReactNode) {
   return <Suspense fallback={<div className="p-8 text-sm">Đang tải…</div>}>{node}</Suspense>
@@ -130,6 +132,7 @@ export const router = createBrowserRouter([
           { path: 'consultations', element: page(<ConsultationsPage />) },
           { path: 'grading', element: page(<GradingQueuePage />) },
           { path: 'grading/:attemptId', element: page(<GradeAttemptPage />) },
+          { path: 'ai-knowledge', element: page(<AdminAiKnowledgePage />) },
         ],
       },
     ],
@@ -178,6 +181,7 @@ export const router = createBrowserRouter([
           { path: 'offerings', element: page(<OfferingsPage />) },
           { path: 'consultation', element: page(<ConsultationPage />) },
           { path: 'tests', element: page(<MyAssignedTestsPage />) },
+          { path: 'ai-assistant', element: page(<AiAssistantPage />) },
         ],
       },
     ],
