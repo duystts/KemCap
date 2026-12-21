@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../features/auth/providers/auth_provider.dart';
 import '../config/env.dart';
 import '../storage/token_storage.dart';
+import 'api_error.dart';
 
 final dioProvider = Provider<Dio>((ref) {
   final storage = ref.watch(tokenStorageProvider);
@@ -14,7 +18,16 @@ final dioProvider = Provider<Dio>((ref) {
     ),
   );
 
-  dio.interceptors.add(_AuthInterceptor(dio: dio, storage: storage));
+  dio.interceptors.add(
+    AuthInterceptor(
+      dio: dio,
+      storage: storage,
+      onSessionExpired: () =>
+          ref.read(authProvider.notifier).handleSessionExpired(),
+      onConsentRequired: () =>
+          ref.read(authProvider.notifier).markConsentRequired(),
+    ),
+  );
   return dio;
 });
 
@@ -25,7 +38,13 @@ final dioProvider = Provider<Dio>((ref) {
 /// cookie này. Đọc và gửi thủ công qua `TokenStorage` giúp luồng refresh hoạt
 /// động nhất quán cả ở local HTTP lẫn HTTPS production.
 String? extractRefreshCookie(Headers headers) {
-  final cookies = headers.map['set-cookie'];
+  List<String>? cookies;
+  for (final entry in headers.map.entries) {
+    if (entry.key.toLowerCase() == 'set-cookie') {
+      cookies = entry.value;
+      break;
+    }
+  }
   if (cookies == null) return null;
   for (final raw in cookies) {
     final parts = raw.split(';');
@@ -39,12 +58,31 @@ String? extractRefreshCookie(Headers headers) {
   return null;
 }
 
-class _AuthInterceptor extends Interceptor {
-  _AuthInterceptor({required this.dio, required this.storage});
+class _RefreshResult {
+  const _RefreshResult({this.accessToken, this.revoked = false});
+
+  final String? accessToken;
+  final bool revoked;
+}
+
+/// Interceptor tự động gắn Bearer token và thực hiện refresh single-flight
+/// (queued) bằng [Completer] khi gặp 401 `TOKEN_EXPIRED` hoặc `UNAUTHENTICATED`.
+class AuthInterceptor extends Interceptor {
+  AuthInterceptor({
+    required this.dio,
+    required this.storage,
+    this.refreshDio,
+    this.onSessionExpired,
+    this.onConsentRequired,
+  });
 
   final Dio dio;
   final TokenStorage storage;
-  bool _isRefreshing = false;
+  final Dio? refreshDio;
+  final VoidCallback? onSessionExpired;
+  final VoidCallback? onConsentRequired;
+
+  Completer<_RefreshResult>? _refreshCompleter;
 
   @override
   Future<void> onRequest(
@@ -68,48 +106,124 @@ class _AuthInterceptor extends Interceptor {
   ) async {
     final statusCode = err.response?.statusCode;
     final data = err.response?.data;
-    final errorCode = data is Map<String, dynamic> ? data['code'] : null;
+    final errorCode = data is Map ? data['code']?.toString() : null;
     final alreadyRetried = err.requestOptions.extra['_retried'] == true;
+    final isAuthPath = err.requestOptions.path.startsWith('/auth/');
 
-    if (statusCode == 401 &&
-        errorCode == 'TOKEN_EXPIRED' &&
+    final shouldRefresh =
+        statusCode == 401 &&
+        (errorCode == 'TOKEN_EXPIRED' || errorCode == 'UNAUTHENTICATED') &&
         !alreadyRetried &&
-        !_isRefreshing) {
-      final refreshToken = await storage.readRefreshToken();
-      if (refreshToken != null && refreshToken.isNotEmpty) {
-        _isRefreshing = true;
-        try {
-          final refreshDio = Dio(BaseOptions(baseUrl: dio.options.baseUrl));
-          final refreshRes = await refreshDio.post<Map<String, dynamic>>(
-            '/auth/refresh',
-            options: Options(
-              headers: {'Cookie': 'refresh_token=$refreshToken'},
-            ),
-          );
-          final body = refreshRes.data;
-          final newAccess = body?['accessToken'] as String?;
-          final newRefresh = extractRefreshCookie(refreshRes.headers);
-          final existingUser = await storage.readUser();
+        !isAuthPath;
 
-          if (newAccess != null && existingUser != null) {
-            await storage.saveSession(
-              accessToken: newAccess,
-              refreshToken: newRefresh ?? refreshToken,
-              user: existingUser,
-            );
-            final retryOptions = err.requestOptions;
-            retryOptions.extra['_retried'] = true;
-            retryOptions.headers['Authorization'] = 'Bearer $newAccess';
-            final retryRes = await dio.fetch<dynamic>(retryOptions);
-            return handler.resolve(retryRes);
-          }
-        } catch (_) {
-          await storage.clear();
-        } finally {
-          _isRefreshing = false;
+    if (shouldRefresh) {
+      final result = await _performSingleFlightRefresh();
+      final newAccess = result.accessToken;
+      if (newAccess != null && newAccess.isNotEmpty) {
+        final retryOptions = err.requestOptions;
+        retryOptions.extra['_retried'] = true;
+        retryOptions.headers['Authorization'] = 'Bearer $newAccess';
+        try {
+          final retryRes = await dio.fetch<dynamic>(retryOptions);
+          return handler.resolve(retryRes);
+        } on DioException catch (retryErr) {
+          return handler.next(
+            retryErr.copyWith(error: ApiError.fromDioException(retryErr)),
+          );
         }
       }
     }
-    handler.next(err);
+
+    if (statusCode == 403 && errorCode == 'CONSENT_REQUIRED') {
+      onConsentRequired?.call();
+    }
+
+    handler.next(err.copyWith(error: ApiError.fromDioException(err)));
+  }
+
+  @visibleForTesting
+  Dio createRefreshDio() {
+    return Dio(
+      BaseOptions(
+        baseUrl: dio.options.baseUrl,
+        connectTimeout: dio.options.connectTimeout,
+        receiveTimeout: dio.options.receiveTimeout,
+        sendTimeout: dio.options.sendTimeout,
+        headers: const {'Accept': 'application/json'},
+      ),
+    );
+  }
+
+  Future<_RefreshResult> _performSingleFlightRefresh() async {
+    final existing = _refreshCompleter;
+    if (existing != null) {
+      return existing.future;
+    }
+
+    final completer = Completer<_RefreshResult>();
+    _refreshCompleter = completer;
+
+    try {
+      final refreshToken = await storage.readRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) {
+        await storage.clear();
+        onSessionExpired?.call();
+        final result = const _RefreshResult(revoked: true);
+        completer.complete(result);
+        return result;
+      }
+
+      final ownsClient = refreshDio == null;
+      final client = refreshDio ?? createRefreshDio();
+      late final Response<Map<String, dynamic>> refreshRes;
+      try {
+        refreshRes = await client.post<Map<String, dynamic>>(
+          '/auth/refresh',
+          options: Options(headers: {'Cookie': 'refresh_token=$refreshToken'}),
+        );
+      } finally {
+        if (ownsClient) {
+          client.close();
+        }
+      }
+
+      final body = refreshRes.data;
+      final newAccess = body?['accessToken'] as String?;
+      final newRefresh = extractRefreshCookie(refreshRes.headers);
+
+      if (newAccess != null && newAccess.isNotEmpty) {
+        await storage.saveTokens(
+          accessToken: newAccess,
+          refreshToken: newRefresh ?? refreshToken,
+        );
+        final result = _RefreshResult(accessToken: newAccess);
+        completer.complete(result);
+        return result;
+      }
+
+      // Phản hồi 2xx nhưng thiếu accessToken -> coi như phiên không hợp lệ.
+      await storage.clear();
+      onSessionExpired?.call();
+      final result = const _RefreshResult(revoked: true);
+      completer.complete(result);
+      return result;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      // Chỉ xóa phiên khi máy chủ từ chối (4xx); lỗi mạng hoặc 5xx giữ nguyên token.
+      final isRevoked = status != null && status >= 400 && status < 500;
+      if (isRevoked) {
+        await storage.clear();
+        onSessionExpired?.call();
+      }
+      final result = _RefreshResult(revoked: isRevoked);
+      completer.complete(result);
+      return result;
+    } catch (_) {
+      final result = const _RefreshResult();
+      completer.complete(result);
+      return result;
+    } finally {
+      _refreshCompleter = null;
+    }
   }
 }

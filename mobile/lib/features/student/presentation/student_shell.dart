@@ -1,58 +1,75 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../auth/providers/auth_provider.dart';
 
-class StudentShell extends ConsumerStatefulWidget {
-  const StudentShell({super.key});
+class StudentShell extends StatelessWidget {
+  const StudentShell({required this.navigationShell, super.key});
 
-  @override
-  ConsumerState<StudentShell> createState() => _StudentShellState();
-}
+  final StatefulNavigationShell navigationShell;
 
-class _StudentShellState extends ConsumerState<StudentShell> {
-  int _selectedIndex = 0;
-
-  static const _tabs = [
-    _TabMeta(
-      title: 'Trang chủ',
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home,
-      description: 'Buổi học sắp tới, số buổi còn lại và truy cập nhanh phòng học.',
+  static const _destinations = [
+    NavigationDestination(
+      icon: Icon(Icons.home_outlined),
+      selectedIcon: Icon(Icons.home),
+      label: 'Trang chủ',
     ),
-    _TabMeta(
-      title: 'Lịch học',
-      icon: Icons.calendar_month_outlined,
-      activeIcon: Icons.calendar_month,
-      description: 'Đặt lịch mới theo lịch rảnh giáo viên, hủy/đổi lịch và vào lớp.',
+    NavigationDestination(
+      icon: Icon(Icons.calendar_month_outlined),
+      selectedIcon: Icon(Icons.calendar_month),
+      label: 'Lịch học',
     ),
-    _TabMeta(
-      title: 'Lộ trình',
-      icon: Icons.route_outlined,
-      activeIcon: Icons.route,
-      description: 'Lộ trình cá nhân hóa, phiếu đánh giá sau buổi học và bài tập.',
+    NavigationDestination(
+      icon: Icon(Icons.route_outlined),
+      selectedIcon: Icon(Icons.route),
+      label: 'Lộ trình',
     ),
-    _TabMeta(
-      title: 'Thông báo',
-      icon: Icons.notifications_outlined,
-      activeIcon: Icons.notifications,
-      description: 'Nhắc lịch học, phản hồi của giáo viên và cập nhật gói học.',
+    NavigationDestination(
+      icon: Icon(Icons.notifications_outlined),
+      selectedIcon: Icon(Icons.notifications),
+      label: 'Thông báo',
     ),
-    _TabMeta(
-      title: 'Hồ sơ',
-      icon: Icons.person_outline,
-      activeIcon: Icons.person,
-      description: 'Thông tin cá nhân, múi giờ, gói học và đăng xuất.',
+    NavigationDestination(
+      icon: Icon(Icons.person_outline),
+      selectedIcon: Icon(Icons.person),
+      label: 'Hồ sơ',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider).user;
-    final current = _tabs[_selectedIndex];
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (index) => navigationShell.goBranch(
+          index,
+          initialLocation: index == navigationShell.currentIndex,
+        ),
+        destinations: _destinations,
+      ),
+    );
+  }
+}
 
+class StudentTabPlaceholder extends ConsumerWidget {
+  const StudentTabPlaceholder({
+    required this.title,
+    required this.icon,
+    required this.description,
+    super.key,
+  });
+
+  final String title;
+  final IconData icon;
+  final String description;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider).user;
     return Scaffold(
       appBar: AppBar(
-        title: Text(current.title),
+        title: Text(title),
         actions: [
           IconButton(
             tooltip: 'Đăng xuất',
@@ -76,7 +93,9 @@ class _StudentShellState extends ConsumerState<StudentShell> {
                   ),
                 ),
                 title: Text(user?.fullName ?? 'Học viên'),
-                subtitle: Text('${user?.role.displayName ?? ''} • ${user?.email ?? ''}'),
+                subtitle: Text(
+                  '${user?.role.displayName ?? ''} • ${user?.email ?? ''}',
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -86,18 +105,15 @@ class _StudentShellState extends ConsumerState<StudentShell> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      current.activeIcon,
+                      icon,
                       size: 48,
                       color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      current.title,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                    Text(title, style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),
                     Text(
-                      current.description,
+                      description,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -110,32 +126,72 @@ class _StudentShellState extends ConsumerState<StudentShell> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-        destinations: [
-          for (final t in _tabs)
-            NavigationDestination(
-              icon: Icon(t.icon),
-              selectedIcon: Icon(t.activeIcon),
-              label: t.title,
-            ),
-        ],
-      ),
     );
   }
 }
 
-class _TabMeta {
-  const _TabMeta({
-    required this.title,
-    required this.icon,
-    required this.activeIcon,
-    required this.description,
-  });
+/// Trang chào dành cho học viên tiềm năng (`StudentStatus.prospect == true`).
+class ProspectWelcomeScreen extends ConsumerWidget {
+  const ProspectWelcomeScreen({super.key});
 
-  final String title;
-  final IconData icon;
-  final IconData activeIcon;
-  final String description;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final pendingPackage = auth.studentStatus?.pendingPackageName;
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Chào mừng tới KemCap'),
+        actions: [
+          IconButton(
+            tooltip: 'Đăng xuất',
+            icon: const Icon(Icons.logout),
+            onPressed: () => ref.read(authProvider.notifier).logout(),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Xin chào, ${auth.user?.fullName ?? 'Học viên'}',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      pendingPackage != null && pendingPackage.isNotEmpty
+                          ? 'Gói "$pendingPackage" của bạn đang chờ kích hoạt sau khi thanh toán.'
+                          : 'Tài khoản của bạn chưa có gói học đang hoạt động. Bạn có thể xem thông báo hoặc cập nhật hồ sơ trong khi chờ kích hoạt.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => context.go('/student/notifications'),
+              icon: const Icon(Icons.notifications_outlined),
+              label: const Text('Xem thông báo'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => context.go('/student/profile'),
+              icon: const Icon(Icons.person_outline),
+              label: const Text('Mở hồ sơ cá nhân'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
