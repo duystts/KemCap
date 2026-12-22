@@ -33,6 +33,7 @@ class _FakeNotificationRepo extends NotificationRepository {
 
   int unread;
   int readAllCalls = 0;
+  bool failFetch = false;
   final List<String> readIds = [];
   final List<bool> fetchFilters = [];
   List<NotificationItem> items = [
@@ -50,6 +51,12 @@ class _FakeNotificationRepo extends NotificationRepository {
     int page = 0,
     int size = 20,
   }) async {
+    if (failFetch) {
+      throw DioException.connectionError(
+        requestOptions: RequestOptions(path: '/notifications'),
+        reason: 'offline',
+      );
+    }
     fetchFilters.add(unreadOnly);
     final list = unreadOnly ? items.where((e) => e.isUnread).toList() : items;
     return NotificationPageResponse(
@@ -132,6 +139,15 @@ void main() {
     await tester.tap(find.text('Đọc tất cả'));
     await tester.pumpAndSettle();
     expect(repo.readAllCalls, 1);
+  });
+
+  testWidgets('Polling lỗi mạng vẫn giữ badge và danh sách cũ', (tester) async {
+    final repo = _FakeNotificationRepo(3);
+    await _pumpApp(tester, repo);
+    repo.failFetch = true;
+    await tester.pump(kNotificationPollInterval + const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
   });
 
   testWidgets('Không gọi API khi đang chờ đồng ý chính sách', (tester) async {

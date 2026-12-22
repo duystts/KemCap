@@ -35,26 +35,39 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsState> {
       // Chưa đăng nhập / chưa đồng ý chính sách: không gọi API, không polling.
       return (page: _emptyPage(), unreadOnly: _unreadOnly);
     }
-    final timer = Timer.periodic(kNotificationPollInterval, (_) => refresh());
+    final timer = Timer.periodic(kNotificationPollInterval, (_) => _poll());
     ref.onDispose(timer.cancel);
-    return _load();
+    return _load(_unreadOnly);
   }
 
-  Future<NotificationsState> _load() async {
+  Future<NotificationsState> _load(bool unreadOnly) async {
     final page = await ref
         .read(notificationRepositoryProvider)
-        .fetch(unreadOnly: _unreadOnly);
-    return (page: page, unreadOnly: _unreadOnly);
+        .fetch(unreadOnly: unreadOnly);
+    return (page: page, unreadOnly: unreadOnly);
   }
 
+  /// Bỏ kết quả nếu người dùng đã đổi bộ lọc trong lúc chờ API.
   Future<void> refresh() async {
-    state = await AsyncValue.guard(_load);
+    final filter = _unreadOnly;
+    final next = await AsyncValue.guard(() => _load(filter));
+    if (filter == _unreadOnly) state = next;
   }
 
   Future<void> setUnreadOnly(bool value) async {
     _unreadOnly = value;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(_load);
+    await refresh();
+  }
+
+  /// Polling nền: lỗi mạng thoáng qua thì giữ nguyên danh sách và badge hiện tại.
+  Future<void> _poll() async {
+    if (state.isLoading) return;
+    final filter = _unreadOnly;
+    try {
+      final next = await _load(filter);
+      if (filter == _unreadOnly) state = AsyncData(next);
+    } catch (_) {}
   }
 
   Future<void> markRead(String id) async {
