@@ -45,19 +45,23 @@ class ProfileTab extends ConsumerWidget {
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Hồ sơ')),
-      body: ListView(
+      // Không dùng ListView: nó hủy form khi cuộn khỏi màn hình làm mất nội dung chưa lưu.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
-          _PersonalInfoCard(key: ValueKey(user.id), user: user),
-          const _ThemeCard(),
-          if (user.role == UserRole.student) ...[
-            const _MyTeacherCard(),
-            _EnrollmentsCard(studentId: user.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PersonalInfoCard(key: ValueKey(user.id), user: user),
+            const _ThemeCard(),
+            if (user.role == UserRole.student) ...[
+              const _MyTeacherCard(),
+              _EnrollmentsCard(studentId: user.id),
+            ],
+            if (user.role == UserRole.teacher)
+              _TeacherProfileCard(teacherId: user.id),
+            const _LogoutButton(),
           ],
-          if (user.role == UserRole.teacher)
-            _TeacherProfileCard(teacherId: user.id),
-          const _LogoutButton(),
-        ],
+        ),
       ),
     );
   }
