@@ -5,6 +5,7 @@ import '../../features/auth/models/user_summary.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/policy_consent_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/notifications/presentation/notifications_tab.dart';
 import '../../features/student/presentation/student_shell.dart';
 import '../../features/teacher/presentation/teacher_shell.dart';
 
@@ -143,12 +144,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/student/notifications',
-                builder: (context, state) => const StudentTabPlaceholder(
-                  title: 'Thông báo',
-                  icon: Icons.notifications,
-                  description:
-                      'Nhắc lịch học, phản hồi của giáo viên và cập nhật gói học.',
-                ),
+                builder: (context, state) => const NotificationsTab(),
               ),
             ],
           ),
@@ -214,12 +210,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/teacher/notifications',
-                builder: (context, state) => const TeacherTabPlaceholder(
-                  title: 'Thông báo',
-                  icon: Icons.notifications,
-                  description:
-                      'Lịch đặt mới, yêu cầu đổi/hủy lịch và nhắc nộp phiếu đánh giá.',
-                ),
+                builder: (context, state) => const NotificationsTab(),
               ),
             ],
           ),
