@@ -6,6 +6,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/policy_consent_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/notifications/presentation/notifications_tab.dart';
+import '../../features/profile/presentation/profile_tab.dart';
 import '../../features/student/presentation/student_shell.dart';
 import '../../features/teacher/presentation/teacher_shell.dart';
 
@@ -108,8 +109,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const StudentTabPlaceholder(
                   title: 'Trang chủ',
                   icon: Icons.home,
-                  description:
-                      'Buổi học sắp tới, số buổi còn lại và truy cập nhanh phòng học.',
+                  description: 'Buổi học sắp tới, số buổi còn lại và truy cập nhanh phòng học.',
                 ),
               ),
             ],
@@ -121,8 +121,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const StudentTabPlaceholder(
                   title: 'Lịch học',
                   icon: Icons.calendar_month,
-                  description:
-                      'Đặt lịch mới theo lịch rảnh giáo viên, hủy/đổi lịch và vào lớp.',
+                  description: 'Đặt lịch mới theo lịch rảnh giáo viên, hủy/đổi lịch và vào lớp.',
                 ),
               ),
             ],
@@ -134,8 +133,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const StudentTabPlaceholder(
                   title: 'Lộ trình',
                   icon: Icons.route,
-                  description:
-                      'Lộ trình cá nhân hóa, phiếu đánh giá sau buổi học và bài tập.',
+                  description: 'Lộ trình cá nhân hóa, phiếu đánh giá sau buổi học và bài tập.',
                 ),
               ),
             ],
@@ -152,12 +150,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/student/profile',
-                builder: (context, state) => const StudentTabPlaceholder(
-                  title: 'Hồ sơ',
-                  icon: Icons.person,
-                  description:
-                      'Thông tin cá nhân, múi giờ, gói học và đăng xuất.',
-                ),
+                builder: (context, state) => const ProfileTab(),
               ),
             ],
           ),
@@ -174,8 +167,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const TeacherTabPlaceholder(
                   title: 'Lịch dạy',
                   icon: Icons.today,
-                  description:
-                      'Danh sách buổi dạy sắp tới, vào phòng LiveKit và chấm hoàn thành buổi.',
+                  description: 'Danh sách buổi dạy sắp tới, vào phòng LiveKit và chấm hoàn thành buổi.',
                 ),
               ),
             ],
@@ -187,8 +179,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const TeacherTabPlaceholder(
                   title: 'Lịch rảnh',
                   icon: Icons.event_available,
-                  description:
-                      'Thiết lập và cập nhật khung giờ rảnh để học viên đặt lịch.',
+                  description: 'Thiết lập và cập nhật khung giờ rảnh để học viên đặt lịch.',
                 ),
               ),
             ],
@@ -200,8 +191,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const TeacherTabPlaceholder(
                   title: 'Học viên',
                   icon: Icons.groups,
-                  description:
-                      'Danh sách học viên được phân công, nộp phiếu đánh giá và giao bài tập.',
+                  description: 'Danh sách học viên được phân công, nộp phiếu đánh giá và giao bài tập.',
                 ),
               ),
             ],
@@ -218,12 +208,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/teacher/profile',
-                builder: (context, state) => const TeacherTabPlaceholder(
-                  title: 'Hồ sơ',
-                  icon: Icons.person,
-                  description:
-                      'Thông tin giáo viên, thống kê buổi đã dạy và đăng xuất.',
-                ),
+                builder: (context, state) => const ProfileTab(),
               ),
             ],
           ),
