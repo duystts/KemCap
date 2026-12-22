@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:kemcap_mobile/features/auth/providers/auth_provider.dart';
 import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
 import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
 import 'package:kemcap_mobile/features/scheduling/presentation/student_home_tab.dart';
+import 'package:kemcap_mobile/features/scheduling/presentation/widgets/session_feedback_card.dart';
 import 'package:kemcap_mobile/features/scheduling/providers/student_home_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +19,8 @@ class _FakeAuthNotifier extends AuthNotifier {
 
   @override
   AuthState build() => _state;
+
+  void setAuthState(AuthState next) => state = next;
 }
 
 class _FakeSchedulingRepository extends SchedulingRepository {
@@ -563,5 +567,213 @@ void main() {
 
     expect(repo.fetchStatusCalls, 2);
     expect(find.text('9'), findsOneWidget);
+  });
+
+  testWidgets('SessionFeedbackCard chế độ read-only hiển thị Mức chấm X/5 sao (STU-002)', (
+    tester,
+  ) async {
+    final session = _session(
+      id: 'ses-ro',
+      status: SessionStatus.completed,
+      startsAt: DateTime.utc(2026, 12, 19, 12),
+      endsAt: DateTime.utc(2026, 12, 19, 13),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionFeedbackCard(
+            session: session,
+            timeZone: 'Asia/Ho_Chi_Minh',
+            existingFeedback: SessionFeedbackDto(
+              sessionId: 'ses-ro',
+              studentId: 'stu-1',
+              teacherId: 'tch-1',
+              stars: 5,
+              comment: 'Cô sửa phát âm rất kỹ',
+              createdAt: DateTime.utc(2026, 12, 20, 10),
+            ),
+            onSubmit: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Đánh giá của bạn'), findsOneWidget);
+    expect(find.text('Mức chấm: 5/5 sao'), findsOneWidget);
+    expect(find.text('Cô sửa phát âm rất kỹ'), findsOneWidget);
+    expect(find.textContaining('20/12/2026 17:00'), findsOneWidget);
+    expect(find.text('Gửi đánh giá'), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionFeedbackCard(
+            session: session,
+            timeZone: 'Asia/Ho_Chi_Minh',
+            existingFeedback: SessionFeedbackDto(
+              sessionId: 'ses-ro',
+              studentId: 'stu-1',
+              teacherId: 'tch-1',
+              stars: 4,
+              createdAt: DateTime.utc(2026, 12, 20, 10),
+            ),
+            onSubmit: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Mức chấm: 4/5 sao'), findsOneWidget);
+    expect(find.text('Cô sửa phát âm rất kỹ'), findsNothing);
+  });
+
+  testWidgets('SessionFeedbackCard an toàn khi Scaffold bị hủy giữa lúc gửi đánh giá', (
+    tester,
+  ) async {
+    final completer = Completer<void>();
+    final session = _session(
+      id: 'ses-pop',
+      status: SessionStatus.completed,
+      startsAt: DateTime.utc(2026, 12, 19, 12),
+      endsAt: DateTime.utc(2026, 12, 19, 13),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionFeedbackCard(
+            session: session,
+            timeZone: 'Asia/Ho_Chi_Minh',
+            onSubmit: (_, _) => completer.future,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('feedback_star_ses-pop_5')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('feedback_submit_ses-pop')));
+    await tester.pump();
+
+    await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+    completer.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('đổi tài khoản xóa cache học viên cũ và không bắn API khi user null', (
+    tester,
+  ) async {
+    final authNotifier = _FakeAuthNotifier(
+      const AuthState(user: _defaultUser, isInitialized: true),
+    );
+    const studentB = UserSummary(
+      id: 'stu-2',
+      email: 'b@kemcap.vn',
+      fullName: 'Trần Minh B',
+      role: UserRole.student,
+      timezone: 'Asia/Ho_Chi_Minh',
+    );
+    var activeUserId = _defaultUser.id;
+    final repo = _FakeSchedulingRepository(
+      statusHandler: () async {
+        if (activeUserId == studentB.id) {
+          return const StudentStatusDto(
+            prospect: true,
+            pendingPackageName: 'Gói B chờ duyệt',
+          );
+        }
+        return const StudentStatusDto(prospect: false);
+      },
+      enrollments: [
+        _enrollment(id: 'e-a', status: EnrollmentStatus.active, remaining: 11),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(() => authNotifier),
+          schedulingRepositoryProvider.overrideWithValue(repo),
+          schedulingClockProvider.overrideWithValue(() => _fixedNow),
+        ],
+        child: const MaterialApp(home: StudentHomeTab()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('11'), findsOneWidget);
+    expect(repo.fetchStatusCalls, 1);
+
+    // Đăng xuất: user == null -> không được gọi thêm API.
+    authNotifier.setAuthState(const AuthState(isInitialized: true));
+    await tester.pumpAndSettle();
+    expect(repo.fetchStatusCalls, 1);
+    expect(find.text('11'), findsNothing);
+
+    // Học viên B (PROSPECT) đăng nhập -> tải mới dữ liệu của B, không rò rỉ cache A.
+    activeUserId = studentB.id;
+    authNotifier.setAuthState(
+      const AuthState(user: studentB, isInitialized: true),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repo.fetchStatusCalls, 2);
+    expect(find.text('Chào mừng Trần Minh B'), findsOneWidget);
+    expect(find.textContaining('Gói B chờ duyệt'), findsOneWidget);
+    expect(find.text('11'), findsNothing);
+  });
+
+  testWidgets('bấm Thử lại hiện loading và gộp request trùng lặp', (
+    tester,
+  ) async {
+    var shouldFail = true;
+    Completer<StudentStatusDto>? retryCompleter;
+    final repo = _FakeSchedulingRepository(
+      statusHandler: () {
+        if (shouldFail) {
+          return Future.error(
+            const ApiError(
+              status: 0,
+              code: 'NETWORK_ERROR',
+              message: 'Không thể kết nối máy chủ.',
+              isNetworkError: true,
+            ),
+          );
+        }
+        return retryCompleter!.future;
+      },
+      enrollments: [
+        _enrollment(id: 'e-ok', status: EnrollmentStatus.active, remaining: 6),
+      ],
+    );
+
+    await _pumpHome(tester, repo: repo);
+    expect(find.text('Thử lại'), findsOneWidget);
+    expect(repo.fetchStatusCalls, 1);
+
+    shouldFail = false;
+    retryCompleter = Completer<StudentStatusDto>();
+
+    await tester.tap(find.text('Thử lại'));
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(repo.fetchStatusCalls, 2);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(StudentHomeTab)),
+    );
+    unawaited(container.read(studentHomeProvider.notifier).retry());
+    unawaited(container.read(studentHomeProvider.notifier).refresh());
+    await tester.pump();
+    expect(repo.fetchStatusCalls, 2);
+
+    retryCompleter.complete(const StudentStatusDto(prospect: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('6'), findsOneWidget);
   });
 }

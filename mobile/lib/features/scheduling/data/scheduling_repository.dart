@@ -12,7 +12,6 @@ class SchedulingRepository {
   const SchedulingRepository(this._dio);
 
   static const int maxFeedbackCommentLength = 2000;
-  static const String defaultCancelReason = 'Học viên yêu cầu hủy';
 
   final Dio _dio;
 
@@ -91,7 +90,7 @@ class SchedulingRepository {
     required String sessionId,
     required int stars,
     String? comment,
-  }) {
+  }) async {
     if (stars < 1 || stars > 5) {
       throw RangeError.range(stars, 1, 5, 'stars');
     }
@@ -167,11 +166,9 @@ class SchedulingRepository {
         final trimmed = reason?.trim();
         final response = await _dio.post<dynamic>(
           '/sessions/$sessionId/cancel',
-          data: <String, dynamic>{
-            'reason': (trimmed != null && trimmed.isNotEmpty)
-                ? trimmed
-                : defaultCancelReason,
-          },
+          data: (trimmed != null && trimmed.isNotEmpty)
+              ? <String, dynamic>{'reason': trimmed}
+              : <String, dynamic>{},
         );
         return _parseObject(response.data, SessionDto.fromJson, 'session');
       });

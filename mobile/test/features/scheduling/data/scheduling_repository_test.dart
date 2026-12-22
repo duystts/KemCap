@@ -300,7 +300,7 @@ void main() {
       expect(capturedBodies[1], {'stars': 4});
     });
 
-    test('submitFeedback chặn client-side khi stars ngoài 1..5 hoặc comment > 2000', () async {
+    test('submitFeedback trả Future.error khi stars ngoài 1..5 hoặc comment > 2000', () async {
       var called = false;
       final repo = SchedulingRepository(
         _createDio((_) async {
@@ -309,22 +309,31 @@ void main() {
         }),
       );
 
-      expect(
-        () => repo.submitFeedback(sessionId: 'ses-1', stars: 0),
+      await expectLater(
+        repo.submitFeedback(sessionId: 'ses-1', stars: 0),
         throwsRangeError,
       );
-      expect(
-        () => repo.submitFeedback(sessionId: 'ses-1', stars: 6),
+      await expectLater(
+        repo.submitFeedback(sessionId: 'ses-1', stars: 6),
         throwsRangeError,
       );
-      expect(
-        () => repo.submitFeedback(
+      await expectLater(
+        repo.submitFeedback(
           sessionId: 'ses-1',
           stars: 5,
           comment: 'a' * 2001,
         ),
         throwsArgumentError,
       );
+
+      Object? caughtAsync;
+      await repo
+          .submitFeedback(sessionId: 'ses-1', stars: 0)
+          .catchError((Object e) {
+            caughtAsync = e;
+            return SessionFeedbackDto.fromJson(_feedbackJson());
+          });
+      expect(caughtAsync, isA<RangeError>());
       expect(called, isFalse);
     });
 
@@ -421,7 +430,7 @@ void main() {
       );
     });
 
-    test('cancelSession dùng lý do mặc định khi bỏ trống và gửi lý do custom khi có', () async {
+    test('cancelSession gửi body rỗng khi bỏ trống lý do và gửi reason khi có', () async {
       final capturedBodies = <dynamic>[];
       final repo = SchedulingRepository(
         _createDio((options) async {
@@ -434,8 +443,8 @@ void main() {
       await repo.cancelSession('ses-2', reason: '   ');
       await repo.cancelSession('ses-3', reason: '  Bận công tác  ');
 
-      expect(capturedBodies[0], {'reason': 'Học viên yêu cầu hủy'});
-      expect(capturedBodies[1], {'reason': 'Học viên yêu cầu hủy'});
+      expect(capturedBodies[0], isEmpty);
+      expect(capturedBodies[1], isEmpty);
       expect(capturedBodies[2], {'reason': 'Bận công tác'});
     });
 

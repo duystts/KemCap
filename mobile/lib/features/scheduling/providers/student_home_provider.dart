@@ -21,6 +21,14 @@ class StudentHomeData {
     required this.submittedFeedbackBySessionId,
   });
 
+  const StudentHomeData.empty()
+    : studentStatus = const StudentStatusDto(prospect: false),
+      upcomingSessions = const [],
+      activeEnrollmentCount = 0,
+      sessionsRemaining = 0,
+      sessionsToRate = const [],
+      submittedFeedbackBySessionId = const {};
+
   factory StudentHomeData.prospect(StudentStatusDto status) => StudentHomeData(
     studentStatus: status,
     upcomingSessions: const [],
@@ -62,27 +70,38 @@ class StudentHomeData {
 }
 
 final studentHomeProvider =
-    AsyncNotifierProvider<StudentHomeNotifier, StudentHomeData>(
+    AsyncNotifierProvider.autoDispose<StudentHomeNotifier, StudentHomeData>(
       StudentHomeNotifier.new,
+      retry: (_, _) => null,
     );
 
 class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
-  @override
-  Future<StudentHomeData> build() => _load();
+  Future<void>? _refreshInFlight;
 
-  Future<StudentHomeData> _load() async {
-    final repo = ref.read(schedulingRepositoryProvider);
-    final now = ref.read(schedulingClockProvider)().toUtc();
+  @override
+  Future<StudentHomeData> build() {
+    final userId = ref.watch(authProvider.select((s) => s.user?.id));
+    final repo = ref.watch(schedulingRepositoryProvider);
+    final clock = ref.watch(schedulingClockProvider);
+    _refreshInFlight = null;
+
+    if (userId == null || userId.isEmpty) {
+      return Future.value(const StudentHomeData.empty());
+    }
+    return _load(repo: repo, clock: clock, studentId: userId);
+  }
+
+  Future<StudentHomeData> _load({
+    required SchedulingRepository repo,
+    required DateTime Function() clock,
+    required String studentId,
+  }) async {
+    final now = clock().toUtc();
 
     final status = await repo.fetchStudentStatus();
     if (status.prospect) {
       return StudentHomeData.prospect(status);
     }
-
-    final rawStudentId = ref.read(authProvider).user?.id;
-    final studentId = (rawStudentId != null && rawStudentId.isNotEmpty)
-        ? rawStudentId
-        : null;
 
     // Dùng Future.wait để giữ nguyên ApiError đầu tiên thay vì bị bọc trong ParallelWaitError.
     final results = await Future.wait<dynamic>([
@@ -130,10 +149,42 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
     );
   }
 
-  Future<void> refresh() async {
-    final next = await AsyncValue.guard(_load);
-    if (!ref.mounted) return;
-    state = next;
+  Future<void> retry() {
+    if (_refreshInFlight != null) return _refreshInFlight!;
+    state = const AsyncLoading();
+    return _runRefresh();
+  }
+
+  Future<void> refresh() {
+    if (_refreshInFlight != null) return _refreshInFlight!;
+    if (state.hasError) {
+      state = const AsyncLoading();
+    }
+    return _runRefresh();
+  }
+
+  Future<void> _runRefresh() {
+    final future = () async {
+      final userId = ref.read(authProvider).user?.id;
+      if (userId == null || userId.isEmpty) {
+        if (!ref.mounted) return;
+        state = const AsyncData(StudentHomeData.empty());
+        return;
+      }
+      final repo = ref.read(schedulingRepositoryProvider);
+      final clock = ref.read(schedulingClockProvider);
+      final next = await AsyncValue.guard(
+        () => _load(repo: repo, clock: clock, studentId: userId),
+      );
+      if (!ref.mounted) return;
+      state = next;
+    }();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
   }
 
   Future<SessionFeedbackDto> submitFeedback({

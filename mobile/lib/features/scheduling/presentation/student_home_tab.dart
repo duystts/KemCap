@@ -74,7 +74,7 @@ class StudentHomeTab extends ConsumerWidget {
         ),
         error: (error, _) => _ErrorState(
           message: apiErrorMessage(error),
-          onRetry: () => ref.read(studentHomeProvider.notifier).refresh(),
+          onRetry: () => ref.read(studentHomeProvider.notifier).retry(),
         ),
         data: (data) => RefreshIndicator(
           onRefresh: () => ref.read(studentHomeProvider.notifier).refresh(),

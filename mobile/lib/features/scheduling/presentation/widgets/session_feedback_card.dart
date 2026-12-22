@@ -38,18 +38,29 @@ class _SessionFeedbackCardState extends State<SessionFeedbackCard> {
   Future<void> _handleSubmit() async {
     if (_stars == 0 || _submitting) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final scaffold = Scaffold.maybeOf(context);
     final trimmed = _commentController.text.trim();
     setState(() => _submitting = true);
     try {
       await widget.onSubmit(_stars, trimmed.isEmpty ? null : trimmed);
-      messenger?.showSnackBar(
-        const SnackBar(content: Text('Cảm ơn bạn đã đánh giá buổi học!')),
-      );
+      if (messenger != null &&
+          messenger.mounted &&
+          scaffold != null &&
+          scaffold.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Cảm ơn bạn đã đánh giá buổi học!')),
+        );
+      }
     } catch (error) {
-      messenger?.showSnackBar(
-        SnackBar(content: Text(apiErrorMessage(error))),
-      );
-      if (mounted && error is ApiError && error.code == 'FEEDBACK_WINDOW_CLOSED') {
+      if (messenger != null &&
+          messenger.mounted &&
+          scaffold != null &&
+          scaffold.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(error))));
+      }
+      if (mounted &&
+          error is ApiError &&
+          error.code == 'FEEDBACK_WINDOW_CLOSED') {
         setState(() => _closed = true);
       }
     } finally {
