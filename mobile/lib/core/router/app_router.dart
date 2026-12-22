@@ -5,6 +5,7 @@ import '../../features/auth/models/user_summary.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/policy_consent_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/learning/presentation/student_learning_tab.dart';
 import '../../features/student/presentation/student_shell.dart';
 import '../../features/teacher/presentation/teacher_shell.dart';
 
@@ -130,12 +131,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/student/learning-path',
-                builder: (context, state) => const StudentTabPlaceholder(
-                  title: 'Lộ trình',
-                  icon: Icons.route,
-                  description:
-                      'Lộ trình cá nhân hóa, phiếu đánh giá sau buổi học và bài tập.',
-                ),
+                builder: (context, state) => const StudentLearningTab(),
               ),
             ],
           ),
