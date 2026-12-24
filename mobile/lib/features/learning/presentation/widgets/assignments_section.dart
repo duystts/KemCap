@@ -69,7 +69,7 @@ class AssignmentsSection extends ConsumerWidget {
             itemBuilder: (context, index) => _AssignmentCard(
               assignment: items[index],
               timeZone: tz,
-              onSubmitTap: () => _openSubmitSheet(context, items[index]),
+              onSubmitTap: () => _openSubmitSheet(context, ref, items[index]),
             ),
           );
         },
@@ -77,12 +77,31 @@ class AssignmentsSection extends ConsumerWidget {
     );
   }
 
-  void _openSubmitSheet(BuildContext context, AssignmentDto assignment) {
-    showModalBottomSheet<void>(
+  Future<void> _openSubmitSheet(
+    BuildContext context,
+    WidgetRef ref,
+    AssignmentDto assignment,
+  ) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final scaffold = Scaffold.maybeOf(context);
+    final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _SubmitAssignmentSheet(assignment: assignment),
     );
+    if (submitted == true) {
+      if (context.mounted) {
+        ref.invalidate(studentAssignmentsProvider);
+      }
+      if (messenger != null &&
+          messenger.mounted &&
+          scaffold != null &&
+          scaffold.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Đã nộp bài thành công.')),
+        );
+      }
+    }
   }
 }
 
@@ -213,8 +232,6 @@ class _SubmitAssignmentSheetState
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final scaffold = Scaffold.maybeOf(context);
     setState(() {
       _submitting = true;
       _error = null;
@@ -223,20 +240,12 @@ class _SubmitAssignmentSheetState
       await ref
           .read(learningRepositoryProvider)
           .submitAssignment(widget.assignment.id, _controller.text.trim());
-      ref.invalidate(studentAssignmentsProvider);
       if (mounted) {
-        Navigator.of(context).pop();
-      }
-      if (messenger != null &&
-          messenger.mounted &&
-          scaffold != null &&
-          scaffold.mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Đã nộp bài thành công.')),
-        );
+        Navigator.of(context).pop(true);
       }
     } catch (e) {
-      if (e is ApiError &&
+      if (mounted &&
+          e is ApiError &&
           (e.status == 409 || e.code == 'INVALID_STATE_TRANSITION')) {
         ref.invalidate(studentAssignmentsProvider);
       }

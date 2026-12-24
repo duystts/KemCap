@@ -378,13 +378,14 @@ void main() {
     expect(find.text('Vui lòng nhập nội dung bài làm'), findsOneWidget);
     expect(repo.submitCalls, 0);
 
-    // Nhập nội dung hợp lệ -> gọi submitAssignment thành công.
+    // Nhập nội dung hợp lệ -> gọi submitAssignment thành công và hiện SnackBar.
     await tester.enterText(find.byType(TextFormField), 'My essay answer');
     await tester.tap(find.text('Gửi bài'));
     await tester.pumpAndSettle();
 
     expect(repo.submitCalls, 1);
     expect(repo.lastSubmittedText, 'My essay answer');
+    expect(find.text('Đã nộp bài thành công.'), findsOneWidget);
   });
 
   testWidgets(
