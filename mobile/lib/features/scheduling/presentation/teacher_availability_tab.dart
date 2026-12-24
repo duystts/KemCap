@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,8 +24,14 @@ class TeacherAvailabilityTab extends ConsumerStatefulWidget {
 
 class _TeacherAvailabilityTabState
     extends ConsumerState<TeacherAvailabilityTab> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _reasonCtrl = TextEditingController();
   String? _loadedUid;
+
+  /// Tăng mỗi lần đổi tài khoản; kết quả API của phiên cũ bị bỏ qua.
+  int _epoch = 0;
+  bool _fetching = false;
+  final Set<String> _deletingIds = {};
   String? _loadError;
   String? _exDate;
   bool _loading = true;
@@ -49,6 +54,8 @@ class _TeacherAvailabilityTabState
   void initState() {
     super.initState();
     _exDate = widget.initialExceptionDate;
+    _loadedUid = ref.read(authProvider).user?.id;
+    if (_loadedUid != null) unawaited(Future.microtask(_loadAll));
   }
 
   @override
@@ -62,10 +69,70 @@ class _TeacherAvailabilityTabState
 
   String _fmtDay(String ymd) => ymd.split('-').reversed.join('/');
 
-  void _toast(String msg) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-    }
+  /// Bắt messenger/scaffold trước `await`; bỏ qua nếu màn hình đã đóng hoặc đã đổi tài khoản.
+  void Function(String msg) _toaster() {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    // `context` nằm trên Scaffold của tab nên phải lấy qua key thay vì `Scaffold.maybeOf`.
+    final scaffold = _scaffoldKey.currentState;
+    final epoch = _epoch;
+    return (msg) {
+      if (_isCurrent(epoch) &&
+          messenger != null &&
+          messenger.mounted &&
+          scaffold != null &&
+          scaffold.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(msg)));
+      }
+    };
+  }
+
+  bool _isCurrent(int epoch) =>
+      mounted &&
+      epoch == _epoch &&
+      ref.read(authProvider).user?.id == _loadedUid;
+
+  /// Xóa toàn bộ dữ liệu của giáo viên trước rồi tải lại cho tài khoản mới.
+  void _onAccountChanged(String? uid) {
+    _epoch++;
+    _reasonCtrl.clear();
+    setState(() {
+      _loadedUid = uid;
+      _loadError = null;
+      _loading = true;
+      _fetching = false;
+      _dirty = false;
+      _savingRules = false;
+      _addingEx = false;
+      _deletingIds.clear();
+      _draft = const [];
+      _exceptions = const [];
+      _overlaps = const [];
+      _exDate = null;
+      _exStart = null;
+      _exEnd = null;
+      _fullDay = true;
+    });
+    if (uid != null) unawaited(_loadAll());
+  }
+
+  Future<bool> _confirm(String message, String action) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   Future<TimeOfDay?> _pickTime(TimeOfDay initial) => showTimePicker(
@@ -77,9 +144,33 @@ class _TeacherAvailabilityTabState
     ),
   );
 
+  /// Có thao tác ghi đang chạy thì không tải lại, tránh dữ liệu cũ đè kết quả vừa lưu.
+  bool get _writing => _savingRules || _addingEx || _deletingIds.isNotEmpty;
+
+  Future<void> _refresh() async {
+    if (_writing) return;
+    if (_dirty) {
+      // Không chờ hộp thoại để vòng xoay của RefreshIndicator ẩn đi trong lúc hỏi.
+      unawaited(_confirmReload());
+      return;
+    }
+    await _loadAll();
+  }
+
+  Future<void> _confirmReload() async {
+    final epoch = _epoch;
+    final ok = await _confirm(
+      'Có thay đổi lịch rảnh chưa lưu. Tải lại sẽ mất các thay đổi này.',
+      'Tải lại',
+    );
+    if (ok && _isCurrent(epoch)) await _loadAll();
+  }
+
   Future<void> _loadAll() async {
-    final uid = ref.read(authProvider).user?.id;
-    if (uid == null) return;
+    final uid = _loadedUid;
+    if (!mounted || uid == null || _fetching) return;
+    final epoch = _epoch;
+    _fetching = true;
     setState(() {
       _loading = true;
       _loadError = null;
@@ -92,22 +183,28 @@ class _TeacherAvailabilityTabState
       await Future.wait([rulesFuture, exsFuture]);
       final rules = await rulesFuture;
       final exs = await exsFuture;
-      if (!mounted) return;
+      if (!_isCurrent(epoch)) return;
       setState(() {
         _draft = List.of(rules);
-        _exceptions = List.of(exs)..sort((a, b) => a.date.compareTo(b.date));
+        _exceptions = _sorted(exs);
+        _overlaps = const [];
         _dirty = false;
-        _loading = false;
       });
     } catch (e) {
-      if (mounted) {
+      if (_isCurrent(epoch)) setState(() => _loadError = apiErrorMessage(e));
+    } finally {
+      if (mounted && epoch == _epoch) {
         setState(() {
-          _loadError = apiErrorMessage(e);
+          _fetching = false;
           _loading = false;
         });
       }
     }
   }
+
+  static List<AvailabilityExceptionDto> _sorted(
+    List<AvailabilityExceptionDto> items,
+  ) => List.of(items)..sort((a, b) => a.date.compareTo(b.date));
 
   void _addRule() {
     final candidate = AvailabilityRuleDto(
@@ -116,7 +213,7 @@ class _TeacherAvailabilityTabState
       endTime: _fmtHm(_newEnd),
     );
     final err = validateNewRule(_draft, candidate);
-    if (err != null) return _toast(err);
+    if (err != null) return _toaster()(err);
     setState(() {
       _draft = [..._draft, candidate];
       _dirty = true;
@@ -124,35 +221,43 @@ class _TeacherAvailabilityTabState
   }
 
   Future<void> _saveRules(String uid) async {
+    final toast = _toaster();
+    final epoch = _epoch;
+    final sent = _draft;
     setState(() => _savingRules = true);
     try {
       final saved = await ref
           .read(availabilityRepositoryProvider)
-          .saveRules(uid, _draft);
-      if (!mounted) return;
-      setState(() {
-        _draft = List.of(saved);
-        _dirty = false;
-      });
-      _toast('Đã lưu lịch rảnh định kỳ.');
+          .saveRules(uid, sent);
+      if (!_isCurrent(epoch)) return;
+      // Người dùng sửa tiếp trong lúc lưu thì giữ nguyên bản nháp mới.
+      if (identical(_draft, sent)) {
+        setState(() {
+          _draft = List.of(saved);
+          _dirty = false;
+        });
+      }
+      toast('Đã lưu lịch rảnh định kỳ.');
     } catch (e) {
-      _toast(apiErrorMessage(e));
+      toast(apiErrorMessage(e));
     } finally {
-      if (mounted) setState(() => _savingRules = false);
+      if (mounted && epoch == _epoch) setState(() => _savingRules = false);
     }
   }
 
   Future<void> _pickExceptionDate(String tz) async {
     final p = DateTimeUtils.todayDateString(timeZone: tz).split('-');
     final first = DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
+    final epoch = _epoch;
     final picked = await showDatePicker(
       context: context,
       initialDate: first,
       firstDate: first,
       lastDate: first.add(const Duration(days: 365)),
     );
-    if (picked != null && mounted) {
+    if (picked != null && _isCurrent(epoch)) {
       setState(() {
+        _overlaps = const [];
         _exDate =
             '${picked.year.toString().padLeft(4, '0')}-'
             '${picked.month.toString().padLeft(2, '0')}-'
@@ -161,18 +266,33 @@ class _TeacherAvailabilityTabState
     }
   }
 
+  Future<void> _pickExceptionTime(
+    TimeOfDay initial,
+    void Function(TimeOfDay t) apply,
+  ) async {
+    final epoch = _epoch;
+    final t = await _pickTime(initial);
+    if (t == null || !_isCurrent(epoch)) return;
+    setState(() {
+      apply(t);
+      _overlaps = const [];
+    });
+  }
+
   Future<void> _submitException(String uid) async {
     if (_exDate == null) return;
+    final toast = _toaster();
+    final epoch = _epoch;
     String? startHm;
     String? endHm;
     if (!_fullDay) {
       if (_exStart == null || _exEnd == null) {
-        return _toast('Vui lòng chọn cả giờ bắt đầu và giờ kết thúc.');
+        return toast('Vui lòng chọn cả giờ bắt đầu và giờ kết thúc.');
       }
       startHm = _fmtHm(_exStart!);
       endHm = _fmtHm(_exEnd!);
       if (endHm.compareTo(startHm) <= 0) {
-        return _toast('Giờ bắt đầu phải trước giờ kết thúc');
+        return toast('Giờ bắt đầu phải trước giờ kết thúc');
       }
     }
     setState(() => _addingEx = true);
@@ -187,8 +307,9 @@ class _TeacherAvailabilityTabState
           reason: _reasonCtrl.text.trim(),
         ),
       );
+      if (!_isCurrent(epoch)) return;
       final exs = await repo.fetchExceptions(uid);
-      if (!mounted) return;
+      if (!_isCurrent(epoch)) return;
       setState(() {
         _exDate = null;
         _fullDay = true;
@@ -196,83 +317,73 @@ class _TeacherAvailabilityTabState
         _exEnd = null;
         _reasonCtrl.clear();
         _overlaps = const [];
-        _exceptions = List.of(exs)..sort((a, b) => a.date.compareTo(b.date));
+        _exceptions = _sorted(exs);
       });
-      _toast('Đã thêm ngày nghỉ.');
+      toast('Đã thêm ngày nghỉ.');
     } catch (e) {
-      final apiErr = e is ApiError
-          ? e
-          : (e is DioException ? ApiError.fromDioException(e) : null);
-      if (apiErr != null &&
-          apiErr.status == 409 &&
-          apiErr.code == 'EXCEPTION_OVERLAPS_SESSIONS') {
-        if (mounted) {
-          setState(
-            () => _overlaps = OverlappingSessionDto.listFromDetails(
-              apiErr.details,
-            ),
-          );
-        }
-      } else {
-        if (mounted) setState(() => _overlaps = const []);
-        _toast(apiErrorMessage(e));
-      }
+      if (!_isCurrent(epoch)) return;
+      final overlaps = _overlapsFrom(e);
+      setState(() => _overlaps = overlaps);
+      // Không có danh sách buổi trùng để hiện thì luôn báo lỗi qua SnackBar.
+      if (overlaps.isEmpty) toast(apiErrorMessage(e));
     } finally {
-      if (mounted) setState(() => _addingEx = false);
+      if (mounted && epoch == _epoch) setState(() => _addingEx = false);
+    }
+  }
+
+  static List<OverlappingSessionDto> _overlapsFrom(Object error) {
+    if (error is! ApiError ||
+        error.status != 409 ||
+        error.code != 'EXCEPTION_OVERLAPS_SESSIONS') {
+      return const [];
+    }
+    try {
+      return OverlappingSessionDto.listFromDetails(error.details);
+    } on FormatException {
+      return const [];
     }
   }
 
   Future<void> _deleteException(String uid, AvailabilityExceptionDto ex) async {
-    if (ex.id == null) return;
-    final day = _fmtDay(ex.date);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        content: Text('Xóa ngày nghỉ $day?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final id = ex.id;
+    if (id == null || _deletingIds.contains(id)) return;
+    final toast = _toaster();
+    final epoch = _epoch;
+    // Khóa ngay từ lúc mở hộp thoại để bấm đúp không mở hai hộp thoại.
+    setState(() => _deletingIds.add(id));
     try {
+      final ok = await _confirm('Xóa ngày nghỉ ${_fmtDay(ex.date)}?', 'Xóa');
+      if (!ok || !_isCurrent(epoch)) return;
       final repo = ref.read(availabilityRepositoryProvider);
-      await repo.deleteException(uid, ex.id!);
+      await repo.deleteException(uid, id);
+      if (!_isCurrent(epoch)) return;
       final exs = await repo.fetchExceptions(uid);
-      if (mounted) {
-        setState(
-          () =>
-              _exceptions = List.of(exs)
-                ..sort((a, b) => a.date.compareTo(b.date)),
-        );
-      }
-      _toast('Đã xóa ngày nghỉ.');
+      if (!_isCurrent(epoch)) return;
+      setState(() => _exceptions = _sorted(exs));
+      toast('Đã xóa ngày nghỉ.');
     } catch (e) {
-      _toast(apiErrorMessage(e));
+      toast(apiErrorMessage(e));
+    } finally {
+      if (mounted && epoch == _epoch) {
+        setState(() => _deletingIds.remove(id));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(authProvider.select((s) => s.user?.id), (_, next) {
+      if (next != _loadedUid) _onAccountChanged(next);
+    });
     final user = ref.watch(authProvider).user;
-    if (user == null) {
+    if (user == null || user.id != _loadedUid) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    if (_loadedUid != user.id) {
-      _loadedUid = user.id;
-      unawaited(Future.microtask(_loadAll));
     }
     final tz = user.timezone;
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
+      key: _scaffoldKey,
       appBar: AppBar(title: const Text('Lịch rảnh')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -291,7 +402,7 @@ class _TeacherAvailabilityTabState
               ),
             )
           : RefreshIndicator(
-              onRefresh: _loadAll,
+              onRefresh: _refresh,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
@@ -432,9 +543,14 @@ class _TeacherAvailabilityTabState
               'Ngày nghỉ ngoại lệ',
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            const SizedBox(height: 4),
+            Text(
+              'Giờ ${DateTimeUtils.utcOffsetLabel(tz)} · $tz',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () => _pickExceptionDate(tz),
+              onPressed: _addingEx ? null : () => _pickExceptionDate(tz),
               icon: const Icon(Icons.event),
               label: Text(
                 _exDate == null
@@ -446,7 +562,12 @@ class _TeacherAvailabilityTabState
               contentPadding: EdgeInsets.zero,
               title: const Text('Nghỉ cả ngày'),
               value: _fullDay,
-              onChanged: (v) => setState(() => _fullDay = v),
+              onChanged: _addingEx
+                  ? null
+                  : (v) => setState(() {
+                      _fullDay = v;
+                      _overlaps = const [];
+                    }),
             ),
             if (!_fullDay)
               Padding(
@@ -455,14 +576,12 @@ class _TeacherAvailabilityTabState
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () async {
-                          final t = await _pickTime(
-                            _exStart ?? const TimeOfDay(hour: 8, minute: 0),
-                          );
-                          if (t != null && mounted) {
-                            setState(() => _exStart = t);
-                          }
-                        },
+                        onPressed: _addingEx
+                            ? null
+                            : () => _pickExceptionTime(
+                                _exStart ?? const TimeOfDay(hour: 8, minute: 0),
+                                (t) => _exStart = t,
+                              ),
                         child: Text(
                           _exStart == null ? 'Từ giờ *' : _fmtHm(_exStart!),
                         ),
@@ -471,14 +590,12 @@ class _TeacherAvailabilityTabState
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () async {
-                          final t = await _pickTime(
-                            _exEnd ?? const TimeOfDay(hour: 12, minute: 0),
-                          );
-                          if (t != null && mounted) {
-                            setState(() => _exEnd = t);
-                          }
-                        },
+                        onPressed: _addingEx
+                            ? null
+                            : () => _pickExceptionTime(
+                                _exEnd ?? const TimeOfDay(hour: 12, minute: 0),
+                                (t) => _exEnd = t,
+                              ),
                         child: Text(
                           _exEnd == null ? 'Đến giờ *' : _fmtHm(_exEnd!),
                         ),
@@ -549,8 +666,11 @@ class _TeacherAvailabilityTabState
                   trailing: ex.id == null
                       ? null
                       : IconButton(
+                          tooltip: 'Xóa ngày nghỉ',
                           icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _deleteException(uid, ex),
+                          onPressed: _deletingIds.contains(ex.id)
+                              ? null
+                              : () => _deleteException(uid, ex),
                         ),
                 ),
           ],
