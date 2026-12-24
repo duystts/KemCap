@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/utils/date_time_utils.dart';
-import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../models/proficiency_dto.dart';
 import '../../models/progress_dto.dart';
 import '../../models/session_report_dto.dart';
 import '../../providers/learning_providers.dart';
+import 'learning_formatters.dart';
 
 class ProgressProficiencySection extends ConsumerWidget {
   const ProgressProficiencySection({super.key});
@@ -24,12 +24,15 @@ class ProgressProficiencySection extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(studentProficiencyProvider);
         ref.invalidate(studentProgressProvider);
-        await Future.wait([
-          ref.read(studentProficiencyProvider.future),
-          ref.read(studentProgressProvider.future),
-        ]);
+        try {
+          await Future.wait([
+            ref.read(studentProficiencyProvider.future),
+            ref.read(studentProgressProvider.future),
+          ]);
+        } catch (_) {}
       },
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
           Text(
@@ -39,7 +42,16 @@ class ProgressProficiencySection extends ConsumerWidget {
           const SizedBox(height: 8),
           proficiencyAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => Text(apiErrorMessage(err)),
+            error: (err, _) => Card(
+              child: ListTile(
+                leading: const Icon(Icons.error_outline),
+                title: Text(apiErrorMessage(err)),
+                trailing: TextButton(
+                  onPressed: () => ref.invalidate(studentProficiencyProvider),
+                  child: const Text('Thử lại'),
+                ),
+              ),
+            ),
             data: (prof) => _ProficiencyCard(proficiency: prof),
           ),
           const SizedBox(height: 16),
@@ -50,7 +62,16 @@ class ProgressProficiencySection extends ConsumerWidget {
           const SizedBox(height: 8),
           progressAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => Text(apiErrorMessage(err)),
+            error: (err, _) => Card(
+              child: ListTile(
+                leading: const Icon(Icons.error_outline),
+                title: Text(apiErrorMessage(err)),
+                trailing: TextButton(
+                  onPressed: () => ref.invalidate(studentProgressProvider),
+                  child: const Text('Thử lại'),
+                ),
+              ),
+            ),
             data: (progress) => _ProgressCard(
               progress: progress,
               timeZone: tz,
@@ -96,7 +117,10 @@ class _ProficiencyCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (current != null) ...[
-              Text('Đánh giá ngày ${current.assessedAt} (${current.type})'),
+              Text(
+                'Đánh giá ngày ${formatLocalDate(current.assessedAt)} '
+                '(${assessmentTypeLabel(current.type)})',
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -213,7 +237,7 @@ class _SessionReportSheet extends ConsumerWidget {
     final reportAsync = ref.watch(sessionReportProvider(sessionId));
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: reportAsync.when(
           loading: () => const SizedBox(
@@ -221,8 +245,17 @@ class _SessionReportSheet extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           ),
           error: (err, _) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(apiErrorMessage(err)),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Row(
+              children: [
+                Expanded(child: Text(apiErrorMessage(err))),
+                TextButton(
+                  onPressed: () =>
+                      ref.invalidate(sessionReportProvider(sessionId)),
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
           ),
           data: (report) => _ReportDetailBody(
             report: report,
@@ -255,7 +288,7 @@ class _ReportDetailBody extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            StatusBadge(status: report.status),
+            LearningStatusBadge(status: report.status),
           ],
         ),
         const SizedBox(height: 8),

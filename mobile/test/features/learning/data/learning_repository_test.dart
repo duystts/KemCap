@@ -101,6 +101,150 @@ void main() {
       expect(archived.first.status, 'ARCHIVED');
     });
 
+    test('fetchProgress gọi đúng endpoint và parse ProgressDto', () async {
+      final repo = createRepo((options) async {
+        expect(options.method, 'GET');
+        expect(options.path, '/students/s-1/progress');
+        return _jsonResponse({
+          'skillSeries': [
+            {
+              'sessionId': 'ses-1',
+              'date': '2026-12-15',
+              'listening': 4,
+              'speaking': 3,
+              'reading': 5,
+              'writing': 4,
+              'grammarVocab': 4,
+            },
+          ],
+          'pathCompletion': 65,
+          'recentReports': [
+            {
+              'sessionId': 'ses-1',
+              'sessionEndsAt': '2026-12-15T10:00:00Z',
+              'submittedAt': '2026-12-15T11:00:00Z',
+              'comment': 'Tiến bộ tốt',
+            },
+          ],
+          'testResults': [
+            {
+              'assignmentId': 'a-1',
+              'title': 'Midterm',
+              'submittedAt': '2026-12-16T08:00:00Z',
+              'score10': 8.5,
+              'late': false,
+            },
+          ],
+        });
+      });
+
+      final progress = await repo.fetchProgress('s-1');
+      expect(progress.pathCompletion, 65);
+      expect(progress.skillSeries.length, 1);
+      expect(progress.recentReports.first.sessionId, 'ses-1');
+      expect(progress.testResults.first.score10, 8.5);
+    });
+
+    test('fetchProficiency gọi đúng endpoint và parse ProficiencyDto',
+        () async {
+      final repo = createRepo((options) async {
+        expect(options.method, 'GET');
+        expect(options.path, '/students/s-1/proficiency');
+        return _jsonResponse({
+          'current': {
+            'id': 'as-1',
+            'type': 'PERIODIC',
+            'assessedBy': 't-1',
+            'assessedAt': '2026-12-15',
+            'listening': 'B1',
+            'speaking': 'B1',
+            'reading': 'B2',
+            'writing': 'B1',
+            'grammarVocab': 'B1',
+            'notes': 'Cần luyện thêm phát âm',
+            'recordedAt': '2026-12-15T12:00:00Z',
+          },
+          'history': <dynamic>[],
+          'needsConsulting': true,
+        });
+      });
+
+      final prof = await repo.fetchProficiency('s-1');
+      expect(prof.current?.type, 'PERIODIC');
+      expect(prof.current?.reading, 'B2');
+      expect(prof.needsConsulting, isTrue);
+    });
+
+    test('fetchSessionReport gọi đúng endpoint và parse SessionReportDto',
+        () async {
+      final repo = createRepo((options) async {
+        expect(options.method, 'GET');
+        expect(options.path, '/sessions/ses-1/report');
+        return _jsonResponse({
+          'id': 'rep-1',
+          'sessionId': 'ses-1',
+          'teacherId': 't-1',
+          'studentId': 's-1',
+          'status': 'CLOSED',
+          'sessionEndsAt': '2026-12-15T10:00:00Z',
+          'dueAt': '2026-12-16T10:00:00Z',
+          'overdue': false,
+          'onTime': true,
+          'taughtTopicIds': ['top-1'],
+          'scores': {
+            'listening': 4,
+            'speaking': 5,
+            'reading': 4,
+            'writing': 3,
+            'grammarVocab': 4,
+          },
+          'comment': 'Tập trung tốt',
+          'teacherAssigned': true,
+          'closeReason': 'Đã xác nhận',
+        });
+      });
+
+      final report = await repo.fetchSessionReport('ses-1');
+      expect(report.id, 'rep-1');
+      expect(report.status, 'CLOSED');
+      expect(report.scores?.speaking, 5);
+      expect(report.closeReason, 'Đã xác nhận');
+    });
+
+    test('fetchAssignments truyền queryParameters và parse danh sách',
+        () async {
+      final repo = createRepo((options) async {
+        expect(options.method, 'GET');
+        expect(options.path, '/assignments');
+        expect(options.queryParameters, {
+          'studentId': 's-1',
+          'status': 'SUBMITTED',
+        });
+        return _jsonResponse([
+          {
+            'id': 'a-1',
+            'sessionId': 'ses-1',
+            'studentId': 's-1',
+            'teacherId': 't-1',
+            'title': 'Essay 1',
+            'status': 'SUBMITTED',
+            'submission': {
+              'textAnswer': 'Draft',
+              'submittedAt': '2026-12-20T10:00:00Z',
+              'late': true,
+            },
+          },
+        ]);
+      });
+
+      final items = await repo.fetchAssignments(
+        studentId: 's-1',
+        status: 'SUBMITTED',
+      );
+      expect(items.length, 1);
+      expect(items.first.submission?.late, isTrue);
+    });
+
     test('submitAssignment gửi PUT textAnswer và parse kết quả', () async {
       final repo = createRepo((options) async {
         expect(options.method, 'PUT');

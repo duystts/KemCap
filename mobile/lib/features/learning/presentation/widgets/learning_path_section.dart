@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/utils/date_time_utils.dart';
-import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../models/learning_path_dto.dart';
 import '../../providers/learning_providers.dart';
+import 'learning_formatters.dart';
 
 class LearningPathSection extends ConsumerWidget {
   const LearningPathSection({super.key});
@@ -22,12 +22,15 @@ class LearningPathSection extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(activeLearningPathProvider);
         ref.invalidate(archivedLearningPathsProvider);
-        await Future.wait([
-          ref.read(activeLearningPathProvider.future),
-          ref.read(archivedLearningPathsProvider.future),
-        ]);
+        try {
+          await Future.wait([
+            ref.read(activeLearningPathProvider.future),
+            ref.read(archivedLearningPathsProvider.future),
+          ]);
+        } catch (_) {}
       },
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
           activeAsync.when(
@@ -65,7 +68,17 @@ class LearningPathSection extends ConsumerWidget {
           const SizedBox(height: 16),
           archivedAsync.when(
             loading: () => const SizedBox.shrink(),
-            error: (err, _) => Text(apiErrorMessage(err)),
+            error: (err, _) => Card(
+              child: ListTile(
+                leading: const Icon(Icons.error_outline),
+                title: Text(apiErrorMessage(err)),
+                trailing: TextButton(
+                  onPressed: () =>
+                      ref.invalidate(archivedLearningPathsProvider),
+                  child: const Text('Thử lại'),
+                ),
+              ),
+            ),
             data: (archived) {
               if (archived.isEmpty) return const SizedBox.shrink();
               return Column(
@@ -122,7 +135,7 @@ class _PathCard extends StatelessWidget {
                   child: Text(path.title, style: theme.textTheme.titleMedium),
                 ),
                 const SizedBox(width: 8),
-                StatusBadge(status: path.status),
+                LearningStatusBadge(status: path.status),
               ],
             ),
             if (path.source == 'PLACEMENT' && path.sourceSubmittedAt != null)
@@ -158,9 +171,11 @@ class _PathCard extends StatelessWidget {
                   initiallyExpanded: initiallyExpanded,
                   title: Text(milestone.title),
                   subtitle: milestone.targetDate != null
-                      ? Text('Mục tiêu: ${milestone.targetDate}')
+                      ? Text(
+                          'Mục tiêu: ${formatLocalDate(milestone.targetDate!)}',
+                        )
                       : null,
-                  trailing: StatusBadge(status: milestone.status),
+                  trailing: LearningStatusBadge(status: milestone.status),
                   children: [
                     for (final topic in milestone.topics)
                       ListTile(

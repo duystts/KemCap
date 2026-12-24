@@ -7,6 +7,9 @@ import '../../../auth/providers/auth_provider.dart';
 import '../../data/learning_repository.dart';
 import '../../models/assignment_dto.dart';
 import '../../providers/learning_providers.dart';
+import 'learning_formatters.dart';
+
+const int _maxAnswerLength = 20000;
 
 class AssignmentsSection extends ConsumerWidget {
   const AssignmentsSection({super.key});
@@ -21,15 +24,19 @@ class AssignmentsSection extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(studentAssignmentsProvider);
-        await ref.read(studentAssignmentsProvider.future);
+        try {
+          await ref.read(studentAssignmentsProvider.future);
+        } catch (_) {}
       },
       child: assignmentsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
             Card(
               child: ListTile(
+                leading: const Icon(Icons.error_outline),
                 title: Text(apiErrorMessage(err)),
                 trailing: TextButton(
                   onPressed: () => ref.invalidate(studentAssignmentsProvider),
@@ -42,6 +49,7 @@ class AssignmentsSection extends ConsumerWidget {
         data: (items) {
           if (items.isEmpty) {
             return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: const [
                 Card(
@@ -54,6 +62,7 @@ class AssignmentsSection extends ConsumerWidget {
             );
           }
           return ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             itemCount: items.length,
             separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -91,6 +100,10 @@ class _AssignmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final submission = assignment.submission;
+    final overdue = assignment.dueAt != null &&
+        assignment.dueAt!.isBefore(DateTime.now().toUtc());
+    final canSubmitOrEdit = assignment.status != 'GRADED';
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -98,6 +111,7 @@ class _AssignmentCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Text(
@@ -106,7 +120,24 @@ class _AssignmentCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                StatusBadge(status: assignment.status),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (submission?.late == true)
+                      const LearningPillBadge(
+                        label: 'Nộp muộn',
+                        tone: StatusTone.danger,
+                      ),
+                    if (submission == null && overdue)
+                      const LearningPillBadge(
+                        label: 'Quá hạn',
+                        tone: StatusTone.danger,
+                      ),
+                    LearningStatusBadge(status: assignment.status),
+                  ],
+                ),
               ],
             ),
             if (assignment.dueAt != null) ...[
@@ -128,12 +159,19 @@ class _AssignmentCard extends StatelessWidget {
               if (submission.feedback != null &&
                   submission.feedback!.isNotEmpty)
                 Text('Nhận xét: ${submission.feedback}'),
-            ] else ...[
+            ],
+            if (canSubmitOrEdit) ...[
               const SizedBox(height: 10),
-              FilledButton(
-                onPressed: onSubmitTap,
-                child: const Text('Nộp bài'),
-              ),
+              if (submission == null)
+                FilledButton(
+                  onPressed: onSubmitTap,
+                  child: const Text('Nộp bài'),
+                )
+              else
+                OutlinedButton(
+                  onPressed: onSubmitTap,
+                  child: const Text('Sửa bài đã nộp'),
+                ),
             ],
           ],
         ),
@@ -155,9 +193,17 @@ class _SubmitAssignmentSheet extends ConsumerStatefulWidget {
 class _SubmitAssignmentSheetState
     extends ConsumerState<_SubmitAssignmentSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _controller = TextEditingController();
+  late final TextEditingController _controller;
   bool _submitting = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.assignment.submission?.textAnswer ?? '',
+    );
+  }
 
   @override
   void dispose() {
@@ -167,6 +213,8 @@ class _SubmitAssignmentSheetState
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final scaffold = Scaffold.maybeOf(context);
     setState(() {
       _submitting = true;
       _error = null;
@@ -178,11 +226,20 @@ class _SubmitAssignmentSheetState
       ref.invalidate(studentAssignmentsProvider);
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
+      }
+      if (messenger != null &&
+          messenger.mounted &&
+          scaffold != null &&
+          scaffold.mounted) {
+        messenger.showSnackBar(
           const SnackBar(content: Text('Đã nộp bài thành công.')),
         );
       }
     } catch (e) {
+      if (e is ApiError &&
+          (e.status == 409 || e.code == 'INVALID_STATE_TRANSITION')) {
+        ref.invalidate(studentAssignmentsProvider);
+      }
       if (mounted) {
         setState(() => _error = apiErrorMessage(e));
       }
@@ -195,57 +252,73 @@ class _SubmitAssignmentSheetState
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        20 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Nộp bài: ${widget.assignment.title}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _controller,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Nội dung bài làm',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Vui lòng nhập nội dung bài làm';
-                }
-                return null;
-              },
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
+    final isEditing = widget.assignment.submission != null;
+    final overdue = widget.assignment.dueAt != null &&
+        widget.assignment.dueAt!.isBefore(DateTime.now().toUtc());
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                '${isEditing ? 'Sửa bài' : 'Nộp bài'}: ${widget.assignment.title}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _controller,
+                maxLines: 5,
+                maxLength: _maxAnswerLength,
+                decoration: const InputDecoration(
+                  labelText: 'Nội dung bài làm',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Vui lòng nhập nội dung bài làm';
+                  }
+                  return null;
+                },
+              ),
+              if (overdue) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Đã quá hạn: bài nộp bây giờ sẽ ghi là nộp muộn.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF92400E),
+                      ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Gửi bài'),
               ),
             ],
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: _submitting
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Gửi bài'),
-            ),
-          ],
+          ),
         ),
       ),
     );

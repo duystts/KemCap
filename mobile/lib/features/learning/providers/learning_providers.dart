@@ -7,47 +7,81 @@ import '../models/proficiency_dto.dart';
 import '../models/progress_dto.dart';
 import '../models/session_report_dto.dart';
 
-String _requireStudentId(Ref ref) {
+String? _watchStudentId(Ref ref) {
   final userId = ref.watch(authProvider.select((s) => s.user?.id));
   if (userId == null || userId.isEmpty) {
-    throw StateError('Chưa đăng nhập.');
+    return null;
   }
   return userId;
 }
 
+Duration? _noRetry(int retryCount, Object error) => null;
+
 final activeLearningPathProvider =
-    FutureProvider.autoDispose<LearningPathDto?>((ref) {
-  final studentId = _requireStudentId(ref);
-  return ref.watch(learningRepositoryProvider).fetchLearningPath(studentId);
-});
+    FutureProvider.autoDispose<LearningPathDto?>(
+  (ref) async {
+    final studentId = _watchStudentId(ref);
+    if (studentId == null) return null;
+    return ref.watch(learningRepositoryProvider).fetchLearningPath(studentId);
+  },
+  retry: _noRetry,
+);
 
 final archivedLearningPathsProvider =
-    FutureProvider.autoDispose<List<LearningPathDto>>((ref) {
-  final studentId = _requireStudentId(ref);
-  return ref.watch(learningRepositoryProvider).fetchArchivedPaths(studentId);
-});
+    FutureProvider.autoDispose<List<LearningPathDto>>(
+  (ref) async {
+    final studentId = _watchStudentId(ref);
+    if (studentId == null) return const [];
+    return ref.watch(learningRepositoryProvider).fetchArchivedPaths(studentId);
+  },
+  retry: _noRetry,
+);
 
-final studentProgressProvider =
-    FutureProvider.autoDispose<ProgressDto>((ref) {
-  final studentId = _requireStudentId(ref);
-  return ref.watch(learningRepositoryProvider).fetchProgress(studentId);
-});
+final studentProgressProvider = FutureProvider.autoDispose<ProgressDto>(
+  (ref) async {
+    final studentId = _watchStudentId(ref);
+    if (studentId == null) {
+      return const ProgressDto(
+        skillSeries: [],
+        recentReports: [],
+        testResults: [],
+      );
+    }
+    return ref.watch(learningRepositoryProvider).fetchProgress(studentId);
+  },
+  retry: _noRetry,
+);
 
-final studentProficiencyProvider =
-    FutureProvider.autoDispose<ProficiencyDto>((ref) {
-  final studentId = _requireStudentId(ref);
-  return ref.watch(learningRepositoryProvider).fetchProficiency(studentId);
-});
+final studentProficiencyProvider = FutureProvider.autoDispose<ProficiencyDto>(
+  (ref) async {
+    final studentId = _watchStudentId(ref);
+    if (studentId == null) {
+      return const ProficiencyDto(
+        history: [],
+        needsConsulting: false,
+      );
+    }
+    return ref.watch(learningRepositoryProvider).fetchProficiency(studentId);
+  },
+  retry: _noRetry,
+);
 
 final studentAssignmentsProvider =
-    FutureProvider.autoDispose<List<AssignmentDto>>((ref) {
-  final studentId = _requireStudentId(ref);
-  return ref
-      .watch(learningRepositoryProvider)
-      .fetchAssignments(studentId: studentId);
-});
+    FutureProvider.autoDispose<List<AssignmentDto>>(
+  (ref) async {
+    final studentId = _watchStudentId(ref);
+    if (studentId == null) return const [];
+    return ref
+        .watch(learningRepositoryProvider)
+        .fetchAssignments(studentId: studentId);
+  },
+  retry: _noRetry,
+);
 
 final sessionReportProvider =
-    FutureProvider.autoDispose.family<SessionReportDto, String>((ref, id) {
-  return ref.watch(learningRepositoryProvider).fetchSessionReport(id);
-});
+    FutureProvider.autoDispose.family<SessionReportDto, String>(
+  (ref, id) {
+    return ref.watch(learningRepositoryProvider).fetchSessionReport(id);
+  },
+  retry: _noRetry,
+);
