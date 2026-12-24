@@ -44,6 +44,7 @@ class _FakeSchedulingRepository extends SchedulingRepository {
   Future<List<SessionDto>> Function({
     String? studentId,
     SessionStatus? status,
+    DateTime? from,
     int? page,
     int? size,
   })? sessionsHandler;
@@ -121,6 +122,7 @@ class _FakeSchedulingRepository extends SchedulingRepository {
       return sessionsHandler!(
         studentId: studentId,
         status: status,
+        from: from,
         page: page,
         size: size,
       );
@@ -395,7 +397,7 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [
+        sessionsHandler: ({studentId, status, from, page, size}) async => [
           upcomingLate,
           upcomingSoon,
           pastBooked,
@@ -462,30 +464,36 @@ void main() {
       expect(find.text('Bạn chưa có gói học nào khả dụng'), findsOneWidget);
     });
 
-    testWidgets('loadMoreSessions tải trang 1, gộp trùng id và ẩn nút khi < 200', (
+    testWidgets('loadMoreSessions tải trang 1 theo thứ tự startsAt ASC của BE, gộp trùng id và ẩn nút khi < 200', (
       tester,
     ) async {
+      // Khớp BE SessionRepository.search (ORDER BY startsAt ASC): trang 0 chứa 200 buổi cũ nhất.
       final page0 = List.generate(
         kSchedulePageSize,
         (i) => _session(
           id: 'ses-p0-$i',
-          startsAt: _fixedNow.subtract(Duration(hours: 2 + i)),
-          endsAt: _fixedNow.subtract(Duration(hours: 1 + i)),
+          startsAt: _fixedNow
+              .subtract(const Duration(days: 300))
+              .add(Duration(hours: i)),
+          endsAt: _fixedNow
+              .subtract(const Duration(days: 300))
+              .add(Duration(hours: i + 1)),
           status: SessionStatus.completed,
         ),
       );
       final pagesRequested = <int?>[];
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async {
+        sessionsHandler: ({studentId, status, from, page, size}) async {
+          if (status == SessionStatus.booked && from != null) return const [];
           pagesRequested.add(page);
           if (page == 0) return page0;
           return [
             page0.last,
             _session(
-              id: 'ses-p1-extra',
-              startsAt: _fixedNow.subtract(const Duration(days: 30)),
-              endsAt: _fixedNow.subtract(const Duration(days: 30)).add(
+              id: 'ses-p1-newer',
+              startsAt: _fixedNow.subtract(const Duration(days: 1)),
+              endsAt: _fixedNow.subtract(const Duration(days: 1)).add(
                 const Duration(hours: 1),
               ),
               status: SessionStatus.completed,
@@ -595,7 +603,7 @@ void main() {
       final sessions = <SessionDto>[];
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async =>
+        sessionsHandler: ({studentId, status, from, page, size}) async =>
             List.of(sessions),
         slotsHandler: ({required enrollmentId, from, to}) async => [
           _slot(slotStart),
@@ -732,7 +740,7 @@ void main() {
       );
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [upcoming],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [upcoming],
         cancelPreviewHandler: (_) async => CancelPreviewDto(
           willConsume: true,
           cutoffAt: upcoming.startsAt.subtract(const Duration(hours: 12)),
@@ -773,7 +781,7 @@ void main() {
       );
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [upcoming],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [upcoming],
         cancelPreviewHandler: (_) async => CancelPreviewDto(
           willConsume: false,
           cutoffAt: upcoming.startsAt.subtract(const Duration(hours: 12)),
@@ -808,7 +816,7 @@ void main() {
       var shouldFail = true;
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [upcoming],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [upcoming],
         cancelPreviewHandler: (_) async {
           if (shouldFail) {
             throw const ApiError(
@@ -869,7 +877,7 @@ void main() {
       final stateSessions = [s1, s2];
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async =>
+        sessionsHandler: ({studentId, status, from, page, size}) async =>
             List.of(stateSessions),
         cancelHandler: ({required sessionId, reason}) async {
           final idx = stateSessions.indexWhere((s) => s.id == sessionId);
@@ -936,7 +944,7 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [upcoming],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [upcoming],
         slotsHandler: ({required enrollmentId, from, to}) async => [
           _slot(slotStart),
         ],
@@ -1047,7 +1055,7 @@ void main() {
       SessionDto? joined;
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [
+        sessionsHandler: ({studentId, status, from, page, size}) async => [
           pastBooked,
           futureBooked,
         ],
@@ -1120,7 +1128,7 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [
+        sessionsHandler: ({studentId, status, from, page, size}) async => [
           unrated,
           alreadyRated,
           expired,
@@ -1227,8 +1235,18 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (studentId) async => [_enrollment(studentId: studentId!)],
-        sessionsHandler: ({studentId, status, page, size}) async {
+        sessionsHandler: ({studentId, status, from, page, size}) async {
           if (studentId == 'stu-1') {
+            if (status == SessionStatus.booked && from != null) {
+              return [
+                _session(
+                  id: 'ses-user-a',
+                  studentId: 'stu-1',
+                  startsAt: _fixedNow.add(const Duration(days: 1)),
+                  endsAt: _fixedNow.add(const Duration(days: 1, hours: 1)),
+                ),
+              ];
+            }
             stu1Calls++;
             if (stu1Calls >= 2) return staleRefresh.future;
             return [
@@ -1353,7 +1371,7 @@ void main() {
           }
           return retryCompleter.future;
         },
-        sessionsHandler: ({studentId, status, page, size}) async => [existing],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [existing],
         slotsHandler: ({required enrollmentId, from, to}) async => [
           _slot(slotStart),
         ],
@@ -1442,7 +1460,7 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [existing],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [existing],
         slotsHandler: ({required enrollmentId, from, to}) async => [
           _slot(slotStart),
         ],
@@ -1663,7 +1681,7 @@ void main() {
         enrollmentsHandler: (studentId) async => [
           _enrollment(studentId: studentId!),
         ],
-        sessionsHandler: ({studentId, status, page, size}) async =>
+        sessionsHandler: ({studentId, status, from, page, size}) async =>
             studentId == 'stu-1' ? [sessionA] : const [],
       );
 
@@ -1702,7 +1720,8 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async {
+        sessionsHandler: ({studentId, status, from, page, size}) async {
+          if (status == SessionStatus.booked && from != null) return const [];
           if (page == 1) return stalePage1.future;
           if (!freshVersionLoaded) return page0;
           return [
@@ -1749,23 +1768,20 @@ void main() {
     ) async {
       final staleRefresh = Completer<List<SessionDto>>();
       final slotStart = DateTime.utc(2026, 12, 21, 12);
-      var sessionsCallCount = 0;
+      var phase = 0;
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async {
-          sessionsCallCount++;
-          if (sessionsCallCount == 2) return staleRefresh.future;
-          if (sessionsCallCount >= 3) {
-            return [
-              _session(
-                id: 'ses-after-book',
-                startsAt: slotStart,
-                endsAt: slotStart.add(const Duration(hours: 1)),
-              ),
-            ];
-          }
-          return const [];
+        sessionsHandler: ({studentId, status, from, page, size}) async {
+          if (phase == 0) return const [];
+          if (phase == 1) return staleRefresh.future;
+          return [
+            _session(
+              id: 'ses-after-book',
+              startsAt: slotStart,
+              endsAt: slotStart.add(const Duration(hours: 1)),
+            ),
+          ];
         },
         bookHandler: ({required enrollmentId, required startsAt}) async =>
             _session(
@@ -1779,9 +1795,11 @@ void main() {
       final ctx = await _pumpScheduleTab(tester, repo: repo);
       final notifier = ctx.container.read(studentScheduleProvider.notifier);
 
+      phase = 1;
       final pendingStale = notifier.refresh();
       await tester.pump();
 
+      phase = 2;
       await notifier.bookSession(enrollmentId: 'enr-1', startsAt: slotStart);
       staleRefresh.complete(const []);
       await pendingStale;
@@ -1845,7 +1863,8 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async {
+        sessionsHandler: ({studentId, status, from, page, size}) async {
+          if (status == SessionStatus.booked && from != null) return const [];
           if (page == 0) return page0;
           if (failPage1) {
             throw const ApiError(
@@ -1909,7 +1928,7 @@ void main() {
       );
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [
+        sessionsHandler: ({studentId, status, from, page, size}) async => [
           openSession,
         ],
       );
@@ -1947,7 +1966,7 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [
+        sessionsHandler: ({studentId, status, from, page, size}) async => [
           upcoming,
           completed,
         ],
@@ -2046,7 +2065,7 @@ void main() {
       final slotStart = DateTime.utc(2026, 12, 20, 12);
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [upcoming],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [upcoming],
         slotsHandler: ({required enrollmentId, from, to}) async => [
           _slot(slotStart),
         ],
@@ -2126,7 +2145,7 @@ void main() {
       );
       final repo = _FakeSchedulingRepository(
         enrollmentsHandler: (_) async => [_enrollment()],
-        sessionsHandler: ({studentId, status, page, size}) async => [upcoming],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [upcoming],
         slotsHandler: ({required enrollmentId, from, to}) async => [
           _slot(slotStart),
         ],
@@ -2145,17 +2164,22 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(
-                size: Size(360, 800),
-                textScaler: TextScaler.linear(2.0),
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2.0),
               ),
-              child: StudentScheduleTab(initialTabIndex: 1),
+              child: child!,
             ),
+            home: const StudentScheduleTab(initialTabIndex: 1),
           ),
         ),
       );
@@ -2171,6 +2195,285 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('session_card_ses-a11y')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('>= 200 buổi cũ (startsAt ASC) vẫn hiện Sắp tới, giữ buổi vừa đặt sau reload và SlotPicker đủ ngày +30', (
+      tester,
+    ) async {
+      final page0 = List.generate(
+        kSchedulePageSize,
+        (i) => _session(
+          id: 'ses-old-$i',
+          startsAt: _fixedNow
+              .subtract(const Duration(days: 400))
+              .add(Duration(hours: i)),
+          endsAt: _fixedNow
+              .subtract(const Duration(days: 400))
+              .add(Duration(hours: i + 1)),
+          status: SessionStatus.completed,
+        ),
+      );
+      final futureBooked = _session(
+        id: 'ses-future-safe',
+        startsAt: _fixedNow.add(const Duration(days: 3)),
+        endsAt: _fixedNow.add(const Duration(days: 3, hours: 1)),
+      );
+      final newSlotStart = DateTime.utc(2026, 12, 22, 12);
+      final upcomingList = [futureBooked];
+
+      final repo = _FakeSchedulingRepository(
+        enrollmentsHandler: (_) async => [_enrollment()],
+        sessionsHandler: ({studentId, status, from, page, size}) async {
+          if (status == SessionStatus.booked && from != null) {
+            return List.of(upcomingList);
+          }
+          return page0;
+        },
+        slotsHandler: ({required enrollmentId, from, to}) async => [
+          _slot(newSlotStart),
+        ],
+        bookHandler: ({required enrollmentId, required startsAt}) async {
+          final created = _session(
+            id: 'ses-booked-201',
+            enrollmentId: enrollmentId,
+            startsAt: startsAt,
+            endsAt: startsAt.add(const Duration(hours: 1)),
+          );
+          upcomingList.add(created);
+          return created;
+        },
+      );
+
+      await _pumpScheduleTab(tester, repo: repo);
+      expect(
+        find.byKey(const ValueKey('session_card_ses-future-safe')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('schedule_segment_book')));
+      await tester.pumpAndSettle();
+
+      final today = DateTimeUtils.todayDateString(
+        now: _fixedNow,
+        timeZone: 'Asia/Ho_Chi_Minh',
+      );
+      final day30 = DateTimeUtils.addDays(today, 30);
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('slot_day_$day30')),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('slot_day_strip')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.byKey(ValueKey('slot_day_$day30')), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(ValueKey('slot_item_${newSlotStart.toIso8601String()}')),
+      );
+      await tester.tap(
+        find.byKey(ValueKey('slot_item_${newSlotStart.toIso8601String()}')),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('confirm_booking_button')),
+      );
+      await tester.tap(find.byKey(const ValueKey('confirm_booking_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('session_card_ses-booked-201')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('kéo RefreshIndicator ở tab Đặt lịch tải lại slots và ẩn slot cũ khi gói đã chọn bị loại sau refresh', (
+      tester,
+    ) async {
+      final slotStart = DateTime.utc(2026, 12, 21, 12);
+      var dropFirstEnrollment = false;
+
+      final repo = _FakeSchedulingRepository(
+        enrollmentsHandler: (_) async => dropFirstEnrollment
+            ? [_enrollment(id: 'enr-2', sessionMinutes: 45)]
+            : [
+                _enrollment(id: 'enr-1', sessionMinutes: 60),
+                _enrollment(id: 'enr-2', sessionMinutes: 45),
+              ],
+        slotsHandler: ({required enrollmentId, from, to}) async => [
+          _slot(slotStart),
+        ],
+      );
+
+      final ctx = await _pumpScheduleTab(
+        tester,
+        repo: repo,
+        initialTabIndex: 1,
+      );
+      await tester.tap(
+        find.byKey(ValueKey('slot_item_${slotStart.toIso8601String()}')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('booking_confirmation_bar')),
+        findsOneWidget,
+      );
+
+      final slotsBeforeRefresh = repo.fetchSlotsCalls;
+      await tester.fling(
+        find.byType(ListView).first,
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(repo.fetchSlotsCalls, greaterThan(slotsBeforeRefresh));
+
+      // Gói enr-1 biến mất sau refresh -> không được giữ slot cũ để đặt nhầm sang enr-2
+      dropFirstEnrollment = true;
+      await ctx.container.read(studentScheduleProvider.notifier).refresh();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('booking_confirmation_bar')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('loadMoreSessions reset isLoadingMore khi mutation lỗi reload, coalesce sau bookSession và không rethrow lỗi superseded', (
+      tester,
+    ) async {
+      final page0 = List.generate(
+        kSchedulePageSize,
+        (i) => _session(
+          id: 'ses-sr-$i',
+          startsAt: _fixedNow
+              .subtract(const Duration(days: 300))
+              .add(Duration(hours: i)),
+          endsAt: _fixedNow
+              .subtract(const Duration(days: 300))
+              .add(Duration(hours: i + 1)),
+          status: SessionStatus.completed,
+        ),
+      );
+      final lm1Completer = Completer<List<SessionDto>>();
+      final reloadCompleter = Completer<List<SessionDto>>();
+      var failLoad = false;
+      var holdReload = false;
+      var page1Calls = 0;
+
+      final repo = _FakeSchedulingRepository(
+        enrollmentsHandler: (_) async => [_enrollment()],
+        sessionsHandler: ({studentId, status, from, page, size}) async {
+          if (failLoad) {
+            throw const ApiError(
+              status: 503,
+              code: 'NETWORK_ERROR',
+              message: '',
+              isNetworkError: true,
+            );
+          }
+          if (status == SessionStatus.booked && from != null) return const [];
+          if (page == 0) {
+            if (holdReload) return reloadCompleter.future;
+            return page0;
+          }
+          page1Calls++;
+          if (page1Calls == 1) return lm1Completer.future;
+          return const [];
+        },
+        bookHandler: ({required enrollmentId, required startsAt}) async =>
+            _session(
+              id: 'ses-sr-booked',
+              enrollmentId: enrollmentId,
+              startsAt: startsAt,
+              endsAt: startsAt.add(const Duration(hours: 1)),
+            ),
+      );
+
+      final ctx = await _pumpScheduleTab(tester, repo: repo);
+      final notifier = ctx.container.read(studentScheduleProvider.notifier);
+
+      final lm1 = notifier.loadMoreSessions();
+      await tester.pump();
+      expect(
+        ctx.container.read(studentScheduleProvider).requireValue.isLoadingMore,
+        isTrue,
+      );
+
+      failLoad = true;
+      await notifier.bookSession(
+        enrollmentId: 'enr-1',
+        startsAt: _fixedNow.add(const Duration(days: 2)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        ctx.container.read(studentScheduleProvider).requireValue.isLoadingMore,
+        isFalse,
+      );
+
+      // lỗi từ lm1 bị supersede -> không rethrow
+      lm1Completer.completeError(
+        const ApiError(
+          status: 500,
+          code: 'NETWORK_ERROR',
+          message: '',
+          isNetworkError: true,
+        ),
+      );
+      await lm1;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // _reloadAfterMutation đang treo -> loadMoreSessions coalesce vào _refreshInFlight
+      failLoad = false;
+      holdReload = true;
+      final bookFuture = notifier.bookSession(
+        enrollmentId: 'enr-1',
+        startsAt: _fixedNow.add(const Duration(days: 3)),
+      );
+      await tester.pump();
+      final lm2 = notifier.loadMoreSessions();
+      await tester.pump();
+      expect(page1Calls, 1);
+
+      reloadCompleter.complete(page0);
+      await Future.wait([bookFuture, lm2]);
+      await tester.pumpAndSettle();
+      expect(
+        ctx.container.read(studentScheduleProvider).requireValue.loadedPages,
+        1,
+      );
+    });
+
+    testWidgets('biên đóng phòng học exact now == endsAt + 15m đóng phòng khớp JoinService', (
+      tester,
+    ) async {
+      final exactClose = _session(
+        id: 'ses-exact-close',
+        startsAt: _fixedNow.subtract(const Duration(minutes: 75)),
+        endsAt: _fixedNow.subtract(const Duration(minutes: 15)),
+      );
+      final repo = _FakeSchedulingRepository(
+        enrollmentsHandler: (_) async => [_enrollment()],
+        sessionsHandler: ({studentId, status, from, page, size}) async => [
+          exactClose,
+        ],
+      );
+
+      await _pumpScheduleTab(tester, repo: repo, onJoinTap: (_) {});
+      await tester.tap(find.byKey(const ValueKey('filter_history')));
+      await tester.pumpAndSettle();
+      // Đảm bảo session status BOOKED (đã hết giờ) vẫn không mở nút vào lớp
+      final data = await repo.fetchSessions();
+      expect(data.single.id, 'ses-exact-close');
+      await tester.tap(
+        find.byKey(const ValueKey('session_card_ses-exact-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Phòng học đã đóng'), findsOneWidget);
+      final btn = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('join_room_button')),
+      );
+      expect(btn.onPressed, isNull);
     });
   });
 }

@@ -383,12 +383,11 @@ class _SessionDetailSheetState extends ConsumerState<SessionDetailSheet> {
     final theme = Theme.of(context);
     final startsAt = session.startsAt.toUtc();
     final endsAt = session.endsAt.toUtc();
+    final opensAt = startsAt.subtract(SessionDetailSheet.roomOpenBefore);
+    final closesAt = endsAt.add(SessionDetailSheet.roomCloseAfter);
     final isRoomOpen =
-        !nowUtc.isBefore(startsAt.subtract(SessionDetailSheet.roomOpenBefore)) &&
-        !nowUtc.isAfter(endsAt.add(SessionDetailSheet.roomCloseAfter));
-    final isRoomClosed = nowUtc.isAfter(
-      endsAt.add(SessionDetailSheet.roomCloseAfter),
-    );
+        !nowUtc.isBefore(opensAt) && nowUtc.isBefore(closesAt);
+    final isRoomClosed = !nowUtc.isBefore(closesAt);
     final canJoin = isRoomOpen && widget.onJoinTap != null;
 
     final description = canJoin

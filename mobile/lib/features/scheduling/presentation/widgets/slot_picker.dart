@@ -78,8 +78,9 @@ class _SlotPickerState extends ConsumerState<SlotPicker> {
       timeZone: widget.timeZone,
     );
 
+    // Bao gồm cả ngày +30 để khớp giới hạn booking-horizon-days = 30 trên backend.
     final dates = [
-      for (var i = 0; i < SlotPicker.horizonDays; i++)
+      for (var i = 0; i <= SlotPicker.horizonDays; i++)
         DateTimeUtils.addDays(today, i),
     ];
 
@@ -419,13 +420,15 @@ class _SlotTile extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                         ],
-                        Text(
-                          '$startLabel - $endLabel',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: selected
-                                ? theme.colorScheme.onPrimaryContainer
-                                : theme.colorScheme.onSurface,
+                        Flexible(
+                          child: Text(
+                            '$startLabel - $endLabel',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: selected
+                                  ? theme.colorScheme.onPrimaryContainer
+                                  : theme.colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ],

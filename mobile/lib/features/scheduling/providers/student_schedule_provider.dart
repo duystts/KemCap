@@ -128,12 +128,18 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
   // Tách riêng với _generation để refresh/mutation cũ không ghi đè dữ liệu mới hoặc làm nhảy trang.
   int _dataEpoch = 0;
 
+  void _bumpDataEpoch({bool clearRefresh = false}) {
+    _dataEpoch++;
+    _loadMoreInFlight = null;
+    if (clearRefresh) {
+      _refreshInFlight = null;
+    }
+  }
+
   @override
   Future<StudentScheduleData> build() {
     _generation++;
-    _dataEpoch++;
-    _refreshInFlight = null;
-    _loadMoreInFlight = null;
+    _bumpDataEpoch(clearRefresh: true);
 
     final userId = ref.watch(authProvider.select((s) => s.user?.id));
     final repo = ref.watch(schedulingRepositoryProvider);
@@ -160,6 +166,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
   }) async {
     final now = clock().toUtc();
 
+    // Tải riêng buổi BOOKED tương lai vì BE sort startsAt ASC (dễ bị đẩy sang trang sau khi >= 200 buổi cũ).
     // Giữ nguyên ApiError đầu tiên thay vì bị bọc trong ParallelWaitError.
     final results = await Future.wait<dynamic>([
       repo.fetchEnrollments(
@@ -172,16 +179,24 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
         size: kSchedulePageSize,
       ),
       repo.fetchMyFeedback(),
+      repo.fetchSessions(
+        studentId: studentId,
+        status: SessionStatus.booked,
+        from: now,
+        page: 0,
+        size: kSchedulePageSize,
+      ),
     ]);
 
     final enrollments = results[0] as List<EnrollmentDto>;
     final fetchedSessions = results[1] as List<SessionDto>;
     final mine = results[2] as List<SessionFeedbackDto>;
+    final upcomingBooked = results[3] as List<SessionDto>;
 
     final activeEnrollments = enrollments
         .where((e) => e.isActive)
         .toList(growable: false);
-    final deduped = _dedupeSessions(fetchedSessions);
+    final deduped = _dedupeSessions([...upcomingBooked, ...fetchedSessions]);
     final split = _splitSessions(deduped, now);
     final feedbackMap = <String, SessionFeedbackDto>{
       for (final feedback in mine) feedback.sessionId: feedback,
@@ -216,7 +231,8 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
 
   Future<void> _runRefresh() {
     final generation = _generation;
-    final epoch = ++_dataEpoch;
+    _bumpDataEpoch();
+    final epoch = _dataEpoch;
     final future = () async {
       final userId = ref.read(authProvider).user?.id;
       if (userId == null || userId.isEmpty) {
@@ -234,6 +250,13 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
       if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
         return;
       }
+      if (next.hasError && state.hasValue) {
+        final existing = state.asData?.value;
+        if (existing != null && existing.isLoadingMore) {
+          state = AsyncData(existing.copyWith(isLoadingMore: false));
+        }
+        return;
+      }
       state = next;
     }();
     _refreshInFlight = future;
@@ -245,6 +268,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
   }
 
   Future<void> loadMoreSessions() async {
+    if (_refreshInFlight != null) return _refreshInFlight!;
     if (_loadMoreInFlight != null) return _loadMoreInFlight!;
     final userId = ref.read(authProvider).user?.id;
     final current = state.asData?.value;
@@ -287,11 +311,12 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
           ),
         );
       } catch (_) {
-        if (ref.mounted && generation == _generation && epoch == _dataEpoch) {
-          final latest = state.asData?.value;
-          if (latest != null) {
-            state = AsyncData(latest.copyWith(isLoadingMore: false));
-          }
+        if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
+          return;
+        }
+        final latest = state.asData?.value;
+        if (latest != null) {
+          state = AsyncData(latest.copyWith(isLoadingMore: false));
         }
         rethrow;
       }
@@ -319,7 +344,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
     );
     if (!ref.mounted || generation != _generation) return created;
 
-    _dataEpoch++;
+    _bumpDataEpoch(clearRefresh: true);
     final current = state.asData?.value;
     if (current != null) {
       final merged = _dedupeSessions([...current.allSessions, created]);
@@ -343,6 +368,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
           allSessions: List<SessionDto>.unmodifiable(merged),
           upcomingSessions: split.upcoming,
           historySessions: split.history,
+          isLoadingMore: false,
         ),
       );
     }
@@ -363,7 +389,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
     final updated = await repo.cancelSession(sessionId, reason: reason);
     if (!ref.mounted || generation != _generation) return updated;
 
-    _dataEpoch++;
+    _bumpDataEpoch(clearRefresh: true);
     final current = state.asData?.value;
     if (current != null) {
       final merged = _dedupeSessions([
@@ -400,6 +426,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
           allSessions: List<SessionDto>.unmodifiable(merged),
           upcomingSessions: split.upcoming,
           historySessions: split.history,
+          isLoadingMore: false,
         ),
       );
     }
@@ -423,7 +450,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
     );
     if (!ref.mounted || generation != _generation) return next;
 
-    _dataEpoch++;
+    _bumpDataEpoch(clearRefresh: true);
     final current = state.asData?.value;
     if (current != null) {
       final merged = _dedupeSessions([
@@ -439,6 +466,7 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
           allSessions: List<SessionDto>.unmodifiable(merged),
           upcomingSessions: split.upcoming,
           historySessions: split.history,
+          isLoadingMore: false,
         ),
       );
     }
@@ -485,21 +513,30 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
     }
   }
 
-  Future<void> _reloadAfterMutation(int generation) async {
-    final epoch = ++_dataEpoch;
-    try {
-      final userId = ref.read(authProvider).user?.id;
-      if (userId == null || userId.isEmpty) return;
-      final repo = ref.read(schedulingRepositoryProvider);
-      final clock = ref.read(schedulingClockProvider);
-      final fresh = await _load(repo: repo, clock: clock, studentId: userId);
-      if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
-        return;
+  Future<void> _reloadAfterMutation(int generation) {
+    _bumpDataEpoch(clearRefresh: true);
+    final epoch = _dataEpoch;
+    final future = () async {
+      try {
+        final userId = ref.read(authProvider).user?.id;
+        if (userId == null || userId.isEmpty) return;
+        final repo = ref.read(schedulingRepositoryProvider);
+        final clock = ref.read(schedulingClockProvider);
+        final fresh = await _load(repo: repo, clock: clock, studentId: userId);
+        if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
+          return;
+        }
+        state = AsyncData(fresh);
+      } catch (_) {
+        // Giữ cập nhật lạc quan sau khi ghi thành công để không báo lỗi giả.
       }
-      state = AsyncData(fresh);
-    } catch (_) {
-      // Giữ cập nhật lạc quan sau khi ghi thành công để không báo lỗi giả.
-    }
+    }();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
   }
 
   Future<void> _syncAfterExistingFeedback(

@@ -31,6 +31,7 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
   bool _showHistory = false;
   String? _selectedEnrollmentId;
   SlotDto? _selectedSlot;
+  String? _selectedSlotEnrollmentId;
   int _bookingSlotsToken = 0;
   bool _isBooking = false;
   int _authEpoch = 0;
@@ -108,6 +109,7 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
         setState(() {
           if (_selectedSlot == slot) {
             _selectedSlot = null;
+            _selectedSlotEnrollmentId = null;
           }
           _bookingSlotsToken++;
           _activeSection = 0;
@@ -122,6 +124,7 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
           setState(() {
             if (_selectedSlot == slot) {
               _selectedSlot = null;
+              _selectedSlotEnrollmentId = null;
             }
             _bookingSlotsToken++;
           });
@@ -130,6 +133,7 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
           setState(() {
             if (_selectedSlot == slot) {
               _selectedSlot = null;
+              _selectedSlotEnrollmentId = null;
             }
           });
           unawaited(ref.read(studentScheduleProvider.notifier).refresh());
@@ -156,6 +160,7 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
           setState(() {
             _selectedEnrollmentId = null;
             _selectedSlot = null;
+            _selectedSlotEnrollmentId = null;
             _bookingSlotsToken = 0;
             _showHistory = false;
             _isBooking = false;
@@ -196,33 +201,34 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment<int>(
-                      value: 0,
-                      label: Text(
-                        'Lịch của tôi',
-                        key: ValueKey('schedule_segment_sessions'),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      key: const ValueKey('schedule_segment_sessions'),
+                      avatar: const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 18,
                       ),
-                      icon: Icon(Icons.calendar_today_outlined),
+                      label: const Text('Lịch của tôi'),
+                      selected: _activeSection == 0,
+                      onSelected: _isBooking
+                          ? null
+                          : (_) => setState(() => _activeSection = 0),
                     ),
-                    ButtonSegment<int>(
-                      value: 1,
-                      label: Text(
-                        'Đặt lịch',
-                        key: ValueKey('schedule_segment_book'),
-                      ),
-                      icon: Icon(Icons.add_circle_outline),
+                    ChoiceChip(
+                      key: const ValueKey('schedule_segment_book'),
+                      avatar: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Đặt lịch'),
+                      selected: _activeSection == 1,
+                      onSelected: _isBooking
+                          ? null
+                          : (_) => setState(() => _activeSection = 1),
                     ),
                   ],
-                  selected: {_activeSection},
-                  onSelectionChanged: _isBooking
-                      ? null
-                      : (selection) {
-                          setState(() => _activeSection = selection.first);
-                        },
                 ),
               ),
             ),
@@ -247,7 +253,10 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
     final items = _showHistory ? data.historySessions : data.upcomingSessions;
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(studentScheduleProvider.notifier).refresh(),
+      onRefresh: () {
+        setState(() => _bookingSlotsToken++);
+        return ref.read(studentScheduleProvider.notifier).refresh();
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
@@ -341,7 +350,10 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
     final activeEnrollments = data.activeEnrollments;
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(studentScheduleProvider.notifier).refresh(),
+      onRefresh: () {
+        setState(() => _bookingSlotsToken++);
+        return ref.read(studentScheduleProvider.notifier).refresh();
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
@@ -390,6 +402,10 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
                   (e) => e.id == _selectedEnrollmentId,
                   orElse: () => activeEnrollments.first,
                 );
+                final activeSelectedSlot =
+                    _selectedSlotEnrollmentId == currentEnrollment.id
+                    ? _selectedSlot
+                    : null;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -413,22 +429,28 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
                     SlotPicker(
                       enrollmentId: currentEnrollment.id,
                       timeZone: timeZone,
-                      selectedSlot: _selectedSlot,
+                      selectedSlot: activeSelectedSlot,
                       refreshToken: _bookingSlotsToken,
                       onSelectSlot: (slot) {
                         if (_isBooking) return;
-                        setState(() => _selectedSlot = slot);
+                        setState(() {
+                          _selectedSlot = slot;
+                          _selectedSlotEnrollmentId = currentEnrollment.id;
+                        });
                       },
                     ),
-                    if (_selectedSlot != null) ...[
+                    if (activeSelectedSlot != null) ...[
                       const SizedBox(height: 16),
                       _BookingConfirmationBar(
-                        slot: _selectedSlot!,
+                        slot: activeSelectedSlot,
                         timeZone: timeZone,
                         isBooking: _isBooking,
-                        onClear: () => setState(() => _selectedSlot = null),
+                        onClear: () => setState(() {
+                          _selectedSlot = null;
+                          _selectedSlotEnrollmentId = null;
+                        }),
                         onConfirm: () =>
-                            _handleBook(currentEnrollment, _selectedSlot!),
+                            _handleBook(currentEnrollment, activeSelectedSlot),
                       ),
                     ],
                   ],
@@ -480,6 +502,7 @@ class _StudentScheduleTabState extends ConsumerState<StudentScheduleTab> {
                       setState(() {
                         _selectedEnrollmentId = enrollment.id;
                         _selectedSlot = null;
+                        _selectedSlotEnrollmentId = null;
                       });
                     },
               child: Padding(
