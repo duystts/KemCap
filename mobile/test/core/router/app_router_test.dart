@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemcap_mobile/app.dart';
@@ -5,7 +6,37 @@ import 'package:kemcap_mobile/core/router/app_router.dart';
 import 'package:kemcap_mobile/core/theme/app_theme.dart';
 import 'package:kemcap_mobile/features/auth/models/user_summary.dart';
 import 'package:kemcap_mobile/features/auth/providers/auth_provider.dart';
+import 'package:kemcap_mobile/features/classroom/data/classroom_repository.dart';
+import 'package:kemcap_mobile/features/classroom/models/join_info_dto.dart';
+import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
+import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _StubClassroomRepo extends ClassroomRepository {
+  _StubClassroomRepo() : super(Dio());
+
+  @override
+  Future<JoinInfoDto> joinSession(String sessionId) async => const JoinInfoDto(
+    kind: JoinKind.external,
+    url: 'https://meet.google.com/router-test',
+  );
+}
+
+class _StubSchedulingRepo extends SchedulingRepository {
+  _StubSchedulingRepo() : super(Dio());
+
+  @override
+  Future<SessionDto> fetchSession(String sessionId) async => SessionDto(
+    id: sessionId,
+    enrollmentId: 'en-1',
+    teacherId: 't-1',
+    studentId: 's-1',
+    startsAt: DateTime.parse('2026-12-25T10:00:00Z'),
+    endsAt: DateTime.parse('2026-12-25T11:00:00Z'),
+    status: SessionStatus.booked,
+    version: 1,
+  );
+}
 
 class _FakeAuthNotifier extends AuthNotifier {
   _FakeAuthNotifier(this._initial);
@@ -78,6 +109,7 @@ void main() {
     expect(isProspectAllowedPath('/student/home'), isFalse);
     expect(isProspectAllowedPath('/student/schedule'), isFalse);
     expect(isProspectAllowedPath('/student/learning-path'), isFalse);
+    expect(isProspectAllowedPath('/sessions/ses-1/classroom'), isFalse);
   });
 
   testWidgets('Consent Gate chặn tới /consent và đồng ý xong vào /student/home', (
@@ -233,6 +265,97 @@ void main() {
     expect(
       container.read(appRouterProvider).state.uri.path,
       '/student/profile',
+    );
+  });
+
+  testWidgets('Route /sessions/:id/classroom cho phép Student/Teacher và chặn Prospect', (
+    tester,
+  ) async {
+    final studentContainer = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(
+          () => _FakeAuthNotifier(
+            const AuthState(user: activeStudent, isInitialized: true),
+          ),
+        ),
+        classroomRepositoryProvider.overrideWithValue(_StubClassroomRepo()),
+        schedulingRepositoryProvider.overrideWithValue(_StubSchedulingRepo()),
+      ],
+    );
+    addTearDown(studentContainer.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: studentContainer,
+        child: const KemCapApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    studentContainer.read(appRouterProvider).go('/sessions/ses-1/classroom');
+    await tester.pumpAndSettle();
+    expect(
+      studentContainer.read(appRouterProvider).state.uri.path,
+      '/sessions/ses-1/classroom',
+    );
+    expect(find.byKey(const ValueKey('open_external_room_button')), findsOneWidget);
+
+    final teacherContainer = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(
+          () => _FakeAuthNotifier(
+            const AuthState(user: teacherUser, isInitialized: true),
+          ),
+        ),
+        classroomRepositoryProvider.overrideWithValue(_StubClassroomRepo()),
+        schedulingRepositoryProvider.overrideWithValue(_StubSchedulingRepo()),
+      ],
+    );
+    addTearDown(teacherContainer.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: teacherContainer,
+        child: const KemCapApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    teacherContainer.read(appRouterProvider).go('/sessions/ses-1/classroom');
+    await tester.pumpAndSettle();
+    expect(
+      teacherContainer.read(appRouterProvider).state.uri.path,
+      '/sessions/ses-1/classroom',
+    );
+    expect(find.byKey(const ValueKey('open_external_room_button')), findsOneWidget);
+
+    final prospectContainer = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(
+          () => _FakeAuthNotifier(
+            const AuthState(
+              user: activeStudent,
+              studentStatus: StudentStatus(prospect: true),
+              isInitialized: true,
+            ),
+          ),
+        ),
+        classroomRepositoryProvider.overrideWithValue(_StubClassroomRepo()),
+        schedulingRepositoryProvider.overrideWithValue(_StubSchedulingRepo()),
+      ],
+    );
+    addTearDown(prospectContainer.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: prospectContainer,
+        child: const KemCapApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    prospectContainer.read(appRouterProvider).go('/sessions/ses-1/classroom');
+    await tester.pumpAndSettle();
+    expect(
+      prospectContainer.read(appRouterProvider).state.uri.path,
+      '/student/welcome',
     );
   });
 }

@@ -12,6 +12,10 @@ class Env {
     'API_BASE_URL',
   );
 
+  static const String _definedWebBaseUrl = String.fromEnvironment(
+    'WEB_BASE_URL',
+  );
+
   static String get apiBaseUrl {
     if (_definedApiBaseUrl.isNotEmpty) {
       return _definedApiBaseUrl;
@@ -22,4 +26,22 @@ class Env {
     }
     return 'http://localhost:8080/api/v1';
   }
+
+  /// URL gốc của Web app để mở phòng học LiveKit nhúng trên trình duyệt.
+  static String get webBaseUrl {
+    if (_definedWebBaseUrl.isNotEmpty) {
+      return _definedWebBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    final normalizedApi = apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    if (normalizedApi.endsWith('/api/v1')) {
+      return normalizedApi.substring(
+        0,
+        normalizedApi.length - '/api/v1'.length,
+      );
+    }
+    return normalizedApi;
+  }
+
+  static String classroomWebUrl(String sessionId) =>
+      '$webBaseUrl/sessions/$sessionId/classroom';
 }
