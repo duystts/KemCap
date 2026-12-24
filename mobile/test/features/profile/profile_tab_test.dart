@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,21 +20,64 @@ class _FakeAuth extends AuthNotifier {
   AuthState build() => AuthState(user: user, isInitialized: true);
 
   @override
-  Future<void> reloadMe() async {}
+  Future<void> reloadMe() async {
+    if (reloaded != null) setUser(reloaded!);
+  }
+
+  /// Dữ liệu server trả về ở lần `reloadMe()` kế tiếp.
+  UserSummary? reloaded;
+  int logoutCalls = 0;
+  final Completer<void> pendingLogout = Completer();
+
+  void setUser(UserSummary next) =>
+      state = AuthState(user: next, isInitialized: true);
+
+  @override
+  Future<void> logout() {
+    logoutCalls++;
+    return pendingLogout.future;
+  }
 }
 
 class _FakeProfileRepo extends ProfileRepository {
   _FakeProfileRepo({this.teacherProfileFails = false}) : super(Dio());
 
-  final bool teacherProfileFails;
+  bool teacherProfileFails;
+  int teacherCalls = 0;
+  int updateProfileCalls = 0;
+  Completer<void>? pendingUpdateMe;
+  TeacherProfileDto profile = TeacherProfileDto(
+    userId: 'u1',
+    specialties: ['IELTS'],
+  );
   String? updatedPhone;
 
   @override
-  Future<void> updateMe(UpdateMeRequest req) async =>
-      updatedPhone = req.toJson()['phone'] as String?;
+  Future<void> updateMe(UpdateMeRequest req) async {
+    updatedPhone = req.toJson()['phone'] as String?;
+    await pendingUpdateMe?.future;
+  }
 
   @override
-  Future<AssignedTeacherDto?> fetchMyTeacher() async => null;
+  Future<TeacherProfileDto> updateTeacherProfile(
+    String teacherId,
+    UpdateTeacherProfileRequest req,
+  ) async {
+    updateProfileCalls++;
+    return profile;
+  }
+
+  @override
+  Future<TeacherProfileDto> updateMeetingUrl(
+    String teacherId,
+    String? meetingUrl,
+  ) async => profile;
+
+  @override
+  Future<AssignedTeacherDto?> fetchMyTeacher() async {
+    teacherCalls++;
+    return null;
+  }
 
   @override
   Future<List<EnrollmentDto>> fetchMyEnrollments(String studentId) async =>
@@ -77,7 +122,7 @@ class _FakeProfileRepo extends ProfileRepository {
     if (teacherProfileFails) {
       throw DioException(requestOptions: RequestOptions(path: '/teachers'));
     }
-    return TeacherProfileDto(userId: teacherId, specialties: const ['IELTS']);
+    return profile;
   }
 }
 
@@ -177,5 +222,143 @@ void main() {
     expect(find.text('Thử lại'), findsOneWidget);
     expect(find.text('Lưu hồ sơ'), findsNothing);
     expect(find.text('Lưu link'), findsNothing);
+  });
+
+  _FakeAuth authOf(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(ProfileTab)))
+              .read(authProvider.notifier)
+          as _FakeAuth;
+
+  UserSummary user(String id, {String name = 'Người dùng', String? phone}) =>
+      UserSummary(
+        id: id,
+        email: 'u@kemcap.test',
+        fullName: name,
+        phone: phone,
+        role: UserRole.student,
+        timezone: 'Asia/Ho_Chi_Minh',
+      );
+
+  final bioField = find.widgetWithText(TextFormField, 'Giới thiệu');
+  final specialtiesField = find.widgetWithText(
+    TextFormField,
+    'Chuyên môn (phân cách bằng dấu phẩy)',
+  );
+  final urlField = find.widgetWithText(
+    TextFormField,
+    'Link phòng học (https://...)',
+  );
+
+  testWidgets('Đổi tài khoản học viên thì tải lại giáo viên phụ trách', (
+    tester,
+  ) async {
+    final repo = await _pumpProfile(tester, UserRole.student);
+    expect(repo.teacherCalls, 1);
+    authOf(tester).setUser(user('u2'));
+    await tester.pumpAndSettle();
+    expect(repo.teacherCalls, 2);
+  });
+
+  testWidgets('Đổi tài khoản khi đang lưu thì không báo kết quả cho user mới', (
+    tester,
+  ) async {
+    final repo = _FakeProfileRepo()..pendingUpdateMe = Completer();
+    await _pumpProfile(tester, UserRole.student, repo: repo);
+    await tester.tap(find.text('Lưu'));
+    await tester.pump();
+    authOf(tester).setUser(user('u2'));
+    await tester.pumpAndSettle();
+    repo.pendingUpdateMe!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Lưu xong điền giá trị server; dữ liệu mới không đè ô sửa dở', (
+    tester,
+  ) async {
+    await _pumpProfile(tester, UserRole.student);
+    final auth = authOf(tester)
+      ..reloaded = user('u1', name: 'Tên mới', phone: '0912345678');
+    await tester.enterText(phoneField, '0912 345 678');
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+    expect(find.text('0912345678'), findsOneWidget);
+    expect(find.text('Tên mới'), findsOneWidget);
+    expect(find.text('Đã lưu thông tin.'), findsOneWidget);
+
+    await tester.enterText(phoneField, '0999');
+    auth.setUser(user('u1', name: 'Tên khác', phone: '0900000000'));
+    await tester.pumpAndSettle();
+    expect(find.text('0999'), findsOneWidget);
+    expect(find.text('Tên khác'), findsOneWidget);
+  });
+
+  testWidgets('Giáo viên: chặn lưu khi vượt giới hạn backend', (tester) async {
+    final repo = await _pumpProfile(tester, UserRole.teacher);
+    Future<void> save() async {
+      await tester.tap(find.text('Lưu hồ sơ'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.enterText(bioField, 'a' * 5001);
+    await tester.enterText(specialtiesField, List.filled(21, 'x').join(','));
+    await save();
+    expect(find.text('Tối đa 5000 ký tự.'), findsOneWidget);
+    expect(find.text('Tối đa 20 chuyên môn.'), findsOneWidget);
+
+    await tester.enterText(specialtiesField, 'x' * 101);
+    await save();
+    expect(find.text('Mỗi chuyên môn tối đa 100 ký tự.'), findsOneWidget);
+    expect(repo.updateProfileCalls, 0);
+
+    await tester.enterText(bioField, 'a' * 5000);
+    await tester.enterText(specialtiesField, List.filled(20, 'x').join(','));
+    await save();
+    expect(repo.updateProfileCalls, 1);
+  });
+
+  testWidgets('Giáo viên: lưu xong tải lại hồ sơ, giữ link đang sửa dở', (
+    tester,
+  ) async {
+    final repo = await _pumpProfile(tester, UserRole.teacher);
+    await tester.enterText(bioField, 'Bio nhập');
+    await tester.enterText(urlField, 'https://dang-sua');
+    repo.profile = TeacherProfileDto(
+      userId: 'u1',
+      bio: 'Bio từ server',
+      specialties: ['IELTS'],
+      meetingUrl: 'https://server',
+    );
+    await tester.tap(find.text('Lưu hồ sơ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bio từ server'), findsOneWidget);
+    expect(find.text('https://dang-sua'), findsOneWidget);
+
+    // Tải lại lỗi thì form vẫn còn.
+    repo.teacherProfileFails = true;
+    await tester.tap(find.text('Lưu link'));
+    await tester.pumpAndSettle();
+    expect(find.text('https://dang-sua'), findsOneWidget);
+    expect(find.text('Lưu hồ sơ'), findsOneWidget);
+  });
+
+  testWidgets('Đăng xuất: khóa nút trong lúc chờ', (tester) async {
+    await _pumpProfile(tester, UserRole.student);
+    final auth = authOf(tester);
+    final button = find.widgetWithText(OutlinedButton, 'Đăng xuất');
+    await tester.tap(button);
+    await tester.tap(button, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Đăng xuất'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(auth.logoutCalls, 1);
+    auth.pendingLogout.complete();
+    await tester.pumpAndSettle();
   });
 }

@@ -11,9 +11,11 @@ import '../../scheduling/models/enrollment_dto.dart';
 import '../data/profile_repository.dart';
 import '../models/profile_models.dart';
 
-final _myTeacherProvider = FutureProvider.autoDispose<AssignedTeacherDto?>(
-  (ref) => ref.watch(profileRepositoryProvider).fetchMyTeacher(),
-);
+/// Khóa theo `studentId` để không giữ giáo viên của tài khoản trước.
+final _myTeacherProvider = FutureProvider.autoDispose
+    .family<AssignedTeacherDto?, String>(
+      (ref, studentId) => ref.watch(profileRepositoryProvider).fetchMyTeacher(),
+    );
 final _myEnrollmentsProvider = FutureProvider.autoDispose
     .family<List<EnrollmentDto>, String>(
       (ref, id) => ref.watch(profileRepositoryProvider).fetchMyEnrollments(id),
@@ -54,7 +56,7 @@ class ProfileTab extends ConsumerWidget {
             _PersonalInfoCard(key: ValueKey(user.id), user: user),
             const _ThemeCard(),
             if (user.role == UserRole.student) ...[
-              const _MyTeacherCard(),
+              _MyTeacherCard(studentId: user.id),
               _EnrollmentsCard(studentId: user.id),
             ],
             if (user.role == UserRole.teacher)
@@ -98,7 +100,8 @@ mixin _Submitting<T extends StatefulWidget> on State<T> {
     void Function(bool busy) setBusy,
     Future<String> Function() work,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final scaffold = Scaffold.maybeOf(context);
     setState(() => setBusy(true));
     String message;
     try {
@@ -108,8 +111,45 @@ mixin _Submitting<T extends StatefulWidget> on State<T> {
     } finally {
       if (mounted) setState(() => setBusy(false));
     }
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    // Form đã đóng (đăng xuất, đổi tài khoản) thì không báo kết quả của phiên cũ.
+    if (mounted &&
+        messenger != null &&
+        messenger.mounted &&
+        scaffold != null &&
+        scaffold.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
+}
+
+/// Cập nhật ô nhập khi server trả giá trị mới, trừ khi người dùng đang sửa dở.
+/// [sent] là nội dung ô ở lần lưu gần nhất.
+void _syncField(
+  TextEditingController controller, {
+  required String oldValue,
+  required String newValue,
+  String? sent,
+}) {
+  final text = controller.text;
+  if (oldValue != newValue && (text == oldValue || text == sent)) {
+    controller.text = newValue;
+  }
+}
+
+/// Giới hạn khớp `TeacherProfileRequest` ở `ProfileController.java`.
+String? _longTextError(String? value) =>
+    (value?.trim().length ?? 0) > 5000 ? 'Tối đa 5000 ký tự.' : null;
+
+List<String> _parseSpecialties(String raw) =>
+    raw.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+String? _specialtiesError(String? value) {
+  final items = _parseSpecialties(value ?? '');
+  if (items.length > 20) return 'Tối đa 20 chuyên môn.';
+  if (items.any((s) => s.length > 100)) {
+    return 'Mỗi chuyên môn tối đa 100 ký tự.';
+  }
+  return null;
 }
 
 Widget _buttonChild(bool busy, String label) => busy
@@ -134,7 +174,26 @@ class _PersonalInfoCardState extends ConsumerState<_PersonalInfoCard>
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.user.fullName);
   late final _phone = TextEditingController(text: widget.user.phone ?? '');
+  String? _sentName;
+  String? _sentPhone;
   bool _busy = false;
+
+  @override
+  void didUpdateWidget(_PersonalInfoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncField(
+      _name,
+      oldValue: oldWidget.user.fullName,
+      newValue: widget.user.fullName,
+      sent: _sentName,
+    );
+    _syncField(
+      _phone,
+      oldValue: oldWidget.user.phone ?? '',
+      newValue: widget.user.phone ?? '',
+      sent: _sentPhone,
+    );
+  }
 
   @override
   void dispose() {
@@ -145,13 +204,15 @@ class _PersonalInfoCardState extends ConsumerState<_PersonalInfoCard>
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    _sentName = _name.text;
+    _sentPhone = _phone.text;
     submit((b) => _busy = b, () async {
       await ref
           .read(profileRepositoryProvider)
           .updateMe(
             UpdateMeRequest(fullName: _name.text.trim(), phone: _phone.text),
           );
-      await ref.read(authProvider.notifier).reloadMe();
+      if (mounted) await ref.read(authProvider.notifier).reloadMe();
       return 'Đã lưu thông tin.';
     });
   }
@@ -243,19 +304,21 @@ const Widget _loading = Center(
 );
 
 class _MyTeacherCard extends ConsumerWidget {
-  const _MyTeacherCard();
+  const _MyTeacherCard({required this.studentId});
+
+  final String studentId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final provider = _myTeacherProvider(studentId);
     return _SectionCard(
       title: 'Giáo viên phụ trách',
       children: [
         ref
-            .watch(_myTeacherProvider)
+            .watch(provider)
             .when(
               loading: () => _loading,
-              error: (e, _) =>
-                  _asyncError(e, () => ref.invalidate(_myTeacherProvider)),
+              error: (e, _) => _asyncError(e, () => ref.invalidate(provider)),
               data: (t) => t == null
                   ? const Text('Chưa có giáo viên phụ trách')
                   : Column(
@@ -394,6 +457,9 @@ class _TeacherProfileCard extends ConsumerWidget {
     return ref
         .watch(provider)
         .when(
+          // Tải lại sau khi lưu bị lỗi thì vẫn giữ form và nội dung đang sửa.
+          skipError: true,
+          skipLoadingOnReload: true,
           loading: () => const _SectionCard(
             title: 'Hồ sơ giảng dạy',
             children: [_loading],
@@ -402,14 +468,21 @@ class _TeacherProfileCard extends ConsumerWidget {
             title: 'Hồ sơ giảng dạy',
             children: [_asyncError(e, () => ref.invalidate(provider))],
           ),
-          data: (profile) =>
-              _TeacherProfileForm(teacherId: teacherId, profile: profile),
+          data: (profile) => _TeacherProfileForm(
+            key: ValueKey(teacherId),
+            teacherId: teacherId,
+            profile: profile,
+          ),
         );
   }
 }
 
 class _TeacherProfileForm extends ConsumerStatefulWidget {
-  const _TeacherProfileForm({required this.teacherId, required this.profile});
+  const _TeacherProfileForm({
+    required this.teacherId,
+    required this.profile,
+    super.key,
+  });
 
   final String teacherId;
   final TeacherProfileDto profile;
@@ -421,6 +494,7 @@ class _TeacherProfileForm extends ConsumerStatefulWidget {
 
 class _TeacherProfileFormState extends ConsumerState<_TeacherProfileForm>
     with _Submitting {
+  final _profileKey = GlobalKey<FormState>();
   final _urlKey = GlobalKey<FormState>();
   late final _bio = TextEditingController(text: widget.profile.bio ?? '');
   late final _specialties = TextEditingController(
@@ -432,8 +506,43 @@ class _TeacherProfileFormState extends ConsumerState<_TeacherProfileForm>
   late final _url = TextEditingController(
     text: widget.profile.meetingUrl ?? '',
   );
+  String? _sentBio;
+  String? _sentSpecialties;
+  String? _sentCertificates;
+  String? _sentUrl;
   bool _busyProfile = false;
   bool _busyUrl = false;
+
+  @override
+  void didUpdateWidget(_TeacherProfileForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.profile;
+    final now = widget.profile;
+    _syncField(
+      _bio,
+      oldValue: old.bio ?? '',
+      newValue: now.bio ?? '',
+      sent: _sentBio,
+    );
+    _syncField(
+      _specialties,
+      oldValue: old.specialties.join(', '),
+      newValue: now.specialties.join(', '),
+      sent: _sentSpecialties,
+    );
+    _syncField(
+      _certificates,
+      oldValue: old.certificates ?? '',
+      newValue: now.certificates ?? '',
+      sent: _sentCertificates,
+    );
+    _syncField(
+      _url,
+      oldValue: old.meetingUrl ?? '',
+      newValue: now.meetingUrl ?? '',
+      sent: _sentUrl,
+    );
+  }
 
   @override
   void dispose() {
@@ -443,34 +552,41 @@ class _TeacherProfileFormState extends ConsumerState<_TeacherProfileForm>
     super.dispose();
   }
 
+  /// Bỏ cache để lần mở sau không hiện hồ sơ cũ.
+  void _refreshProfile() {
+    if (mounted) ref.invalidate(_teacherProfileProvider(widget.teacherId));
+  }
+
   void _saveProfile() {
+    if (!_profileKey.currentState!.validate()) return;
+    _sentBio = _bio.text;
+    _sentSpecialties = _specialties.text;
+    _sentCertificates = _certificates.text;
     submit((b) => _busyProfile = b, () async {
-      final specialties = _specialties.text
-          .split(',')
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty)
-          .toList();
       await ref
           .read(profileRepositoryProvider)
           .updateTeacherProfile(
             widget.teacherId,
             UpdateTeacherProfileRequest(
               bio: _bio.text.trim(),
-              specialties: specialties,
+              specialties: _parseSpecialties(_specialties.text),
               certificates: _certificates.text.trim(),
             ),
           );
+      _refreshProfile();
       return 'Đã lưu hồ sơ giảng dạy.';
     });
   }
 
   void _saveUrl() {
     if (!_urlKey.currentState!.validate()) return;
+    _sentUrl = _url.text;
     submit((b) => _busyUrl = b, () async {
       final url = _url.text.trim();
       await ref
           .read(profileRepositoryProvider)
           .updateMeetingUrl(widget.teacherId, url);
+      _refreshProfile();
       return url.isEmpty
           ? 'Đã xóa link phòng học.'
           : 'Đã cập nhật link phòng học.';
@@ -485,22 +601,32 @@ class _TeacherProfileFormState extends ConsumerState<_TeacherProfileForm>
         _SectionCard(
           title: 'Hồ sơ giảng dạy',
           children: [
-            TextFormField(
-              controller: _bio,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Giới thiệu'),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _specialties,
-              decoration: const InputDecoration(
-                labelText: 'Chuyên môn (phân cách bằng dấu phẩy)',
+            Form(
+              key: _profileKey,
+              child: Column(
+                children: [
+                  TextFormField(
+                    controller: _bio,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Giới thiệu'),
+                    validator: _longTextError,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _specialties,
+                    decoration: const InputDecoration(
+                      labelText: 'Chuyên môn (phân cách bằng dấu phẩy)',
+                    ),
+                    validator: _specialtiesError,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _certificates,
+                    decoration: const InputDecoration(labelText: 'Chứng chỉ'),
+                    validator: _longTextError,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _certificates,
-              decoration: const InputDecoration(labelText: 'Chứng chỉ'),
             ),
             const SizedBox(height: 10),
             FilledButton(
@@ -535,35 +661,52 @@ class _TeacherProfileFormState extends ConsumerState<_TeacherProfileForm>
   }
 }
 
-class _LogoutButton extends ConsumerWidget {
+class _LogoutButton extends ConsumerStatefulWidget {
   const _LogoutButton();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_LogoutButton> createState() => _LogoutButtonState();
+}
+
+class _LogoutButtonState extends ConsumerState<_LogoutButton> {
+  bool _busy = false;
+
+  Future<void> _logout() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          content: const Text('Bạn có chắc muốn đăng xuất?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Đăng xuất'),
+            ),
+          ],
+        ),
+      );
+      if (ok == true && mounted) {
+        await ref.read(authProvider.notifier).logout();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final error = Theme.of(context).colorScheme.error;
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(foregroundColor: error),
       icon: const Icon(Icons.logout),
       label: const Text('Đăng xuất'),
-      onPressed: () async {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            content: const Text('Bạn có chắc muốn đăng xuất?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: const Text('Hủy'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('Đăng xuất'),
-              ),
-            ],
-          ),
-        );
-        if (ok == true) await ref.read(authProvider.notifier).logout();
-      },
+      onPressed: _busy ? null : _logout,
     );
   }
 }
