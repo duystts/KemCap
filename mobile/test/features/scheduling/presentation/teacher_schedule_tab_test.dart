@@ -156,6 +156,7 @@ SessionDto _session({
   required DateTime startsAt,
   required DateTime endsAt,
   SessionStatus status = SessionStatus.booked,
+  String? cancelledBy,
   String? cancelReason,
   InterruptionDecision? interruptionDecision,
 }) {
@@ -167,6 +168,7 @@ SessionDto _session({
     startsAt: startsAt,
     endsAt: endsAt,
     status: status,
+    cancelledBy: cancelledBy,
     cancelReason: cancelReason,
     interruptionDecision: interruptionDecision,
     version: 1,
@@ -1097,17 +1099,22 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(
-                size: Size(360, 800),
-                textScaler: TextScaler.linear(2.0),
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2.0),
               ),
-              child: TeacherScheduleTab(),
+              child: child!,
             ),
+            home: const TeacherScheduleTab(),
           ),
         ),
       );
@@ -1339,6 +1346,250 @@ void main() {
             .sessionById('ses-hist-page1'),
         isNotNull,
       );
+    });
+
+    testWidgets('isLoadingMore reset khi refresh lỗi hoặc optimistic mutation lỗi reload; superseded catch không rethrow', (
+      tester,
+    ) async {
+      final page0 = List.generate(
+        kTeacherSchedulePageSize,
+        (i) => _session(
+          id: 'ses-lmr-$i',
+          startsAt: _fixedNow.subtract(Duration(hours: 10 + i)),
+          endsAt: _fixedNow.subtract(Duration(hours: 9 + i)),
+          status: SessionStatus.completed,
+        ),
+      );
+      final pending = _session(
+        id: 'ses-lmr-pend',
+        startsAt: _fixedNow.subtract(const Duration(hours: 2)),
+        endsAt: _fixedNow.subtract(const Duration(hours: 1)),
+      );
+      final loadMoreCompleter = Completer<List<SessionDto>>();
+      var failLoad = false;
+
+      final repo = _FakeSchedulingRepository(
+        sessionsHandler: ({teacherId, status, outcomePending, page, size}) async {
+          if (failLoad) {
+            throw const ApiError(
+              status: 503,
+              code: 'NETWORK_ERROR',
+              message: '',
+              isNetworkError: true,
+            );
+          }
+          if (outcomePending == true) return [pending];
+          if (status == SessionStatus.booked) return const [];
+          if (page == 0) return page0;
+          return loadMoreCompleter.future;
+        },
+      );
+
+      final ctx = await _pumpTeacherTab(tester, repo: repo);
+      final notifier = ctx.container.read(teacherScheduleProvider.notifier);
+
+      // (a) refresh lỗi trong khi loadMore đang chạy -> reset isLoadingMore và không rethrow lỗi superseded
+      final lm1 = notifier.loadMoreSessions();
+      await tester.pump();
+      expect(
+        ctx.container.read(teacherScheduleProvider).requireValue.isLoadingMore,
+        isTrue,
+      );
+      failLoad = true;
+      await notifier.refresh();
+      await tester.pumpAndSettle();
+      expect(
+        ctx.container.read(teacherScheduleProvider).requireValue.isLoadingMore,
+        isFalse,
+      );
+      loadMoreCompleter.completeError(
+        const ApiError(
+          status: 500,
+          code: 'NETWORK_ERROR',
+          message: '',
+          isNetworkError: true,
+        ),
+      );
+      await lm1;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // (b) recordOutcome + _reloadAfterMutation lỗi mạng -> isLoadingMore vẫn reset về false
+      final lm2Completer = Completer<List<SessionDto>>();
+      repo.sessionsHandler = ({teacherId, status, outcomePending, page, size}) async {
+        if (failLoad) {
+          throw const ApiError(
+            status: 503,
+            code: 'NETWORK_ERROR',
+            message: '',
+            isNetworkError: true,
+          );
+        }
+        if (outcomePending == true) return [pending];
+        if (status == SessionStatus.booked) return const [];
+        if (page == 0) return page0;
+        return lm2Completer.future;
+      };
+      failLoad = false;
+      final lm2 = notifier.loadMoreSessions();
+      await tester.pump();
+      expect(
+        ctx.container.read(teacherScheduleProvider).requireValue.isLoadingMore,
+        isTrue,
+      );
+      failLoad = true;
+      await notifier.recordOutcome(
+        sessionId: 'ses-lmr-pend',
+        outcome: SessionStatus.completed,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        ctx.container.read(teacherScheduleProvider).requireValue.isLoadingMore,
+        isFalse,
+      );
+      lm2Completer.complete(const []);
+      await lm2;
+    });
+
+    testWidgets('loadMoreSessions ngay sau recordOutcome coalesce với _reloadAfterMutation và không bỏ sót trang 1', (
+      tester,
+    ) async {
+      final page0 = List.generate(
+        kTeacherSchedulePageSize,
+        (i) => _session(
+          id: 'ses-coal-$i',
+          startsAt: _fixedNow.subtract(Duration(hours: 10 + i)),
+          endsAt: _fixedNow.subtract(Duration(hours: 9 + i)),
+          status: SessionStatus.completed,
+        ),
+      );
+      final pending = _session(
+        id: 'ses-coal-pend',
+        startsAt: _fixedNow.subtract(const Duration(hours: 2)),
+        endsAt: _fixedNow.subtract(const Duration(hours: 1)),
+      );
+      final reloadCompleter = Completer<List<SessionDto>>();
+      var phase = 0;
+      final pagesCalled = <int?>[];
+
+      final repo = _FakeSchedulingRepository(
+        sessionsHandler: ({teacherId, status, outcomePending, page, size}) async {
+          if (outcomePending == true) return phase == 0 ? [pending] : const [];
+          if (status == SessionStatus.booked) return const [];
+          pagesCalled.add(page);
+          if (phase == 0 && page == 0) return page0;
+          if (phase == 1 && page == 0) return reloadCompleter.future;
+          return const [];
+        },
+      );
+
+      final ctx = await _pumpTeacherTab(tester, repo: repo);
+      final notifier = ctx.container.read(teacherScheduleProvider.notifier);
+
+      phase = 1;
+      await notifier.recordOutcome(
+        sessionId: 'ses-coal-pend',
+        outcome: SessionStatus.completed,
+      );
+      final lm = notifier.loadMoreSessions();
+      await tester.pump();
+
+      // Phải coalesce vào _reloadAfterMutation, chưa gọi page 1 song song
+      expect(pagesCalled.where((p) => p == 1), isEmpty);
+
+      reloadCompleter.complete(page0);
+      await lm;
+      await tester.pumpAndSettle();
+
+      expect(
+        ctx.container.read(teacherScheduleProvider).requireValue.loadedPages,
+        1,
+      );
+    });
+
+    testWidgets('TEACHER_ABSENT do hủy trước giờ ẩn outcome_locked_note; biên đóng phòng exact < closesAt và nút retry hoạt động', (
+      tester,
+    ) async {
+      final cancelledBeforeStart = _session(
+        id: 'ses-teacher-cancel',
+        startsAt: _fixedNow.subtract(const Duration(days: 1)),
+        endsAt: _fixedNow.subtract(const Duration(days: 1)).add(
+          const Duration(hours: 1),
+        ),
+        status: SessionStatus.teacherAbsent,
+        cancelledBy: 'tch-1',
+      );
+      final roomNotOpen = _session(
+        id: 'ses-room-early',
+        startsAt: _fixedNow.add(const Duration(minutes: 10, seconds: 1)),
+        endsAt: _fixedNow.add(const Duration(minutes: 70, seconds: 1)),
+      );
+      final roomExactClose = _session(
+        id: 'ses-room-close',
+        startsAt: _fixedNow.subtract(const Duration(minutes: 75)),
+        endsAt: _fixedNow.subtract(const Duration(minutes: 15)),
+      );
+      var failInitial = true;
+
+      final repo = _FakeSchedulingRepository(
+        sessionsHandler: ({teacherId, status, outcomePending, page, size}) async {
+          if (failInitial) {
+            throw const ApiError(
+              status: 503,
+              code: 'NETWORK_ERROR',
+              message: '',
+              isNetworkError: true,
+            );
+          }
+          if (outcomePending == true) return [roomExactClose];
+          if (status == SessionStatus.booked) return [roomNotOpen];
+          return [cancelledBeforeStart, roomNotOpen, roomExactClose];
+        },
+      );
+
+      await _pumpTeacherTab(tester, repo: repo, onJoinTap: (_) {});
+      expect(
+        find.byKey(const ValueKey('teacher_schedule_retry_button')),
+        findsOneWidget,
+      );
+      failInitial = false;
+      await tester.tap(
+        find.byKey(const ValueKey('teacher_schedule_retry_button')),
+      );
+      await tester.pumpAndSettle();
+
+      // Buổi chưa tới giờ mở phòng
+      await tester.tap(
+        find.byKey(const ValueKey('teacher_session_card_ses-room-early')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Phòng học chưa tới giờ mở'), findsOneWidget);
+      await tester.tap(find.byTooltip('Đóng'));
+      await tester.pumpAndSettle();
+
+      // Đúng mốc endsAt + 15m -> phòng đã đóng (khớp JoinService.java:53)
+      await tester.tap(find.byKey(const ValueKey('filter_teacher_pending')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('teacher_session_card_ses-room-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Phòng học đã đóng'), findsOneWidget);
+      final closeBtn = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('teacher_join_room_button')),
+      );
+      expect(closeBtn.onPressed, isNull);
+      await tester.tap(find.byTooltip('Đóng'));
+      await tester.pumpAndSettle();
+
+      // TEACHER_ABSENT có cancelledBy != null -> ẩn outcome_locked_note
+      await tester.tap(find.byKey(const ValueKey('filter_teacher_history')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('teacher_session_card_ses-teacher-cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('outcome_locked_note')), findsNothing);
     });
   });
 }

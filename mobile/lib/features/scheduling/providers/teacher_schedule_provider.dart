@@ -205,6 +205,10 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
       }
       // Giữ lại dữ liệu cũ khi refresh nền gặp lỗi mạng tạm thời.
       if (next.hasError && state.hasValue) {
+        final existing = state.asData?.value;
+        if (existing != null && existing.isLoadingMore) {
+          state = AsyncData(existing.copyWith(isLoadingMore: false));
+        }
         return;
       }
       state = next;
@@ -269,11 +273,12 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
           ),
         );
       } catch (_) {
-        if (ref.mounted && generation == _generation && epoch == _dataEpoch) {
-          final latest = state.asData?.value;
-          if (latest != null) {
-            state = AsyncData(latest.copyWith(isLoadingMore: false));
-          }
+        if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
+          return;
+        }
+        final latest = state.asData?.value;
+        if (latest != null) {
+          state = AsyncData(latest.copyWith(isLoadingMore: false));
         }
         rethrow;
       }
@@ -356,26 +361,35 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
         upcomingSessions: partitioned.upcoming,
         pendingOutcomeSessions: partitioned.pending,
         historySessions: partitioned.history,
+        isLoadingMore: false,
       ),
     );
   }
 
-  Future<void> _reloadAfterMutation(int generation) async {
+  Future<void> _reloadAfterMutation(int generation) {
     _bumpDataEpoch(clearRefresh: true);
     final epoch = _dataEpoch;
-    try {
-      final userId = ref.read(authProvider).user?.id;
-      if (userId == null || userId.isEmpty) return;
-      final repo = ref.read(schedulingRepositoryProvider);
-      final clock = ref.read(schedulingClockProvider);
-      final fresh = await _load(repo: repo, clock: clock, teacherId: userId);
-      if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
-        return;
+    final future = () async {
+      try {
+        final userId = ref.read(authProvider).user?.id;
+        if (userId == null || userId.isEmpty) return;
+        final repo = ref.read(schedulingRepositoryProvider);
+        final clock = ref.read(schedulingClockProvider);
+        final fresh = await _load(repo: repo, clock: clock, teacherId: userId);
+        if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
+          return;
+        }
+        state = AsyncData(fresh);
+      } catch (_) {
+        // Giữ cập nhật lạc quan sau khi ghi thành công để không báo lỗi giả.
       }
-      state = AsyncData(fresh);
-    } catch (_) {
-      // Giữ cập nhật lạc quan sau khi ghi thành công để không báo lỗi giả.
-    }
+    }();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
   }
 }
 

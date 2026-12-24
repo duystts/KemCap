@@ -422,7 +422,8 @@ class _TeacherSessionDetailSheetState
                 ),
                 const SizedBox(height: 12),
                 _buildCancelSection(context, session, busy),
-              ] else if (_finalizedStatuses.contains(session.status)) ...[
+              ] else if (_finalizedStatuses.contains(session.status) &&
+                  session.cancelledBy == null) ...[
                 const SizedBox(height: 12),
                 Container(
                   key: const ValueKey('outcome_locked_note'),
@@ -463,14 +464,11 @@ class _TeacherSessionDetailSheetState
     final theme = Theme.of(context);
     final startsAt = session.startsAt.toUtc();
     final endsAt = session.endsAt.toUtc();
+    final opensAt = startsAt.subtract(TeacherSessionDetailSheet.roomOpenBefore);
+    final closesAt = endsAt.add(TeacherSessionDetailSheet.roomCloseAfter);
     final isRoomOpen =
-        !nowUtc.isBefore(
-          startsAt.subtract(TeacherSessionDetailSheet.roomOpenBefore),
-        ) &&
-        !nowUtc.isAfter(endsAt.add(TeacherSessionDetailSheet.roomCloseAfter));
-    final isRoomClosed = nowUtc.isAfter(
-      endsAt.add(TeacherSessionDetailSheet.roomCloseAfter),
-    );
+        !nowUtc.isBefore(opensAt) && nowUtc.isBefore(closesAt);
+    final isRoomClosed = !nowUtc.isBefore(closesAt);
     final canJoin = isRoomOpen && widget.onJoinTap != null;
 
     final description = canJoin
@@ -680,7 +678,7 @@ class _TeacherSessionDetailSheetState
           TextField(
             key: const ValueKey('teacher_cancel_reason_input'),
             controller: _cancelReasonController,
-            enabled: !_isCancelling,
+            enabled: !busy,
             maxLines: 2,
             maxLength: TeacherSessionDetailSheet.maxTextLength,
             decoration: InputDecoration(
