@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_error.dart';
 import '../models/notification_dto.dart';
 
 final notificationRepositoryProvider = Provider<NotificationRepository>(
@@ -13,11 +14,19 @@ class NotificationRepository {
 
   final Dio _dio;
 
+  Future<T> _guard<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on DioException catch (e) {
+      throw ApiError.fromDioException(e);
+    }
+  }
+
   Future<NotificationPageResponse> fetch({
     bool unreadOnly = false,
     int page = 0,
     int size = 20,
-  }) async {
+  }) => _guard(() async {
     final res = await _dio.get<Object?>(
       '/notifications',
       queryParameters: {
@@ -27,10 +36,11 @@ class NotificationRepository {
       },
     );
     return NotificationPageResponse.parse(res.data);
-  }
+  });
 
   Future<void> markRead(String id) =>
-      _dio.post<void>('/notifications/$id/read');
+      _guard(() => _dio.post<void>('/notifications/$id/read'));
 
-  Future<void> markAllRead() => _dio.post<void>('/notifications/read-all');
+  Future<void> markAllRead() =>
+      _guard(() => _dio.post<void>('/notifications/read-all'));
 }
