@@ -1,0 +1,233 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/network/api_error.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../auth/models/user_summary.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../models/notification_dto.dart';
+import '../providers/notifications_provider.dart';
+
+/// Backend gửi link theo Web FE; ánh xạ `/student/<mục>` sang tab đang có trên mobile.
+const Map<String, String> _studentTabs = {
+  'home': '/student/home',
+  'schedule': '/student/schedule',
+  'book': '/student/schedule',
+  'learning-path': '/student/learning-path',
+  'progress': '/student/learning-path',
+  'assignments': '/student/learning-path',
+  'packages': '/student/profile',
+  'profile': '/student/profile',
+  'notifications': '/student/notifications',
+};
+
+const Map<String, String> _teacherTabs = {
+  'schedule': '/teacher/schedule',
+  'availability': '/teacher/availability',
+  'students': '/teacher/students',
+  'profile': '/teacher/profile',
+  'notifications': '/teacher/notifications',
+};
+
+/// Trả route mobile tương ứng, hoặc `null` nếu mobile chưa có màn hình cho link này.
+String? resolveNotificationLink(String? link, UserRole role) {
+  final (prefix, tabs) = switch (role) {
+    UserRole.student => ('student', _studentTabs),
+    UserRole.teacher => ('teacher', _teacherTabs),
+    _ => (null, const <String, String>{}),
+  };
+  final segments = (Uri.tryParse(link ?? '')?.path ?? '')
+      .split('/')
+      .where((s) => s.isNotEmpty)
+      .toList();
+  if (prefix == null || segments.length < 2) return null;
+  // `/sessions/{id}` dùng chung cho hai vai trò trên Web.
+  if (segments.first == 'sessions') return tabs['schedule'];
+  return segments.first == prefix ? tabs[segments[1]] : null;
+}
+
+class NotificationsTab extends ConsumerStatefulWidget {
+  const NotificationsTab({super.key});
+
+  @override
+  ConsumerState<NotificationsTab> createState() => _NotificationsTabState();
+}
+
+class _NotificationsTabState extends ConsumerState<NotificationsTab> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  String? get _userId => ref.read(authProvider).user?.id;
+
+  /// Chạy [action], báo lỗi qua SnackBar nếu màn hình còn mở và chưa đổi tài khoản.
+  Future<void> _run(Future<void> Function() action) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    // `context` nằm trên Scaffold của tab nên phải lấy qua key thay vì `Scaffold.maybeOf`.
+    final scaffold = _scaffoldKey.currentState;
+    final userId = _userId;
+    try {
+      await action();
+    } catch (e) {
+      if (mounted &&
+          userId == _userId &&
+          messenger != null &&
+          messenger.mounted &&
+          scaffold != null &&
+          scaffold.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
+      }
+    }
+  }
+
+  /// Xử lý ở cấp tab: ô thông báo bị gỡ khỏi cây ngay khi đọc nếu đang lọc Chưa đọc.
+  Future<void> _open(NotificationItem item) async {
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+    if (item.isUnread) {
+      await _run(
+        () => ref.read(notificationsProvider.notifier).markRead(item.id),
+      );
+    }
+    if (!mounted || user.id != _userId) return;
+    final target = resolveNotificationLink(item.link, user.role);
+    if (target != null) GoRouter.maybeOf(context)?.go(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(notificationsProvider);
+    final unread = ref.watch(unreadCountProvider);
+    final notifier = ref.read(notificationsProvider.notifier);
+    final unreadOnly = state.asData?.value.unreadOnly ?? false;
+
+    return Scaffold(
+      key: _scaffoldKey,
+      appBar: AppBar(
+        title: const Text('Thông báo'),
+        actions: [
+          TextButton.icon(
+            onPressed: unread == 0 ? null : () => _run(notifier.markAllRead),
+            icon: const Icon(Icons.done_all, size: 18),
+            label: const Text('Đọc tất cả'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Tất cả')),
+                  ButtonSegment(value: true, label: Text('Chưa đọc')),
+                ],
+                selected: {unreadOnly},
+                onSelectionChanged: (s) => notifier.setUnreadOnly(s.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: state.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(apiErrorMessage(e)),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: notifier.refresh,
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
+                ),
+              ),
+              data: (data) => RefreshIndicator(
+                onRefresh: notifier.refresh,
+                child: data.page.items.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          const SizedBox(height: 120),
+                          Center(
+                            child: Text(
+                              data.unreadOnly
+                                  ? 'Không có thông báo chưa đọc.'
+                                  : 'Không có thông báo nào.',
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: data.page.items.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, i) => _NotificationTile(
+                          item: data.page.items[i],
+                          onTap: () => _open(data.page.items[i]),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotificationTile extends ConsumerWidget {
+  const _NotificationTile({required this.item, required this.onTap});
+
+  final NotificationItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final timeZone =
+        ref.watch(authProvider.select((s) => s.user?.timezone)) ??
+        DateTimeUtils.defaultTimeZone;
+
+    return ListTile(
+      leading: Container(
+        width: 10,
+        height: 10,
+        margin: const EdgeInsets.only(top: 6),
+        decoration: BoxDecoration(
+          color: item.isUnread ? cs.primary : Colors.transparent,
+          shape: BoxShape.circle,
+        ),
+      ),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (item.typeLabel != null)
+            Text(
+              item.typeLabel!,
+              style: TextStyle(fontSize: 11, color: cs.primary),
+            ),
+          Text(
+            item.title,
+            style: TextStyle(
+              fontWeight: item.isUnread ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (item.body != null && item.body!.isNotEmpty) Text(item.body!),
+          Text(
+            DateTimeUtils.formatDateTime(item.createdAt, timeZone: timeZone),
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          ),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}

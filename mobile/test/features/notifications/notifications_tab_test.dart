@@ -1,0 +1,334 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kemcap_mobile/app.dart';
+import 'package:kemcap_mobile/core/router/app_router.dart';
+import 'package:kemcap_mobile/features/auth/models/user_summary.dart';
+import 'package:kemcap_mobile/features/auth/providers/auth_provider.dart';
+import 'package:kemcap_mobile/features/notifications/data/notification_repository.dart';
+import 'package:kemcap_mobile/features/notifications/models/notification_dto.dart';
+import 'package:kemcap_mobile/features/notifications/presentation/notifications_tab.dart';
+import 'package:kemcap_mobile/features/notifications/providers/notifications_provider.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _student = UserSummary(
+  id: 's1',
+  email: 'student1@kemcap.test',
+  fullName: 'Học viên',
+  role: UserRole.student,
+  timezone: 'Asia/Ho_Chi_Minh',
+);
+
+class _FakeAuth extends AuthNotifier {
+  _FakeAuth(this.initial);
+
+  final AuthState initial;
+
+  @override
+  AuthState build() => initial;
+
+  void switchTo(String id) => state = AuthState(
+    user: UserSummary(
+      id: id,
+      email: '$id@kemcap.test',
+      fullName: 'Học viên $id',
+      role: UserRole.student,
+      timezone: 'Asia/Ho_Chi_Minh',
+    ),
+    isInitialized: true,
+  );
+}
+
+class _FakeNotificationRepo extends NotificationRepository {
+  _FakeNotificationRepo(this.unread) : super(Dio());
+
+  int unread;
+  int readAllCalls = 0;
+  bool failFetch = false;
+  int fetchCalls = 0;
+
+  /// Đặt để giữ lần gọi kế tiếp ở trạng thái đang chờ.
+  Completer<NotificationPageResponse>? pendingFetch;
+  Completer<void>? pendingMarkRead;
+  final List<String> readIds = [];
+  final List<bool> fetchFilters = [];
+  List<NotificationItem> items = [
+    NotificationItem(
+      id: 'n1',
+      type: 'INFO',
+      title: 'Buổi học mới',
+      createdAt: DateTime.utc(2026, 12, 20),
+    ),
+  ];
+
+  @override
+  Future<NotificationPageResponse> fetch({
+    bool unreadOnly = false,
+    int page = 0,
+    int size = 20,
+  }) async {
+    fetchCalls++;
+    final pending = pendingFetch;
+    if (pending != null) {
+      pendingFetch = null;
+      return pending.future;
+    }
+    if (failFetch) {
+      throw DioException.connectionError(
+        requestOptions: RequestOptions(path: '/notifications'),
+        reason: 'offline',
+      );
+    }
+    fetchFilters.add(unreadOnly);
+    final list = unreadOnly ? items.where((e) => e.isUnread).toList() : items;
+    return NotificationPageResponse(
+      items: list,
+      totalElements: list.length,
+      totalPages: 1,
+      page: 0,
+      size: 20,
+      unreadCount: unread,
+    );
+  }
+
+  @override
+  Future<void> markRead(String id) async {
+    readIds.add(id);
+    await pendingMarkRead?.future;
+    if (unread > 0) unread--;
+    items = [
+      for (final e in items)
+        e.id == id ? e.copyWith(readAt: DateTime.utc(2026, 12, 21)) : e,
+    ];
+  }
+
+  @override
+  Future<void> markAllRead() async {
+    readAllCalls++;
+    unread = 0;
+  }
+}
+
+Future<ProviderContainer> _pumpApp(
+  WidgetTester tester,
+  _FakeNotificationRepo repo, {
+  AuthState auth = const AuthState(user: _student, isInitialized: true),
+}) async {
+  final container = ProviderContainer(
+    overrides: [
+      authProvider.overrideWith(() => _FakeAuth(auth)),
+      notificationRepositoryProvider.overrideWithValue(repo),
+    ],
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(container: container, child: const KemCapApp()),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+void main() {
+  group('Badge thông báo chưa đọc', () {
+    for (final (count, label) in [(3, '3'), (150, '99+')]) {
+      testWidgets('hiển thị "$label" khi unreadCount = $count', (tester) async {
+        await _pumpApp(tester, _FakeNotificationRepo(count));
+        expect(find.text(label), findsOneWidget);
+      });
+    }
+
+    testWidgets('ẩn khi unreadCount = 0', (tester) async {
+      await _pumpApp(tester, _FakeNotificationRepo(0));
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+    });
+  });
+
+  testWidgets('Đọc 1 giảm badge, lọc Chưa đọc và Đọc tất cả', (tester) async {
+    final repo = _FakeNotificationRepo(2);
+    final container = await _pumpApp(tester, repo);
+    container.read(appRouterProvider).go('/student/notifications');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Buổi học mới'));
+    await tester.pumpAndSettle();
+    expect(repo.readIds, ['n1']);
+    expect(find.text('1'), findsOneWidget);
+
+    await tester.tap(find.text('Chưa đọc'));
+    await tester.pumpAndSettle();
+    expect(repo.fetchFilters.last, isTrue);
+    expect(find.text('Không có thông báo chưa đọc.'), findsOneWidget);
+
+    await tester.tap(find.text('Đọc tất cả'));
+    await tester.pumpAndSettle();
+    expect(repo.readAllCalls, 1);
+  });
+
+  testWidgets('Polling lỗi mạng vẫn giữ badge và danh sách cũ', (tester) async {
+    final repo = _FakeNotificationRepo(3);
+    await _pumpApp(tester, repo);
+    repo.failFetch = true;
+    await tester.pump(kNotificationPollInterval + const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('Không gọi API khi đang chờ đồng ý chính sách', (tester) async {
+    final repo = _FakeNotificationRepo(5);
+    final container = await _pumpApp(
+      tester,
+      repo,
+      auth: AuthState(
+        user: _student.copyWith(consentRequired: true),
+        isInitialized: true,
+      ),
+    );
+    expect(container.read(unreadCountProvider), 0);
+    expect(repo.fetchFilters, isEmpty);
+  });
+
+  NotificationPageResponse pageWith(int unread) => NotificationPageResponse(
+    items: const [],
+    totalElements: 0,
+    totalPages: 0,
+    page: 0,
+    size: 20,
+    unreadCount: unread,
+  );
+
+  Future<ProviderContainer> openTab(
+    WidgetTester tester,
+    _FakeNotificationRepo repo,
+  ) async {
+    final container = await _pumpApp(tester, repo);
+    container.read(appRouterProvider).go('/student/notifications');
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  void switchUser(ProviderContainer c, String id) =>
+      (c.read(authProvider.notifier) as _FakeAuth).switchTo(id);
+
+  testWidgets('Đổi tài khoản: bỏ kết quả tải trễ và đặt lại bộ lọc', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(2);
+    final container = await openTab(tester, repo);
+    await tester.tap(find.text('Chưa đọc'));
+    await tester.pumpAndSettle();
+
+    final late = repo.pendingFetch = Completer();
+    unawaited(container.read(notificationsProvider.notifier).refresh());
+    await tester.pump();
+    switchUser(container, 's2');
+    await tester.pumpAndSettle();
+    late.complete(pageWith(77));
+    await tester.pumpAndSettle();
+
+    expect(container.read(unreadCountProvider), 2);
+    expect(repo.fetchFilters.last, isFalse);
+    expect(
+      container.read(notificationsProvider).requireValue.unreadOnly,
+      isFalse,
+    );
+  });
+
+  testWidgets('markRead lỗi sau khi đổi tài khoản không báo cho user mới', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(1)..pendingMarkRead = Completer();
+    final container = await openTab(tester, repo);
+    await tester.tap(find.text('Buổi học mới'));
+    await tester.pump();
+    switchUser(container, 's2');
+    await tester.pumpAndSettle();
+    final calls = repo.fetchCalls;
+    repo.pendingMarkRead!.completeError(Exception('trễ'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SnackBar), findsNothing);
+    expect(repo.fetchCalls, calls);
+  });
+
+  testWidgets('Đang lọc Chưa đọc: đọc thông báo vẫn mở đúng tab', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(1);
+    repo.items = [
+      NotificationItem(
+        id: 'n1',
+        type: 'INFO',
+        title: 'Buổi học mới',
+        link: 'https://kemcap.vn/sessions/abc',
+        createdAt: DateTime.utc(2026, 12, 20),
+      ),
+    ];
+    final container = await openTab(tester, repo);
+    await tester.tap(find.text('Chưa đọc'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buổi học mới'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(appRouterProvider).state.uri.path,
+      '/student/schedule',
+    );
+  });
+
+  testWidgets(
+    'Lỗi tải: không tự thử lại, Thử lại hiện loading và chỉ gọi 1 lần',
+    (tester) async {
+      final repo = _FakeNotificationRepo(1)..failFetch = true;
+      final container = await openTab(tester, repo);
+      await tester.pump(const Duration(seconds: 10));
+      expect(repo.fetchCalls, 1);
+
+      repo.failFetch = false;
+      final pending = repo.pendingFetch = Completer();
+      await tester.tap(find.text('Thử lại'));
+      unawaited(container.read(notificationsProvider.notifier).refresh());
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+      expect(repo.fetchCalls, 2);
+
+      pending.complete(pageWith(0));
+      await tester.pumpAndSettle();
+      expect(find.text('Không có thông báo nào.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Danh sách rỗng vẫn kéo để tải lại được', (tester) async {
+    final repo = _FakeNotificationRepo(0)..items = [];
+    await openTab(tester, repo);
+    final calls = repo.fetchCalls;
+    await tester.fling(
+      find.text('Không có thông báo nào.'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(repo.fetchCalls, calls + 1);
+  });
+
+  test('resolveNotificationLink chỉ trả route đang có trên mobile', () {
+    for (final (link, role, expected) in [
+      ('/student/learning-path', UserRole.student, '/student/learning-path'),
+      ('/student/assignments', UserRole.student, '/student/learning-path'),
+      ('/student/progress', UserRole.student, '/student/learning-path'),
+      ('/student/packages', UserRole.student, '/student/profile'),
+      ('https://k.vn/student/book', UserRole.student, '/student/schedule'),
+      ('https://k.vn/sessions/1', UserRole.student, '/student/schedule'),
+      ('https://k.vn/sessions/1', UserRole.teacher, '/teacher/schedule'),
+      ('/teacher/students/1', UserRole.teacher, '/teacher/students'),
+      ('/teacher/grading/1', UserRole.teacher, null),
+      ('/student/attempts/1/result', UserRole.student, null),
+      ('/teacher/students', UserRole.student, null),
+      ('/admin/users', UserRole.student, null),
+      (null, UserRole.student, null),
+    ]) {
+      expect(resolveNotificationLink(link, role), expected, reason: '$link');
+    }
+  });
+}
