@@ -1,13 +1,19 @@
-# Graph Report - my-project  (2026-12-20)
+# Graph Report - KemCap  (2026-12-26)
 
 ## Corpus Check
-- 61 files · ~391,974 words
+- 934 files · ~461,946 words
 - Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 43 file(s) not represented in the graph (top: (none) 14, .xml 7, .plist 4)
 
 ## Summary
-- 7770 nodes · 28991 edges · 327 communities (182 shown, 145 thin omitted)
-- Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 4062 edges (avg confidence: 0.85)
+- 9209 nodes · 32132 edges · 333 communities (199 shown, 134 thin omitted)
+- Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 4419 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `22cd7426`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Frontend Attempt & Grading UI
@@ -15,124 +21,125 @@
 - Privacy Requests & Modal Hooks
 - Enrollment Lifecycle Jobs
 - Payment & Receivable Repositories
-- Frontend Router & Package Pages
+- api
 - Course & Package Service Tests
 - Login Redirect & Role Guard
 - Frontend Attempt & Grading UI
 - Placement Setting Integration Tests
 - Catalog & Billing Flow Tests
-- Frontend Package Dependencies
+- package.json
 - Mockito Test Matchers
-- Billing Reports & Import Tests
+- .get
 - Auto-Submit Job & Leak Tests
 - Booking Concurrency & Cancellation Tests
 - Enrollment Session Consumption
-- Session Booking & Teacher Card
-- Enrollment Sources & Queries
-- Privacy Requests & Modal Hooks
+- useAuth
+- org.springframework.transaction.annotation.Transactional
+- session_report_dto.dart
 - AI & Billing Controllers
 - Frontend Layout & AI Routes
 - Test Assignment Eligibility
 - Session Booking & Teacher Card
 - Question Type Definitions
 - Email Verification & User Accounts
-- Frontend Consultations & Offerings
+- DashboardPage.tsx
 - Learning Progress & Session Reports
 - Teacher Profile & Directory
-- Frontend Topics & Admin Mocks
+- teacher_session_detail_sheet.dart
 - Assignment Domain Model
 - Attempt Submission & Scoring
 - Test Group & Question Builder
 - Token Issuance & Revocation
 - Authorization Matrix Tests
 - Audio Asset Domain Model
-- Payment & Receivable Entities
+- instant
 - User Anonymization & DSR Service
 - Test Assignment Eligibility
 - Consent Gate Filter & Service
 - Notification Dispatch & Consent
 - Enrollment & Availability APIs
-- Catalog Course & Events
+- .updatePackage
 - Test Scoring Unit Tests
-- Token Issuance & Revocation
+- org.junit.jupiter.api.Test
 - Business Exception & Error Codes
 - Playwright E2E Test Helpers
 - Session Reminders & User Directory
 - Notification Entity Model
-- Enrollment State Transitions
+- Enrollment
 - Placement Self-Assessed Level
-- Attempt Terms & Evaluation
-- Enrollment Session Balance
+- AttemptService
+- ConsultationsPage.tsx
 - Student Access & Path Guards
 - Placement Aim Settings
 - Learning Domain Events
 - Notification Dispatch & Consent
 - Test Demo Data Seeder
-- Frontend Auth & API Client
+- vitest
 - Catalog Domain Events
 - Token Issuance & Revocation
-- Mockito Test Matchers
-- Flutter Login Screen
+- UserDirectoryImpl
+- package:flutter_riverpod/flutter_riverpod.dart
 - Payment Record Fields
 - Learning Path Draft & Approval
 - CEFR Vocabulary Levels
 - Enrollment & Availability APIs
-- Attempt Initiation & Views
+- assignments_section.dart
 - AI Knowledge Categories
-- Enrollment Controller Endpoints
+- org.springframework.security.access.prepost.PreAuthorize
 - AI Assistant Learning Plans
-- Payment & Receivable Entities
+- statement_dto.dart
 - Attempt Evaluator Logic
 - Enrollment & Availability APIs
 - Diagnosis Knowledge Evaluation
-- AI Ollama Properties
+- FakeAiClient
 - Path Draft Generator Tests
 - Test Topic Management
-- Frontend Router & Package Pages
+- Button
 - Consent Gate Request Filter
 - Learning Path Milestones
 - Audio Asset Domain Model
 - Attempt Knowledge Scoring
 - Consultation Controller Endpoints
 - Catalog Course & Events
-- Enrollment Sources & Queries
-- Proficiency & CEFR Assessment
+- OfferingController
+- ProficiencyAssessment
 - Auth Controller & Policy Consent
-- AI Placement Summary API
+- PlacementSummary
 - Diagnosis Evaluation Engine
-- Frontend Router & Package Pages
-- Frontend Router & Package Pages
+- student_home_tab.dart
+- session_feedback_dto.dart
 - Payment & Receivable Entities
 - Payment Record Fields
 - Test Profile Configuration
-- Essay Grading Integration Tests
+- AssignmentFlowIT
 - Attempt Initiation & Views
 - Flutter Pubspec Dependencies
 - Self-Enrollment Integration Tests
 - Guardian Consent Entity
 - Milestone Topic Attachment
-- Learning Goal Repository
+- student_schedule_tab.dart
 - Assignment Domain Model
 - Session Reminders & User Directory
 - Local Profile & LiveKit Config
 - Docker Compose & Postgres
 - Frontend App TypeScript Config
 - Test Assignment Lifecycle
-- Billing Receivable Reports
-- Enrollment & Availability APIs
+- PaymentService
+- AvailabilityException
 - Core Application Configuration
-- Privacy Requests & Modal Hooks
-- Frontend Router & Package Pages
-- Signup & Consent Events
+- teacher_availability_tab.dart
+- EnrollmentRepository
+- session_dto.dart
 - Learning Path Milestones
-- Path Draft & Attempt Results
-- Attempt Grading & Sources
+- notification_dto.dart
+- AttemptSource
 - Learning Path Controller
 - Course & Package Service Tests
-- Flutter Auth Provider
+- Spring Security & CORS Config
+- enrollment_dto.dart
 - Enrollment Created Listeners
 - Session Feedback Service
-- Attempt Initiation & Views
+- TestVersion
 - Scheduling Event Listeners
 - Frontend Theme Management
 - AI Vocabulary Explain API
@@ -140,33 +147,33 @@
 - Video Provider Mode Enum
 - Datasource Credentials Config
 - Flutter iOS AppDelegate
-- Flutter Environment Config
+- student_schedule_provider.dart
 - AI Distillation Scripts
 - Test Scoring & Late Submissions
 - Path Draft Approval Tests
 - Shadcn Components Configuration
 - Node TypeScript Configuration
-- Proficiency & CEFR Assessment
+- availability_dto.dart
 - Billing Reports & Import Tests
-- Flutter API Client & Auth
-- Flutter Router & Role Shells
+- teacher_availability_tab_test.dart
+- proficiency_dto.dart
 - Project Guide & JWT Docs
-- Flutter App Theme & Main
+- student_schedule_tab_test.dart
 - Platform Architecture & Guides
-- Consultation Controller Endpoints
-- Flutter Auth Repository
-- Flutter Secure Token Storage
+- MyAssignedTestsPage.tsx
+- auth_repository.dart
+- student_learning_tab_test.dart
 - Flutter User Summary Model
-- Paper View DTOs
+- teacher_profile_dto.dart
 - CEFR Band Thresholds
 - Local AI & Distillation Docs
-- Package Controller & Teacher Change
-- Spring Security & CORS Config
-- Identity & Async Configuration
+- .create
+- InMemoryRateLimiter
+- org.junit.jupiter.params.provider.ValueSource
 - Modulith & Feature Docs
 - Catalog Course & Events
 - Privacy & Diagnosis Properties
-- Enrollment & Availability APIs
+- Kế hoạch Phát triển KemCap Mobile (Flutter) — Nhóm 4 người (3 tuần)
 - OpenAPI & JWT Decoder Config
 - Actuator Health & Mail Config
 - Mail Server Configuration
@@ -174,46 +181,46 @@
 - Agent Guidelines & Rules
 - Authorization Annotation Tests
 - Access Token & Auth Service
-- Attempt Grading & Sources
-- Notification Date Formatting
-- Scheduling Notifications & Seed
+- TestAttemptRepository
+- SchedulingNotificationListener
+- devDependencies
 - Auth Rate Limit Config
 - Platform & Local Stack Docs
 - Learning Path Editor Fields
 - CEFR-J Vocab & Assignments Docs
-- Identity & Async Configuration
-- Session Reminders & User Directory
-- Token Issuance & Revocation
-- Learning Path Controller
+- org.springframework.boot.context.properties.EnableConfigurationProperties
+- json_parsing.dart
+- UserAdminService
+- StudentPackagesPage.tsx
 - Delegating Video Providers
 - Server Port Configuration
 - Session Booking Email Templates
-- Frontend Dashboard & Receivables
-- AI & Billing Controllers
-- Teacher Directory & Video Links
+- Card
+- AiController
+- .issueJoin
 - ShedLock Scheduling Config
 - Frontend NPM Scripts
-- AI Knowledge Categories
-- AI RAG Vector Retriever
+- ClassroomRoom.tsx
+- RagRetriever
 - Teacher Directory & Video Links
 - Token Hasher Utility
 - Current User Me Controller
-- Skill Enumeration
-- Test Authoring View DTOs
-- Payment & Receivable Repositories
+- .run
+- SchedulingNotificationIT
+- RegistrationService
 - Size-Limited Input Stream
-- Admin, Billing & Classroom Docs
+- AssignmentController
 - Teacher Assignment History
-- Test Assignment Eligibility
+- OllamaAiClient
 - Enrollment & Availability APIs
 - Placement Threshold Config
 - Spring Modulith JDBC Config
 - Playwright Live Smoke Test
 - Frontend Social & UI Icon Sprite
-- Frontend Router & Package Pages
-- AI Package Recommendations
+- .vocabLevel
+- StudentStatusIT
 - Spring Boot Application Entry
-- Teacher Directory & Video Links
+- .join
 - Video Setting Controller
 - Ollama Application Config
 - Overdue & Renewal Reminder Config
@@ -221,14 +228,12 @@
 - JPA & Hibernate Config
 - Session Report Email Templates
 - Test & Result Email Templates
-- OpenAPI & JWT Decoder Config
 - Oxlint Linter Configuration
-- Frontend Router & Package Pages
+- TrackingTxManager
 - Generated OpenAPI TypeScript Schema
 - Flutter Linter Options
-- Enrollment Sources & Queries
+- vite.config.ts
 - Assignment Terms & Evaluation
-- CEFR Vocabulary Levels
 - Scheduled Cron Jobs Config
 - Learning Path Draft Config
 - Core Application Configuration
@@ -243,6 +248,7 @@
 - Flutter Android MainActivity
 - Frontend Favicon Branding
 - Root TypeScript Project Config
+- assignment_validator.dart
 - Learning Path Email Templates
 - Consultation Email Template
 - Lucide AlertCircle Icon
@@ -304,28 +310,28 @@
 - Maven Project POM
 
 ## God Nodes (most connected - your core abstractions)
-1. `BusinessException` - 194 edges
-2. `CurrentUser` - 172 edges
-3. `Button()` - 161 edges
-4. `@tanstack/react-query` - 133 edges
-5. `ErrorCode` - 123 edges
-6. `UserDirectory` - 120 edges
-7. `react` - 116 edges
-8. `Role` - 108 edges
-9. `react-router` - 94 edges
-10. `UserAccount` - 93 edges
+1. `BusinessException` - 247 edges
+2. `CurrentUser` - 215 edges
+3. `Button()` - 178 edges
+4. `api()` - 164 edges
+5. `ErrorCode` - 140 edges
+6. `@tanstack/react-query` - 138 edges
+7. `UserDirectory` - 132 edges
+8. `react` - 120 edges
+9. `Role` - 113 edges
+10. `react-router` - 101 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Ollama Local Runtime (8 GB RAM CPU)` --semantically_similar_to--> `Zero-Cost Demo & Future VPS Deployment`  [INFERRED] [semantically similar]
-  ai-distillation/README.md → README.md
-- `Distillation Task: Learning Plan JSON (AiLearningPlanDto)` --conceptually_related_to--> `Module: learning`  [INFERRED]
-  ai-distillation/README.md → README.md
-- `Distillation Task: CEFR-J Vocabulary Assistant (VocabCardDto)` --conceptually_related_to--> `Module: learning`  [INFERRED]
-  ai-distillation/README.md → README.md
-- `Spring Modulith Boundary Rule` --semantically_similar_to--> `Spring Modulith Modular Monolith (8 Modules)`  [INFERRED] [semantically similar]
-  AGENTS.md → docs/PROJECT_GUIDE.md
-- `Single-Application Modular Monolith` --semantically_similar_to--> `Spring Modulith Modular Monolith (8 Modules)`  [INFERRED] [semantically similar]
-  README.md → docs/PROJECT_GUIDE.md
+- `4.2 Thành viên 2 — Nguyễn Văn Nhật (`2380601556`) — Slot B` --references--> `SessionDto`  [INFERRED]
+  docs/MOBILE_PLAN.md → backend/src/main/java/com/englishplatform/scheduling/internal/web/SessionController.java
+- `1.2 Phạm vi đã chốt` --references--> `ApiError`  [INFERRED]
+  docs/MOBILE_PLAN.md → frontend/src/lib/api/client.ts
+- `4.1 Thành viên 1 — Phạm Anh Duy (`2380600371`) — Leader / Slot A` --references--> `ApiError`  [INFERRED]
+  docs/MOBILE_PLAN.md → frontend/src/lib/api/client.ts
+- `4.4 Thành viên 4 — Nguyễn Tiến Đức (`2380600542`) — Slot D & QA Lead` --references--> `NotificationRepository`  [INFERRED]
+  docs/MOBILE_PLAN.md → backend/src/main/java/com/englishplatform/notification/internal/NotificationRepository.java
+- `2.1 Nguyên tắc đồng bộ 1-1 với Template Web FE & Graphify` --references--> `StatusBadge()`  [INFERRED]
+  docs/MOBILE_PLAN.md → frontend/src/components/StatusBadge.tsx
 
 ## Import Cycles
 - None detected.
@@ -343,343 +349,355 @@
 - **Test & Assessment Notification Templates** — backend_src_main_resources_templates_email_test_assigned_template, backend_src_main_resources_templates_email_test_result_ready_template, backend_src_main_resources_templates_email_test_result_updated_template [INFERRED 0.85]
 - **Package Self-Enrollment and Renewal Lifecycle** — backend_src_main_resources_templates_email_self_enrollment_new_template, backend_src_main_resources_templates_email_self_enrollment_cancelled_template, backend_src_main_resources_templates_email_enrollment_activated_template, backend_src_main_resources_templates_email_renewal_reminder_template [INFERRED 0.85]
 
-## Communities (327 total, 145 thin omitted)
+## Communities (333 total, 134 thin omitted)
 
 ### Community 0 - "Frontend Attempt & Grading UI"
-Cohesion: 0.01
-Nodes (203): ConsultationsPage(), FILTERS, PlacementResult(), RequestRow(), renderPage(), server, renderPage(), server (+195 more)
+Cohesion: 0.02
+Nodes (148): AuthContextValue, renderPage(), server, created, renderDialog(), server, renderPage(), retakes (+140 more)
 
 ### Community 1 - "Payment Service & Catalog Events"
 Cohesion: 0.03
-Nodes (58): EnrollmentApi, PasswordPolicy, AssignmentService, ProgressService, StudentAccessGuard, TestAssignmentService, TestRepository, PlacementDiagnosis (+50 more)
+Nodes (54): TeacherReassigned, QuestionType, ESSAY, MULTI_CHOICE, SINGLE_CHOICE, SchedulingAccess, BusinessException, ErrorCode (+46 more)
 
 ### Community 2 - "Privacy Requests & Modal Hooks"
-Cohesion: 0.02
-Nodes (158): Card(), CardContent(), CardHeader(), CardTitle(), formatTime(), HandlerName(), StudentConsultationsCard(), CEFR_LEVELS (+150 more)
+Cohesion: 0.03
+Nodes (119): 4.3 Thành viên 3 — Ngô Mạnh Hùng (`2380600773`) — Slot C, useModalKeyboard(), ArchivedPath(), ArchivedPaths(), DRAFT_CHANGED_MESSAGE, isDraftChanged(), ConfirmDialog(), DialogKind (+111 more)
 
 ### Community 3 - "Enrollment Lifecycle Jobs"
+Cohesion: 0.03
+Nodes (50): EnrollmentApi, GoalStatusProvider, CourseRepository, CurrentTeacher, EnrollmentLifecycleStartup, CatalogDemoSeed, IdentityDemoSeed, UserDeactivated (+42 more)
+
+### Community 5 - "api"
 Cohesion: 0.02
-Nodes (62): EnrollmentSource, ADMIN, SELF, EnrollmentStatus, ACTIVE, CANCELLED, EXHAUSTED, EXPIRED (+54 more)
-
-### Community 4 - "Payment & Receivable Repositories"
-Cohesion: 0.03
-Nodes (20): AiClient, KnowledgeDocRepository, OfferingCatalogApiImpl, TeacherDirectoryImpl, TeacherProfileRepository, MyTeacherController, OfferingCatalogApi, TeacherDirectory (+12 more)
-
-### Community 5 - "Frontend Router & Package Pages"
-Cohesion: 0.03
-Nodes (124): EnrollmentDetailPage, MyAssignedTestsPage, TeacherProfilePage, ConfirmDialog(), ConfirmDialogProps, StatusBadge(), Button(), ButtonProps (+116 more)
+Nodes (167): CoursesPage, DataSubjectRequestsPage, EnrollmentDetailPage, PackagesPage, LABELS, StatusBadge(), statusLabel(), Tone (+159 more)
 
 ### Community 6 - "Course & Package Service Tests"
-Cohesion: 0.06
-Nodes (13): CourseService, EnrollmentService, PasswordResetRequested, Role, ADMIN, STUDENT, TEACHER, UserInvited (+5 more)
+Cohesion: 0.05
+Nodes (24): CoursePackage, CoursePackageRepository, CourseService, EnrollmentService, PasswordResetRequested, Role, ADMIN, STUDENT (+16 more)
 
 ### Community 7 - "Login Redirect & Role Guard"
-Cohesion: 0.03
-Nodes (114): loginPath(), safeRedirect(), HOME_BY_ROLE, HomeRedirect(), PROSPECT_ALLOWED, PROSPECT_HOME, prospectMayOpen(), RequireRole() (+106 more)
+Cohesion: 0.04
+Nodes (111): loginPath(), safeRedirect(), HomeRedirect(), PROSPECT_ALLOWED, PROSPECT_HOME, prospectMayOpen(), RequireRole(), auth (+103 more)
 
 ### Community 8 - "Frontend Attempt & Grading UI"
 Cohesion: 0.03
-Nodes (119): AttemptPage, GradeAttemptPage, PlacementSettingPage, TestPreviewPage, PlacementSettingPage(), ALLOWED_EXTENSIONS, AudioUploader(), onFile() (+111 more)
+Nodes (158): AttemptPage, GradingQueuePage, PlacementPage, PlacementSettingPage, TestLibraryPage, TestPreviewPage, PlacementSettingPage(), DiagnosisSummary() (+150 more)
 
 ### Community 9 - "Placement Setting Integration Tests"
-Cohesion: 0.05
-Nodes (16): BillingReportIT, StudentAccessIT, PersonalDataSummaryApiIT, AssignmentTestSupport, Placement, PlacementSettingIT, ProgressTestResultsIT, TestAssignmentIT (+8 more)
+Cohesion: 0.07
+Nodes (8): Placement, PlacementSettingIT, TestAuthoringIT, TestAuthoringSupport, TestMediaIT, TestPreviewIT, TestTopicIT, PlacementDrafts
 
 ### Community 10 - "Catalog & Billing Flow Tests"
-Cohesion: 0.06
-Nodes (8): StudentAnonymized, CatalogFlowIT, SingleTeacherIT, GuardianConsentIT, LearningAccessIT, NotificationApiIT, AnonymizationIT, OwnershipHardeningIT
+Cohesion: 0.07
+Nodes (7): CatalogFlowIT, SingleTeacherIT, GuardianConsentIT, LearningAccessIT, NotificationApiIT, AnonymizationIT, OwnershipHardeningIT
 
-### Community 11 - "Frontend Package Dependencies"
-Cohesion: 0.03
-Nodes (102): dependencies, class-variance-authority@^0.7.1, clsx@^2.1.1, @dnd-kit/core@^6.3.1, @dnd-kit/sortable@^10.0.0, @dnd-kit/utilities@^3.2.2, @fontsource-variable/inter@^5.3.0, @fontsource-variable/source-serif-4@^5.3.1 (+94 more)
+### Community 11 - "package.json"
+Cohesion: 0.05
+Nodes (49): dependencies, class-variance-authority@^0.7.1, clsx@^2.1.1, @dnd-kit/core@^6.3.1, @dnd-kit/sortable@^10.0.0, @dnd-kit/utilities@^3.2.2, @fontsource-variable/inter@^5.3.0, @fontsource-variable/source-serif-4@^5.3.1 (+41 more)
 
 ### Community 12 - "Mockito Test Matchers"
-Cohesion: 0.04
-Nodes (16): LearningEvents, AssignmentSubmitted, EssayGradingRequested, SessionReportSubmitted, VideoRoomProvider, JoinInfo, JoinKind, EMBEDDED (+8 more)
-
-### Community 13 - "Billing Reports & Import Tests"
 Cohesion: 0.05
-Nodes (12): InMemoryRateLimiter, Hits, LinkedHashMap<>, FileSystemImportTest, AssignmentFlowIT, LearningFlowSupport, SessionFeedbackIT, SessionReportFlowIT (+4 more)
+Nodes (10): GuardianConsentPending, JoinInfo, JoinKind, EMBEDDED, EXTERNAL, ParticipantRole, STUDENT, TEACHER (+2 more)
+
+### Community 13 - ".get"
+Cohesion: 0.11
+Nodes (5): BillingReportIT, PersonalDataSummaryApiIT, LearningFlowSupport, SessionFeedbackIT, SessionReportFlowIT
 
 ### Community 14 - "Auto-Submit Job & Leak Tests"
-Cohesion: 0.07
-Nodes (13): UnknownWord, AnswerLeakIT, Pair, AttemptClockIT, AttemptConcurrencyIT, AttemptSubmitQueryCountIT, AttemptTestSupport, AutoSubmitJobIT (+5 more)
+Cohesion: 0.08
+Nodes (16): AnswerLeakIT, AssignmentTestSupport, Pair, AttemptClockIT, AttemptConcurrencyIT, AttemptSubmitQueryCountIT, AttemptTestSupport, AutoSubmitJobIT (+8 more)
 
 ### Community 15 - "Booking Concurrency & Cancellation Tests"
-Cohesion: 0.06
-Nodes (15): EnrollmentCreated, BookingConcurrencyIT, CancellationPolicyIT, WithLongerCutoff, JoinExternalLinkIT, JoinServiceTest, SchedulingHardeningIT, StatusCall (+7 more)
+Cohesion: 0.08
+Nodes (13): BookingConcurrencyIT, CancellationPolicyIT, WithLongerCutoff, JoinExternalLinkIT, SchedulingHardeningIT, StatusCall, SchedulingJobsIT, SchedulingTestSupport (+5 more)
 
 ### Community 16 - "Enrollment Session Consumption"
 Cohesion: 0.07
-Nodes (8): DiscountTierSpec, PackageSpec, EnrollmentApiIT, EnrollmentLifecycleJobIT, Child, Setup, StudentStatusIT, Setup
+Nodes (8): EnrollmentApiIT, EnrollmentLifecycleJobIT, Child, Setup, SelfSignupReactivationIT, UserSourceFilterIT, Setup, Figures
 
-### Community 17 - "Session Booking & Teacher Card"
+### Community 17 - "useAuth"
 Cohesion: 0.05
-Nodes (60): useAuth(), PlaceholderPage(), PendingReportsList, PlaceholderPage, StudentHomePage, Column, DataTable(), Page (+52 more)
+Nodes (57): 2.1 Nguyên tắc đồng bộ 1-1 với Template Web FE & Graphify, 7. Điểm mù kỹ thuật & Cách phòng tránh (Pitfalls trích từ FE & Backend), useAuth(), AssignmentsPage, StudentHomePage, DateTimeText(), DateTimeTextProps, formatDateTime() (+49 more)
 
-### Community 18 - "Enrollment Sources & Queries"
-Cohesion: 0.06
-Nodes (7): EnrollmentApiImpl, State, ProficiencyService, Profile, Progress, LatestPlacement, CurrentUser
+### Community 18 - "org.springframework.transaction.annotation.Transactional"
+Cohesion: 0.13
+Nodes (4): ReceivableRow, Revenue, EnrollmentApiImpl, StudentStatus
 
-### Community 19 - "Privacy Requests & Modal Hooks"
-Cohesion: 0.05
-Nodes (68): AssignmentsPage, DataSubjectRequestsPage, LABELS, statusLabel(), Tone, TONE_CLASS, CreateRequestForm(), DataSubjectRequestsPage() (+60 more)
+### Community 19 - "session_report_dto.dart"
+Cohesion: 0.02
+Nodes (110): _accepted, build, _busy, createState, _error, _submit, AssignmentDto, AssignmentSubmission (+102 more)
 
 ### Community 20 - "AI & Billing Controllers"
-Cohesion: 0.14
-Nodes (5): NotificationService, NotificationController, UserNotificationsController, TeacherSessionsReportService, TeacherSessionsReportController
+Cohesion: 0.10
+Nodes (14): BillingReportController, ReceivableDto, CatalogAccess, SelfEnrollmentService, Offering, TeacherDirectoryImpl, TeacherProfileRepository, MyTeacherController (+6 more)
 
 ### Community 21 - "Frontend Layout & AI Routes"
 Cohesion: 0.05
-Nodes (61): AppLayout(), NAV, NavItem, ROLE_LABEL, visibleNav(), AdminAiKnowledgePage, AiAssistantPage, PlacementPage (+53 more)
+Nodes (57): AppLayout(), NAV, NavItem, ROLE_LABEL, visibleNav(), AdminAiKnowledgePage, AiAssistantPage, AdminAiKnowledgePage() (+49 more)
 
 ### Community 22 - "Test Assignment Eligibility"
-Cohesion: 0.08
-Nodes (15): Test, TestAuthoringService, AnswerInput, Detail, Summary, VersionSummary, TestScope, LIBRARY (+7 more)
+Cohesion: 0.10
+Nodes (6): Test, TestAuthoringService, AnswerInput, Detail, SaveResult, VersionSummary
 
 ### Community 23 - "Session Booking & Teacher Card"
-Cohesion: 0.05
-Nodes (52): AvailabilityEditor, BookSessionPage, VideoSettingPage, MODE_LABEL, AvailabilityEditor(), DAYS, OverlappingSession, MyTeacherCard() (+44 more)
+Cohesion: 0.04
+Nodes (71): BookSessionPage, ClassroomPage, loadScheduleCalendar(), VideoSettingPage, MODE_LABEL, VideoSettingPage(), ClassroomPage(), auth (+63 more)
 
 ### Community 24 - "Question Type Definitions"
-Cohesion: 0.06
-Nodes (18): AuthoringView, Group, Option, Question, GroupKind, LISTENING, READING, SINGLE (+10 more)
+Cohesion: 0.08
+Nodes (8): TestOption, TestQuestion, TestValidator, Rules, ValidationIssue, PlacementTailor, Selection, PlacementTailorTest
 
 ### Community 25 - "Email Verification & User Accounts"
-Cohesion: 0.08
-Nodes (6): EmailVerificationIT, ForgotPasswordRateLimitIT, RegistrationIT, SelfSignupReactivationIT, SelfSignupSecurityIT, UserSourceFilterIT
+Cohesion: 0.07
+Nodes (5): EmailVerificationIT, ForgotPasswordRateLimitIT, ForwardedHeadersRateLimitIT, RegistrationIT, SelfSignupSecurityIT
 
-### Community 26 - "Frontend Consultations & Offerings"
-Cohesion: 0.05
-Nodes (52): DashboardPage, ReceivablesPage, StudentPackagesPage, DashboardPage(), formatVnd(), PRESETS, renderPage(), DateRange (+44 more)
+### Community 26 - "DashboardPage.tsx"
+Cohesion: 0.10
+Nodes (29): RFC-4180, DashboardPage, ReceivablesPage, DashboardPage(), handleExportCsv(), formatVnd(), PRESETS, renderPage() (+21 more)
 
 ### Community 27 - "Learning Progress & Session Reports"
 Cohesion: 0.07
 Nodes (20): SessionReport, Scores, Status, CLOSED, PENDING, SUBMITTED, SessionReportService, NewAssignment (+12 more)
 
 ### Community 28 - "Teacher Profile & Directory"
-Cohesion: 0.06
-Nodes (20): CatalogAccess, ProfileService, StudentSummary, StudentProfile, CefrLevel, A1, A2, B1 (+12 more)
-
-### Community 29 - "Frontend Topics & Admin Mocks"
 Cohesion: 0.07
-Nodes (41): CreateUserDialog(), handleSubmit(), created, renderDialog(), server, GuardianConsentDialog(), GuardianConsentDialogProps, LearningFilter (+33 more)
+Nodes (19): ProfileService, StudentSummary, StudentProfile, CefrLevel, A1, A2, B1, B2 (+11 more)
+
+### Community 29 - "teacher_session_detail_sheet.dart"
+Cohesion: 0.02
+Nodes (101): bookSession, cancelSession, _dio, fetchEnrollments, fetchMyFeedback, fetchSession, fetchSessions, fetchSlots (+93 more)
 
 ### Community 30 - "Assignment Domain Model"
-Cohesion: 0.06
-Nodes (14): Assignment, AssignmentScore, Status, GRADED, PENDING, SUBMITTED, View, Submission (+6 more)
+Cohesion: 0.09
+Nodes (7): Assignment, Status, GRADED, PENDING, SUBMITTED, View, Submission
 
 ### Community 31 - "Attempt Submission & Scoring"
-Cohesion: 0.09
+Cohesion: 0.12
 Nodes (4): Viewer, OWNER, STAFF, TestAttempt
-
-### Community 33 - "Token Issuance & Revocation"
-Cohesion: 0.09
-Nodes (9): UserAccount, UserAdminService, NewUser, UserAdminController, CreateUserRequest, PolicyConsentDto, StatusRequest, UserDto (+1 more)
 
 ### Community 34 - "Authorization Matrix Tests"
 Cohesion: 0.12
 Nodes (11): AuthorizationMatrixIT, Actor, ADMIN, GRADER, OTHER_STUDENT, OTHER_TEACHER, PROSPECT, STUDENT (+3 more)
 
 ### Community 35 - "Audio Asset Domain Model"
-Cohesion: 0.09
-Nodes (9): Media, FileStorage, InMemoryFileStorage, LocalDiskFileStorage, StoredFile, AudioAssetServiceTest, FileStorageContractTest, InMemoryFileStorageTest (+1 more)
+Cohesion: 0.12
+Nodes (7): FileStorage, InMemoryFileStorage, LocalDiskFileStorage, StoredFile, FileStorageContractTest, InMemoryFileStorageTest, LocalDiskFileStorageTest
+
+### Community 36 - "instant"
+Cohesion: 0.06
+Nodes (14): PolicyConsent, LearningGoal, Knowledge, COMPREHENSION, GRAMMAR, VOCAB, Skill, GRAMMAR_VOCAB (+6 more)
 
 ### Community 37 - "User Anonymization & DSR Service"
 Cohesion: 0.10
-Nodes (16): AnonymizationService, DataSubjectRequest, Status, COMPLETED, RECEIVED, REJECTED, Type, ACCESS (+8 more)
+Nodes (15): DataSubjectRequest, Status, COMPLETED, RECEIVED, REJECTED, Type, ACCESS, ERASURE (+7 more)
 
 ### Community 38 - "Test Assignment Eligibility"
 Cohesion: 0.09
-Nodes (16): AssignmentView, SaveResult, TestPurpose, BOTH, PLACEMENT, TEACHING, TestAssignmentController, AssignRequest (+8 more)
+Nodes (21): Summary, TestPurpose, BOTH, PLACEMENT, TEACHING, TestScope, LIBRARY, PRIVATE (+13 more)
 
 ### Community 39 - "Consent Gate Filter & Service"
-Cohesion: 0.11
-Nodes (15): AuthTokenRepository, ConsentService, EmailVerificationService, InvitationService, PasswordResetService, PolicyConsentRepository, PrivacyProperties, RegistrationService (+7 more)
+Cohesion: 0.09
+Nodes (23): AuthTokenRepository, ConsentService, EmailVerificationService, GuardianConsentRepository, InvitationService, PasswordResetService, PolicyConsentRepository, AnonymizationService (+15 more)
 
 ### Community 40 - "Notification Dispatch & Consent"
-Cohesion: 0.10
-Nodes (7): NotificationDispatch, Status, FAILED, PENDING, SENDING, SENT, NotificationDispatchIT
+Cohesion: 0.13
+Nodes (6): NotificationDispatch, Status, FAILED, PENDING, SENDING, SENT
 
 ### Community 41 - "Enrollment & Availability APIs"
-Cohesion: 0.10
-Nodes (20): AvailabilityExceptionRepository, SessionReminderJob, SchedulingProperties, BookingService, CancellationService, JoinService, OutcomeService, SessionLookup (+12 more)
+Cohesion: 0.12
+Nodes (18): BookingService, CancellationService, JoinService, OutcomeService, SessionLookup, SessionOutcomeChangeRepository, SessionQueryApiImpl, SessionRepository (+10 more)
 
-### Community 42 - "Catalog Course & Events"
-Cohesion: 0.08
-Nodes (5): CoursePackage, Pricing, CoursePackageRepository, PackageDiscountTier, Offering
+### Community 42 - ".updatePackage"
+Cohesion: 0.14
+Nodes (4): DiscountTierSpec, PackageSpec, PackageDiscountTier, CourseServiceTest
 
 ### Community 43 - "Test Scoring Unit Tests"
 Cohesion: 0.13
-Nodes (7): ScoringResult, TestScoringTest, Essay, MultiChoice, Overall, SingleChoice, Skills
+Nodes (8): ScoringResult, SkillResult, TestScoringTest, Essay, MultiChoice, Overall, SingleChoice, Skills
+
+### Community 44 - "org.junit.jupiter.api.Test"
+Cohesion: 0.07
+Nodes (6): FileSystemImportTest, EnrollmentLifecycleJobTest, StudentAccessIT, AuthFlowIT, ModularityTests, NotificationControllerTest
 
 ### Community 45 - "Business Exception & Error Codes"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (3): FieldError, GlobalExceptionHandler, GlobalExceptionHandlerTest
 
 ### Community 46 - "Playwright E2E Test Helpers"
 Cohesion: 0.12
 Nodes (29): acceptInvite(), apiCall(), apiToken(), birthDateYearsAgo(), createActiveStudent(), createUser(), dialog(), ensureConsent() (+21 more)
 
+### Community 47 - "Session Reminders & User Directory"
+Cohesion: 0.10
+Nodes (3): SessionReminderJob, Preview, Session
+
 ### Community 48 - "Notification Entity Model"
-Cohesion: 0.09
-Nodes (5): Notification, NotificationRepository, NotificationDto, NotificationPageResponse, NotificationServiceTest
+Cohesion: 0.10
+Nodes (8): Notification, NotificationRepository, NotificationService, NotificationController, NotificationDto, NotificationPageResponse, UserNotificationsController, NotificationServiceTest
 
 ### Community 50 - "Placement Self-Assessed Level"
-Cohesion: 0.11
-Nodes (14): SelfAssessedLevel, ADVANCED, BEGINNER, ELEMENTARY, INTERMEDIATE, UPPER_INTERMEDIATE, PlacementService, Current (+6 more)
+Cohesion: 0.15
+Nodes (13): SelfAssessedLevel, ADVANCED, BEGINNER, ELEMENTARY, INTERMEDIATE, UPPER_INTERMEDIATE, PlacementService, Current (+5 more)
 
-### Community 51 - "Attempt Terms & Evaluation"
-Cohesion: 0.08
-Nodes (7): AttemptService, MarkedWord, PlayResult, UnknownWordsResult, AttemptController, AnswerRequest, UnknownWordsRequest
+### Community 51 - "AttemptService"
+Cohesion: 0.12
+Nodes (6): AttemptService, GradeOutcome, MarkedWord, PlayResult, UnknownWordsResult, GradingService
+
+### Community 52 - "ConsultationsPage.tsx"
+Cohesion: 0.04
+Nodes (65): PlaceholderPage(), ConsultationPage, ConsultationsPage, OfferingsPage, PlaceholderPage, ProspectHome, ConfirmDialog(), ConfirmDialogProps (+57 more)
 
 ### Community 53 - "Student Access & Path Guards"
-Cohesion: 0.15
-Nodes (3): LearningNotificationListener, SchedulingNotificationListener, Party
+Cohesion: 0.13
+Nodes (6): EmailVerificationRequested, SelfSignupActivated, SignupAttemptOnExistingAccount, IdentityNotificationListener, LearningNotificationListener, IdentityNotificationListenerTest
 
 ### Community 54 - "Placement Aim Settings"
-Cohesion: 0.10
-Nodes (8): PlacementAimSetting, PlacementAimSettingRepository, PlacementSettingService, AimTestView, View, PlacementSettingController, SettingRequest, TestDemoSeedIT
+Cohesion: 0.09
+Nodes (11): TestRepository, PlacementAimSetting, PlacementAimSettingRepository, PlacementSetting, PlacementSettingRepository, PlacementSettingService, AimTestView, View (+3 more)
 
 ### Community 55 - "Learning Domain Events"
-Cohesion: 0.11
-Nodes (7): AssignmentGraded, LearningPathApproved, PathDraftReady, TestAssigned, TestAttemptCompleted, TestAttemptResultUpdated, LearningNotificationListenerTest
+Cohesion: 0.10
+Nodes (11): LearningEvents, AssignmentGraded, AssignmentSubmitted, EssayGradingRequested, LearningPathApproved, PathDraftReady, SessionReportOverdue, SessionReportSubmitted (+3 more)
 
 ### Community 56 - "Notification Dispatch & Consent"
 Cohesion: 0.10
-Nodes (7): DispatchService, InApp, TransactionSynchronization, NotificationAnonymizationListener, NotificationDispatchRepository, RetryDispatchJob, NotificationDispatchTest
+Nodes (6): DispatchService, InApp, TransactionSynchronization, NotificationAnonymizationListener, NotificationDispatchRepository, NotificationDispatchTest
 
 ### Community 57 - "Test Demo Data Seeder"
-Cohesion: 0.12
-Nodes (18): KnowledgeScore, TestDemoSeed, Label, DraftInput, GroupInput, OptionInput, QuestionInput, Knowledge (+10 more)
+Cohesion: 0.16
+Nodes (13): TestDemoSeed, Label, DraftInput, GroupInput, OptionInput, QuestionInput, CefrLevel, A1 (+5 more)
 
-### Community 58 - "Frontend Auth & API Client"
-Cohesion: 0.10
-Nodes (25): RFC-9457, AuthContext, AuthContextValue, AuthProvider(), AuthStatus, prefetchStudentStatus(), Status(), queryClient (+17 more)
+### Community 58 - "vitest"
+Cohesion: 0.06
+Nodes (48): RFC-9457, 2. 7 hạng mục nền tảng bắt buộc xử lý ở Phase 0, AuthContext, AuthProvider(), AuthStatus, prefetchStudentStatus(), Status(), queryClient (+40 more)
 
 ### Community 59 - "Catalog Domain Events"
 Cohesion: 0.13
-Nodes (15): CatalogEvents, ConsultationRequested, EnrollmentActivated, EnrollmentRenewalDue, ReassignedEnrollment, RenewalReason, EXPIRING, LOW_SESSIONS (+7 more)
+Nodes (14): CatalogEvents, ConsultationRequested, EnrollmentActivated, EnrollmentRenewalDue, ReassignedEnrollment, RenewalReason, EXPIRING, LOW_SESSIONS (+6 more)
 
 ### Community 60 - "Token Issuance & Revocation"
-Cohesion: 0.11
-Nodes (8): AuthService, Session, AuthToken, Type, EMAIL_VERIFY, INVITE, PASSWORD_RESET, REFRESH
+Cohesion: 0.09
+Nodes (9): AuthService, Session, AuthToken, Type, EMAIL_VERIFY, INVITE, PASSWORD_RESET, REFRESH (+1 more)
 
-### Community 61 - "Mockito Test Matchers"
-Cohesion: 0.13
-Nodes (11): UserDirectoryImpl, SignupSource, ADMIN, SELF, UserStatus, ACTIVE, AWAITING_GUARDIAN_CONSENT, INACTIVE (+3 more)
-
-### Community 62 - "Flutter Login Screen"
-Cohesion: 0.08
-Nodes (26): build, LoginScreen, _LoginScreenState, authProvider, activeIcon, build, createState, description (+18 more)
+### Community 62 - "package:flutter_riverpod/flutter_riverpod.dart"
+Cohesion: 0.03
+Nodes (46): build, KemCapApp, appRouterProvider, _AuthRouterRefresh, contains, first, isProspectAllowedPath, kProspectAllowedSegments (+38 more)
 
 ### Community 63 - "Payment Record Fields"
-Cohesion: 0.12
-Nodes (3): Receivable, PaymentRecorded, PaymentServiceTest
+Cohesion: 0.06
+Nodes (5): Receivable, PaymentRecorded, ProfileBase, EntityTimestampListener, PaymentServiceTest
 
 ### Community 64 - "Learning Path Draft & Approval"
-Cohesion: 0.12
-Nodes (7): LearningPath, Changes, Status, ACTIVE, ARCHIVED, DRAFT, LearningPathDraftTest
+Cohesion: 0.09
+Nodes (8): State, LearningPath, Changes, Status, ACTIVE, ARCHIVED, DRAFT, LearningPathDraftTest
 
 ### Community 65 - "CEFR Vocabulary Levels"
-Cohesion: 0.11
-Nodes (11): VocabLevel, A1, A2, ABOVE_B2, B1, B2, VocabLookup, VocabService (+3 more)
+Cohesion: 0.09
+Nodes (12): VocabLevel, A1, A2, ABOVE_B2, B1, B2, VocabLookup, VocabService (+4 more)
 
 ### Community 66 - "Enrollment & Availability APIs"
-Cohesion: 0.09
-Nodes (13): SessionOutcomeChange, SessionOutcomeChangeRepository, SystemCancelListener, OutcomeChangeDto, SessionStatus, BOOKED, CANCELLED_LATE, CANCELLED_ON_TIME (+5 more)
+Cohesion: 0.12
+Nodes (12): SessionOutcomeChange, OutcomeChangeDto, OutcomeRequest, SessionStatus, BOOKED, CANCELLED_LATE, CANCELLED_ON_TIME, CANCELLED_SYSTEM (+4 more)
+
+### Community 67 - "assignments_section.dart"
+Cohesion: 0.04
+Nodes (56): _asMap, _asMapList, dio, fetchArchivedPaths, fetchAssignments, fetchLearningPath, fetchProficiency, fetchProgress (+48 more)
 
 ### Community 68 - "AI Knowledge Categories"
 Cohesion: 0.13
-Nodes (11): KnowledgeCategory, BILLING, BOOKING, GENERAL, LEARNING, PLACEMENT, POLICY, KnowledgeDoc (+3 more)
+Nodes (10): KnowledgeCategory, BILLING, BOOKING, GENERAL, LEARNING, PLACEMENT, POLICY, KnowledgeDoc (+2 more)
 
-### Community 69 - "Enrollment Controller Endpoints"
-Cohesion: 0.12
-Nodes (7): EnrollmentController, AssignmentDto, CancelRequest, ChangeTeacherRequest, CreateEnrollmentRequest, EnrollmentDto, ExtendRequest
+### Community 69 - "org.springframework.security.access.prepost.PreAuthorize"
+Cohesion: 0.07
+Nodes (18): EnrollmentController, CancelRequest, ChangeTeacherRequest, CreateEnrollmentRequest, EnrollmentDto, ExtendRequest, SelfEnrollmentController, SelfEnrollRequest (+10 more)
 
 ### Community 70 - "AI Assistant Learning Plans"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (5): AiAssistantService, AiLearningPlanDto, PlanMilestoneDto, RecommendedPackageDto, TierChoice
 
+### Community 71 - "statement_dto.dart"
+Cohesion: 0.03
+Nodes (58): _definedApiBaseUrl, Env, addDays, DateTimeUtils, defaultTimeZone, formatDate, formatDateTime, formatIso (+50 more)
+
 ### Community 72 - "Attempt Evaluator Logic"
-Cohesion: 0.12
+Cohesion: 0.16
 Nodes (4): AttemptEvaluator, Evaluation, PaperWords, PaperWordsTest
 
 ### Community 73 - "Enrollment & Availability APIs"
-Cohesion: 0.13
-Nodes (6): AvailabilityException, SlotGenerator, Busy, Slot, Window, SlotServiceTest
+Cohesion: 0.17
+Nodes (6): SchedulingProperties, SlotGenerator, Busy, Slot, Window, SlotServiceTest
 
 ### Community 74 - "Diagnosis Knowledge Evaluation"
 Cohesion: 0.19
 Nodes (5): DiagnosisTest, ByKnowledge, FallbackBands, LevelByQuestion, WeakTopics
 
-### Community 75 - "AI Ollama Properties"
-Cohesion: 0.11
-Nodes (5): AiProperties, Ollama, FakeAiClient, OllamaAiClient, AiStatusDto
+### Community 75 - "FakeAiClient"
+Cohesion: 0.23
+Nodes (3): AiProperties, Ollama, FakeAiClient
 
 ### Community 77 - "Test Topic Management"
 Cohesion: 0.15
 Nodes (7): TestTopic, TestTopicRepository, TopicController, CreateRequest, UpdateRequest, TopicService, TopicView
 
-### Community 78 - "Frontend Router & Package Pages"
-Cohesion: 0.16
-Nodes (28): useFieldIssue(), EditorAction, EditorGroup, EditorQuestion, MAX_OPTIONS, ADD_SUB_QUESTION, ChoiceEditor(), EssayEditor() (+20 more)
+### Community 78 - "Button"
+Cohesion: 0.04
+Nodes (106): Button(), ButtonProps, buttonVariants, AudioUploader(), CefrBandsEditor(), update(), focusPath(), IssuesContext (+98 more)
 
 ### Community 79 - "Consent Gate Request Filter"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (4): ConsentGateFilter, OncePerRequestFilter, SecurityFilterContributor, ConsentGateFilterTest
 
 ### Community 80 - "Learning Path Milestones"
-Cohesion: 0.23
+Cohesion: 0.21
 Nodes (4): PathSpec, MilestoneSpec, TopicSpec, LearningPathServiceTest
 
 ### Community 81 - "Audio Asset Domain Model"
-Cohesion: 0.11
-Nodes (8): AudioAsset, AudioAssetRepository, AudioAssetService, TransactionSynchronization, MediaAccessPolicy, MediaReadGrant, TestMediaController, UploadResponse
+Cohesion: 0.09
+Nodes (8): AudioAsset, AudioAssetRepository, AudioAssetService, Media, TransactionSynchronization, MediaAccessPolicy, TestVersionRepository, AudioAssetServiceTest
 
 ### Community 82 - "Attempt Knowledge Scoring"
-Cohesion: 0.11
-Nodes (9): AttemptSkill, AttemptSkillRepository, AttemptTopic, AttemptTopicRepository, PreliminaryResults, Preliminary, SkillLevel, WeakTopic (+1 more)
+Cohesion: 0.06
+Nodes (16): Profile, AttemptKnowledge, AttemptKnowledgeRepository, AttemptSkill, AttemptSkillRepository, AttemptTopic, AttemptTopicRepository, PlacementDiagnosisReader (+8 more)
 
 ### Community 83 - "Consultation Controller Endpoints"
-Cohesion: 0.14
-Nodes (11): ConsultationController, AdminRequestDto, CreateRequest, MyRequestDto, UpdateRequest, ConsultationRequestRepository, ConsultationService, ConsultationStatus (+3 more)
+Cohesion: 0.11
+Nodes (13): ConsultationController, AdminRequestDto, CreateRequest, MyRequestDto, UpdateRequest, ConsultationRequest, ConsultationRequestRepository, ConsultationService (+5 more)
 
 ### Community 84 - "Catalog Course & Events"
 Cohesion: 0.13
-Nodes (9): CatalogItemStatus, ACTIVE, INACTIVE, Course, CourseRepository, CourseController, CourseDto, CreateCourseRequest (+1 more)
+Nodes (8): CatalogItemStatus, ACTIVE, INACTIVE, Course, CourseController, CourseDto, CreateCourseRequest, UpdateCourseRequest
 
-### Community 85 - "Enrollment Sources & Queries"
-Cohesion: 0.11
-Nodes (10): SelfEnrollmentService, OfferingController, OfferingDiscountTierDto, OfferingDto, PaymentInstructionsDto, SelfEnrollmentController, SelfEnrollRequest, StudentStatusController (+2 more)
+### Community 85 - "OfferingController"
+Cohesion: 0.18
+Nodes (7): Pricing, OfferingController, OfferingDiscountTierDto, OfferingDto, PaymentInstructionsDto, PublicCourseDto, PublicOfferingsResponse
 
-### Community 86 - "Proficiency & CEFR Assessment"
-Cohesion: 0.10
-Nodes (13): ProficiencyAssessment, Cefr, A1, A2, B1, B2, C1, C2 (+5 more)
+### Community 86 - "ProficiencyAssessment"
+Cohesion: 0.05
+Nodes (31): Status, ACHIEVED, ACTIVE, DROPPED, Type, BUSINESS, COMMUNICATION, IELTS (+23 more)
 
 ### Community 87 - "Auth Controller & Policy Consent"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (11): AuthController, AcceptInviteRequest, ForgotPasswordRequest, LoginRequest, PolicyResponse, ResendVerificationRequest, ResetPasswordRequest, TokenResponse (+3 more)
 
-### Community 88 - "AI Placement Summary API"
-Cohesion: 0.13
-Nodes (4): PlacementSummaryApiImpl, PlacementDiagnosisReader, PlacementDiagnosisForAi, PlacementSummary
+### Community 88 - "PlacementSummary"
+Cohesion: 0.27
+Nodes (5): OfferingSummary, DiscountTierOption, PlacementSummaryApiImpl, PlacementSummary, PlacementSummaryApi
 
 ### Community 89 - "Diagnosis Evaluation Engine"
-Cohesion: 0.17
-Nodes (9): Diagnosis, Item, KnowledgeScore, Result, SkillLevel, TopicScore, VocabCount, DiagnosisProperties (+1 more)
+Cohesion: 0.25
+Nodes (6): Diagnosis, Item, KnowledgeScore, Result, SkillLevel, TopicScore
 
-### Community 90 - "Frontend Router & Package Pages"
-Cohesion: 0.12
-Nodes (20): TestEditorPage, focusPath(), IssuesContext, parentPath(), AddKind, describePath(), EditorDraft, groupLabel() (+12 more)
+### Community 90 - "student_home_tab.dart"
+Cohesion: 0.04
+Nodes (54): build, kStatusLabels, label, _palette, status, StatusBadge, statusLabel, StatusMeta (+46 more)
 
-### Community 91 - "Frontend Router & Package Pages"
-Cohesion: 0.16
-Nodes (26): blankGroup(), blankOption(), blankQuestion(), cloneGroup(), cloneQuestion(), EditorOption, editorReducer(), fromDraft() (+18 more)
+### Community 91 - "session_feedback_dto.dart"
+Cohesion: 0.04
+Nodes (50): CancelPreviewDto, cutoffAt, fromJson, hashCode, operator, parsed, _requireUtcDateTime, toJson (+42 more)
 
 ### Community 92 - "Payment & Receivable Entities"
-Cohesion: 0.09
-Nodes (3): AttemptPlay, AttemptUnknownWord, RetakeOverride
+Cohesion: 0.10
+Nodes (8): AttemptPlay, Key, AttemptPlayRepository, AttemptUnknownWord, AttemptView, Play, SavedAnswer, PlacementAimView
 
 ### Community 93 - "Payment Record Fields"
 Cohesion: 0.14
@@ -689,29 +707,33 @@ Nodes (11): Payment, Method, BANK_TRANSFER, CASH, OTHER, Statement, BillingContr
 Cohesion: 0.08
 Nodes (25): app, jobs, privacy, providers, ratelimit, security, enabled, password (+17 more)
 
-### Community 95 - "Essay Grading Integration Tests"
+### Community 95 - "AssignmentFlowIT"
 Cohesion: 0.14
-Nodes (5): EnrollmentLifecycleStartupIT, ForwardedHeadersRateLimitIT, GradingIT, Setup, LearningPathQueryCountIT
+Nodes (4): AssignmentFlowIT, GradingIT, Setup, LearningPathQueryCountIT
 
 ### Community 96 - "Attempt Initiation & Views"
-Cohesion: 0.16
-Nodes (11): GradeOutcome, ResultView, AnswerResult, DiagnosisView, KnowledgeRow, Score, SkillRow, WeakTopic (+3 more)
+Cohesion: 0.11
+Nodes (13): ResultAssembler, Outcome, ResultView, AnswerResult, DiagnosisView, KnowledgeRow, Score, SkillRow (+5 more)
 
 ### Community 97 - "Flutter Pubspec Dependencies"
 Cohesion: 0.08
 Nodes (24): dependencies, cupertino_icons, dio, flutter, flutter_localizations, flutter_riverpod, flutter_secure_storage, go_router (+16 more)
 
 ### Community 99 - "Guardian Consent Entity"
-Cohesion: 0.16
-Nodes (7): GuardianConsent, GuardianConsentRepository, GuardianConsentService, ConsentInput, GuardianConsentController, ConsentRequest, GuardianConsentDto
+Cohesion: 0.18
+Nodes (5): GuardianConsent, ConsentInput, GuardianConsentController, ConsentRequest, GuardianConsentDto
 
 ### Community 100 - "Milestone Topic Attachment"
-Cohesion: 0.15
+Cohesion: 0.13
 Nodes (9): Milestone, Status, DONE, IN_PROGRESS, PLANNED, Topic, Status, DONE (+1 more)
 
-### Community 101 - "Learning Goal Repository"
-Cohesion: 0.12
-Nodes (12): LearningGoal, Status, ACHIEVED, ACTIVE, DROPPED, Type, BUSINESS, COMMUNICATION (+4 more)
+### Community 101 - "student_schedule_tab.dart"
+Cohesion: 0.04
+Nodes (50): _activeSection, _authEpoch, _bookingSlotsToken, _buildBookingSection, _buildEnrollmentSelectors, _buildMySessionsSection, canRate, createState (+42 more)
+
+### Community 103 - "Session Reminders & User Directory"
+Cohesion: 0.16
+Nodes (7): CounterAction, CONSUME, CONSUME_RELEASED, RELEASE, RESERVE, UNCONSUME, SessionOutcomeTest
 
 ### Community 104 - "Local Profile & LiveKit Config"
 Cohesion: 0.09
@@ -726,84 +748,88 @@ Cohesion: 0.09
 Nodes (22): compilerOptions, allowArbitraryExtensions, allowImportingTsExtensions, baseUrl, erasableSyntaxOnly, jsx, lib, module (+14 more)
 
 ### Community 107 - "Test Assignment Lifecycle"
-Cohesion: 0.14
-Nodes (4): TestAssignment, TestAssignmentTerms, AssignmentTerms, Terms
+Cohesion: 0.09
+Nodes (11): TestAssignment, TestAssignmentRepository, TestAssignmentService, AssignmentView, Opened, Started, TestAssignmentTerms, AssignmentTerms (+3 more)
 
-### Community 108 - "Billing Receivable Reports"
-Cohesion: 0.19
-Nodes (9): BillingReportService, ReceivableRow, Revenue, PaymentRepository, PaymentService, ReceivableRepository, BillingReportController, ReceivableDto (+1 more)
+### Community 108 - "PaymentService"
+Cohesion: 0.33
+Nodes (5): BillingReportService, PaymentRepository, PaymentService, ReceivableRepository, BillingFlowTest
 
-### Community 109 - "Enrollment & Availability APIs"
-Cohesion: 0.20
-Nodes (7): AvailabilityService, ExceptionSpec, RuleSpec, AvailabilityController, ExceptionDto, ExceptionRequest, RuleDto
+### Community 109 - "AvailabilityException"
+Cohesion: 0.11
+Nodes (9): AvailabilityException, AvailabilityExceptionRepository, AvailabilityService, ExceptionSpec, RuleSpec, AvailabilityController, ExceptionDto, ExceptionRequest (+1 more)
 
 ### Community 110 - "Core Application Configuration"
 Cohesion: 0.10
 Nodes (21): app, auth, enrollment, frontend-url, livekit, mail, privacy, security (+13 more)
 
-### Community 111 - "Privacy Requests & Modal Hooks"
-Cohesion: 0.17
-Nodes (15): NotificationBell(), items, LocationProbe(), read, renderBell(), server, formatRelativeTime(), NOTIFICATION_TYPE_LABELS (+7 more)
+### Community 111 - "teacher_availability_tab.dart"
+Cohesion: 0.04
+Nodes (49): availabilityRepositoryProvider, _addingEx, _addRule, build, _buildExceptionsCard, _buildRulesCard, _confirm, _confirmReload (+41 more)
 
-### Community 112 - "Frontend Router & Package Pages"
-Cohesion: 0.11
-Nodes (15): EditorState, initialEditorState, levelCounts(), skillTotals(), EMPTY, run(), toDraft(), topicCounts() (+7 more)
+### Community 112 - "EnrollmentRepository"
+Cohesion: 0.07
+Nodes (19): EnrollmentSource, ADMIN, SELF, EnrollmentStatus, ACTIVE, CANCELLED, EXHAUSTED, EXPIRED (+11 more)
 
-### Community 113 - "Signup & Consent Events"
-Cohesion: 0.16
-Nodes (6): EmailVerificationRequested, GuardianConsentPending, SelfSignupActivated, SignupAttemptOnExistingAccount, IdentityNotificationListener, IdentityNotificationListenerTest
+### Community 113 - "session_dto.dart"
+Cohesion: 0.05
+Nodes (40): bookedBy, cancelledBy, cancelReason, canRate, copyWith, durationMinutes, endsAt, enrollmentId (+32 more)
 
 ### Community 114 - "Learning Path Milestones"
-Cohesion: 0.24
-Nodes (4): DiagnosisSnapshot, WeakTopic, PathDraftGenerator, PathDraftProperties
+Cohesion: 0.22
+Nodes (6): DiagnosisSnapshot, KnowledgeScore, UnknownWord, WeakTopic, PathDraftGenerator, PathDraftProperties
 
-### Community 115 - "Path Draft & Attempt Results"
-Cohesion: 0.14
-Nodes (4): AssignmentResult, MyAttempt, AssignmentAttemptTest, Late
+### Community 115 - "notification_dto.dart"
+Cohesion: 0.05
+Nodes (37): AppNotification, body, copyWith, createdAt, fromJson, hashCode, hasNextPage, id (+29 more)
 
-### Community 116 - "Attempt Grading & Sources"
-Cohesion: 0.13
-Nodes (13): AttemptSource, ASSIGNMENT, PLACEMENT, AttemptStatus, AWAITING_GRADING, COMPLETED, IN_PROGRESS, GradingView (+5 more)
+### Community 116 - "AttemptSource"
+Cohesion: 0.10
+Nodes (13): Progress, AssignmentResult, MyAttempt, AttemptSource, ASSIGNMENT, PLACEMENT, AttemptStatus, AWAITING_GRADING (+5 more)
 
 ### Community 117 - "Learning Path Controller"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (9): PathDraftController, ApproveRequest, DraftDto, DraftListItem, DraftSpec, DraftState, LatestPlacementDto, RegenerateRequest (+1 more)
 
 ### Community 118 - "Course & Package Service Tests"
-Cohesion: 0.15
-Nodes (5): EmailSender, EmailMessage, FakeEmailSender, SmtpEmailSender, EventRedeliveryIT
+Cohesion: 0.18
+Nodes (3): EmailSender, EmailMessage, SmtpEmailSender
 
-### Community 120 - "Flutter Auth Provider"
-Cohesion: 0.12
-Nodes (14): authRepositoryProvider, AuthNotifier, AuthState, build, copyWith, errorMessage, isAuthenticated, isInitialized (+6 more)
+### Community 120 - "enrollment_dto.dart"
+Cohesion: 0.03
+Nodes (57): authRepositoryProvider, acceptPolicy, build, copyWith, errorMessage, handleSessionExpired, isAuthenticated, isConsentRequired (+49 more)
+
+### Community 121 - "Enrollment Created Listeners"
+Cohesion: 0.16
+Nodes (5): EnrollmentCreatedListener, PathDraftListener, PathDraftService, TestAttemptCompleted, PathDraftListenerTest
 
 ### Community 122 - "Session Feedback Service"
 Cohesion: 0.20
 Nodes (4): SessionFeedback, FeedbackController, FeedbackDto, RateRequest
 
-### Community 123 - "Attempt Initiation & Views"
-Cohesion: 0.15
-Nodes (10): Opened, Started, AttemptView, Play, SavedAnswer, PaperView, PaperGroup, PaperOption (+2 more)
+### Community 123 - "TestVersion"
+Cohesion: 0.11
+Nodes (15): AuthoringView, Group, Option, Question, GroupKind, LISTENING, READING, SINGLE (+7 more)
 
 ### Community 124 - "Scheduling Event Listeners"
 Cohesion: 0.24
 Nodes (6): CancelCause, ANONYMIZED, TEACHER_REASSIGNED, USER_DEACTIVATED, SchedulingNotificationListenerTest, Sent
 
 ### Community 125 - "Frontend Theme Management"
-Cohesion: 0.20
-Nodes (15): apply(), getThemeChoice(), initTheme(), listeners, resolve(), ResolvedTheme, setThemeChoice(), subscribe() (+7 more)
+Cohesion: 0.12
+Nodes (23): HOME_BY_ROLE, LandingPage, apply(), getThemeChoice(), initTheme(), listeners, resolve(), ResolvedTheme (+15 more)
 
 ### Community 126 - "AI Vocabulary Explain API"
-Cohesion: 0.18
-Nodes (5): VocabCardDto, VocabExampleDto, VocabQuizDto, VocabApiImpl, VocabApi
+Cohesion: 0.15
+Nodes (7): AiChatResponseDto, RagSourceDto, VocabCardDto, VocabExampleDto, VocabQuizDto, VocabApiImpl, VocabApi
 
 ### Community 127 - "Learning Path Controller"
-Cohesion: 0.23
-Nodes (9): Source, PLACEMENT, TEACHER, LearningPathController, CreatePathRequest, MilestoneDto, PathDto, TopicDto (+1 more)
+Cohesion: 0.13
+Nodes (11): Source, PLACEMENT, TEACHER, PathRevision, LearningPathController, CreatePathRequest, MilestoneDto, PathDto (+3 more)
 
 ### Community 128 - "Video Provider Mode Enum"
-Cohesion: 0.21
-Nodes (7): VideoProviderMode, EXTERNAL_LINK, FAKE, LIVEKIT, VideoProviderSettingRepository, VideoSettingService, View
+Cohesion: 0.19
+Nodes (8): VideoProviderMode, EXTERNAL_LINK, FAKE, LIVEKIT, VideoProviderSetting, VideoProviderSettingRepository, VideoSettingService, View
 
 ### Community 129 - "Datasource Credentials Config"
 Cohesion: 0.11
@@ -813,17 +839,17 @@ Nodes (18): name, password, url, username, enabled, out-of-order, max-file-size,
 Cohesion: 0.12
 Nodes (6): Flutter, AppDelegate, SceneDelegate, RunnerTests, Testing, UIKit
 
-### Community 131 - "Flutter Environment Config"
-Cohesion: 0.11
-Nodes (10): _definedApiBaseUrl, Env, createState, dispose, _emailController, _fillDemo, _formKey, _obscurePassword (+2 more)
+### Community 131 - "student_schedule_provider.dart"
+Cohesion: 0.02
+Nodes (135): build, createState, dispose, _emailController, _fillDemo, _formKey, LoginScreen, _LoginScreenState (+127 more)
 
 ### Community 132 - "AI Distillation Scripts"
-Cohesion: 0.20
+Cohesion: 0.21
 Nodes (6): call_ollama(), main(), strip_fences(), call_gemini(), main(), to_chatml()
 
 ### Community 133 - "Test Scoring & Late Submissions"
-Cohesion: 0.23
-Nodes (3): TestScoring, Question, Regrade
+Cohesion: 0.17
+Nodes (4): TestScoring, Question, Late, Regrade
 
 ### Community 135 - "Shadcn Components Configuration"
 Cohesion: 0.12
@@ -833,65 +859,81 @@ Nodes (16): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+8 mor
 Cohesion: 0.12
 Nodes (16): compilerOptions, allowImportingTsExtensions, erasableSyntaxOnly, lib, module, moduleDetection, noEmit, noFallthroughCasesInSwitch (+8 more)
 
-### Community 137 - "Proficiency & CEFR Assessment"
-Cohesion: 0.24
-Nodes (7): ProficiencyController, AssessmentDto, AssessmentRequest, GoalDto, GoalRequest, GoalUpdateRequest, ProfileDto
+### Community 137 - "availability_dto.dart"
+Cohesion: 0.05
+Nodes (39): apiValue, AvailabilityDayOfWeek, AvailabilityException, AvailabilityExceptionDto, AvailabilityExceptionRequest, AvailabilityRule, AvailabilityRuleDto, date (+31 more)
 
-### Community 139 - "Flutter API Client & Auth"
-Cohesion: 0.12
-Nodes (10): _AuthInterceptor, cookies, dio, dioProvider, extractRefreshCookie, _isRefreshing, null, onError (+2 more)
+### Community 139 - "teacher_availability_tab_test.dart"
+Cohesion: 0.03
+Nodes (50): accessToken, AuthInterceptor, cookies, createRefreshDio, dio, dioProvider, extractRefreshCookie, null (+42 more)
 
-### Community 140 - "Flutter Router & Role Shells"
-Cohesion: 0.13
-Nodes (4): build, KemCapApp, appRouterProvider, auth
+### Community 140 - "proficiency_dto.dart"
+Cohesion: 0.05
+Nodes (36): assessedAt, assessedBy, AssessmentItem, attemptId, cefr, current, fromJson, grammarVocab (+28 more)
 
 ### Community 141 - "Project Guide & JWT Docs"
 Cohesion: 0.15
 Nodes (15): KemCap Architecture & Development Guide (PROJECT_GUIDE.md), Stateless JWT HS256 Access Token (TOKEN_EXPIRED), Refresh Token Cookie (refresh_token), KemCap Full-Stack Technology Overview, Privacy & Data Subject Requests Feature (FR-030, FR-031), Admin Users & Guardian Consent Feature, Auth, Invite & Policy Consent Feature, iOS Launch Screen Assets (LaunchImage.imageset) (+7 more)
 
-### Community 142 - "Flutter App Theme & Main"
-Cohesion: 0.14
-Nodes (5): AppTheme, _seedColor, main, build, main
+### Community 142 - "student_schedule_tab_test.dart"
+Cohesion: 0.01
+Nodes (130): AuthNotifier, AuthState, SchedulingRepository, acceptPolicy, acceptPolicyCalls, activeStudent, build, _FakeAuthNotifier (+122 more)
 
 ### Community 143 - "Platform Architecture & Guides"
 Cohesion: 0.13
 Nodes (15): Backend Service (Spring Boot 4.1 + Spring Modulith), Backend Environment Variables, Spring Profiles (local, demo-seed), FE Feature Resources Guide, Business Error Codes (RFC 9457), Known FE-BE Contract Bugs, Frontend HTML Entry Point (index.html), Main TSX Entry (/src/main.tsx) (+7 more)
 
-### Community 145 - "Flutter Auth Repository"
-Cohesion: 0.13
-Nodes (9): AuthException, AuthRepository, dio, login, logout, message, restoreSession, storage (+1 more)
+### Community 144 - "MyAssignedTestsPage.tsx"
+Cohesion: 0.11
+Nodes (29): MyAssignedTestsPage, ProgressPage, ProgressPage(), SkillChart, proficiency, progress, renderPage(), ChartTooltip() (+21 more)
 
-### Community 146 - "Flutter Secure Token Storage"
-Cohesion: 0.13
-Nodes (11): clear, _keyAccessToken, _keyRefreshToken, _keyUser, readAccessToken, readRefreshToken, readUser, saveSession (+3 more)
+### Community 145 - "auth_repository.dart"
+Cohesion: 0.04
+Nodes (38): ApiError, apiErrorMessage, code, details, errors, field, FieldError, fromDioException (+30 more)
+
+### Community 146 - "student_learning_tab_test.dart"
+Cohesion: 0.01
+Nodes (117): TokenStorage, AuthRepository, LearningRepository, accessToken, _AdapterHandler, clear, cleared, close (+109 more)
 
 ### Community 147 - "Flutter User Summary Model"
-Cohesion: 0.14
-Nodes (12): email, fromApi, fromJson, fullName, id, role, timezone, toApi (+4 more)
+Cohesion: 0.09
+Nodes (21): consentRequired, copyWith, currentPolicyVersion, email, fromApi, fromJson, fullName, id (+13 more)
 
-### Community 148 - "Paper View DTOs"
-Cohesion: 0.27
-Nodes (3): PlacementTailor, Selection, PlacementTailorTest
+### Community 148 - "teacher_profile_dto.dart"
+Cohesion: 0.06
+Nodes (30): AssignedTeacherDto, bio, certificates, fromJson, fullName, hashCode, map, meetingUrl (+22 more)
 
 ### Community 150 - "Local AI & Distillation Docs"
 Cohesion: 0.21
 Nodes (12): Distillation Benchmark (evaluate_ollama.py), Embedding Model (granite-embedding:278m), Local AI (Ollama) & Knowledge Distillation Kit, Distilled Ollama Model (english-tutor / Modelfile), Ollama Local Runtime (8 GB RAM CPU), Student Models (Qwen2.5-1.5B / Qwen2.5-3B-Instruct), Distillation Task: Learning Plan JSON (AiLearningPlanDto), Distillation Task: Grounded Website RAG Q&A (+4 more)
 
-### Community 151 - "Package Controller & Teacher Change"
-Cohesion: 0.23
-Nodes (4): StudentTeacherChange, StudentTeacherController, ChangeStudentTeacherRequest, StudentTeacherDto
+### Community 151 - ".create"
+Cohesion: 0.12
+Nodes (5): EnrollmentCreated, StudentTeacherChange, StudentTeacherController, ChangeStudentTeacherRequest, StudentTeacherDto
 
-### Community 153 - "Identity & Async Configuration"
+### Community 152 - "InMemoryRateLimiter"
 Cohesion: 0.17
-Nodes (5): PathDraftPropertiesTest, Config, DiagnosisPropertiesTest, Config, SecurityPropertiesTest
+Nodes (4): InMemoryRateLimiter, Hits, LinkedHashMap<>, InMemoryRateLimiterTest
+
+### Community 153 - "org.junit.jupiter.params.provider.ValueSource"
+Cohesion: 0.15
+Nodes (5): AssignmentScore, AssignmentScoreTest, PathDraftPropertiesTest, Config, DiagnosisPropertiesTest
 
 ### Community 154 - "Modulith & Feature Docs"
-Cohesion: 0.20
-Nodes (8): Courses & Packages Feature, Enrollments & Student Packages Feature, Student & Teacher Profiles Feature, Notification Bell Feature, ModularityTests Module Boundary Verification, Module: catalog, Module: notification, Module: shared
+Cohesion: 0.12
+Nodes (16): Admin Dashboard & Reports Feature, Billing, Payments & Receivables Feature, Courses & Packages Feature, Enrollments & Student Packages Feature, Student & Teacher Profiles Feature, LiveKit Classroom Feature, Notification Bell Feature, Teacher Availability & Exceptions Feature (+8 more)
 
 ### Community 155 - "Catalog Course & Events"
-Cohesion: 0.35
+Cohesion: 0.28
 Nodes (5): PackageController, CreatePackageRequest, DiscountTierDto, PackageDto, UpdatePackageRequest
+
+### Community 156 - "Privacy & Diagnosis Properties"
+Cohesion: 0.20
+Nodes (3): DiagnosisProperties, StorageProperties, Config
+
+### Community 157 - "Kế hoạch Phát triển KemCap Mobile (Flutter) — Nhóm 4 người (3 tuần)"
+Cohesion: 0.08
+Nodes (24): 10.1 Chiến lược nhánh & Chu trình 1 tác vụ (`Issue -> Branch -> PR -> Squash & Merge`), 10.2 Cấu hình GitHub Repository (`duystts/KemCap`), 10.3 Hệ thống Labels, 3 Milestones & GitHub Projects (Kanban), 10.4 Backlog 18 GitHub Issues (`MOB-01` -> `MOB-18`), 10.5 Quy tắc Review chéo & Xử lý Conflict, 10.6 Bộ file tự động hóa GitHub đi kèm trong repo, 10. Kế hoạch vận hành kết hợp GitHub (Trunk-based + Issues/Projects + Squash & Merge), 1.1 Hiện trạng codebase `mobile/` (tại commit `4993d6f` / `72bb8e4`) (+16 more)
 
 ### Community 159 - "Actuator Health & Mail Config"
 Cohesion: 0.17
@@ -910,8 +952,20 @@ Cohesion: 0.25
 Nodes (5): AuthorizationMatrixIT & @PreAuthorize Rule, gitleaks Secret Prevention, Tracked Graphify Artifacts (graphify-out/), KemCap Project Agent Guidelines (AGENTS.md), Testing, E2E (Playwright), Load (k6) & CI Pipeline
 
 ### Community 164 - "Access Token & Auth Service"
-Cohesion: 0.25
+Cohesion: 0.23
 Nodes (3): AccessTokenIssuer, SecurityProperties, Config
+
+### Community 165 - "TestAttemptRepository"
+Cohesion: 0.11
+Nodes (5): AttemptUnknownWordRepository, TestAnswer, TestAnswerRepository, TestAttemptRepository, TestAnonymizationListener
+
+### Community 166 - "SchedulingNotificationListener"
+Cohesion: 0.12
+Nodes (5): NotificationFormat, SchedulingNotificationListener, Party, SessionView, NotificationFormatTest
+
+### Community 167 - "devDependencies"
+Cohesion: 0.08
+Nodes (23): devDependencies, jsdom@^29.1.1, msw@^3.0.3, openapi-typescript@^7.13.0, oxlint@^1.81.0, prettier@^3.9.10, @testing-library/jest-dom@^7.0.1, @testing-library/react@^16.3.3 (+15 more)
 
 ### Community 168 - "Auth Rate Limit Config"
 Cohesion: 0.18
@@ -929,17 +983,25 @@ Nodes (8): EditorFields(), addTopic(), moveMilestone(), moveTopic(), removeTopic
 Cohesion: 0.24
 Nodes (10): The CEFR-J Wordlist Version 1.5 (TUFS), CEFR-J Vocabulary Profile 1.5, V202611251011__learning_vocab_cefrj.sql & VocabWordIT, Assignments Feature, Student Star Rating Feedback Feature, Learning Path & Milestones Feature, Proficiency Assessments & Goals Feature, Student Progress & Recharts Feature (+2 more)
 
-### Community 173 - "Identity & Async Configuration"
-Cohesion: 0.31
-Nodes (4): AiConfiguration, IdentityConfig, AsyncConfig, StorageConfig
+### Community 173 - "org.springframework.boot.context.properties.EnableConfigurationProperties"
+Cohesion: 0.17
+Nodes (6): AiConfiguration, IdentityConfig, AsyncConfig, ClockConfig, StorageConfig, SecurityPropertiesTest
 
-### Community 174 - "Session Reminders & User Directory"
-Cohesion: 0.20
-Nodes (6): CounterAction, CONSUME, CONSUME_RELEASED, RELEASE, RESERVE, UNCONSUME
+### Community 174 - "json_parsing.dart"
+Cohesion: 0.11
+Nodes (18): list, map, optionalBool, optionalDouble, optionalInt, optionalList, optionalMap, optionalString (+10 more)
+
+### Community 175 - "UserAdminService"
+Cohesion: 0.21
+Nodes (7): UserAdminService, NewUser, UserAdminController, CreateUserRequest, PolicyConsentDto, StatusRequest, UserDto
+
+### Community 176 - "StudentPackagesPage.tsx"
+Cohesion: 0.21
+Nodes (11): StudentPackagesPage, formatDay(), formatVnd(), PaymentSummary(), renewalMessage(), SelfPendingActions(), StudentPackagesPage(), base (+3 more)
 
 ### Community 177 - "Delegating Video Providers"
-Cohesion: 0.38
-Nodes (3): DelegatingVideoRoomProvider, ExternalLinkVideoRoomProvider, FakeVideoRoomProvider
+Cohesion: 0.42
+Nodes (4): DelegatingVideoRoomProvider, FakeVideoRoomProvider, LiveKitVideoRoomProvider, VideoRoomProvider
 
 ### Community 178 - "Server Port Configuration"
 Cohesion: 0.20
@@ -949,29 +1011,41 @@ Nodes (9): enabled, server, port, tomcat, springdoc, api-docs, swagger-ui, enabl
 Cohesion: 0.20
 Nodes (10): 1-on-1 Session Booking Confirmation, Session Booked Email Template, Late Cancellation Package Deduction Note, Session Cancelled Email Template, Session Reminder Email Template, Upcoming Session Reminder Window, Session Reschedule Time Notification, Session Rescheduled Email Template (+2 more)
 
-### Community 180 - "Frontend Dashboard & Receivables"
-Cohesion: 0.24
-Nodes (8): auth, json(), mockApi(), NOW, renderPage(), session, SessionRoute(), slot
+### Community 180 - "Card"
+Cohesion: 0.04
+Nodes (76): TeacherProfilePage, Card(), CardContent(), CardHeader(), CardTitle(), formatTime(), HandlerName(), StudentConsultationsCard() (+68 more)
 
-### Community 181 - "AI & Billing Controllers"
-Cohesion: 0.28
-Nodes (4): AiController, ChatRequest, LearningPlanRequest, VocabExplainRequest
+### Community 181 - "AiController"
+Cohesion: 0.18
+Nodes (6): AiController, ChatRequest, KnowledgeDocRequest, LearningPlanRequest, VocabExplainRequest, AiControllerRateLimitTest
 
 ### Community 184 - "Frontend NPM Scripts"
 Cohesion: 0.22
 Nodes (9): scripts, build, dev, e2e, format, gen:api, lint, preview (+1 more)
 
+### Community 185 - "ClassroomRoom.tsx"
+Cohesion: 0.24
+Nodes (10): livekit-client@^2.23.0, @livekit/components-react@^2.9.24, ChatPanel(), ClassroomRoom(), ControlBar(), ReconnectingNotice(), ClassroomTile(), state (+2 more)
+
+### Community 186 - "RagRetriever"
+Cohesion: 0.13
+Nodes (8): AiClient, KnowledgeDocRepository, RagRetriever, ScoredDoc, AiStatusDto, OfferingCatalogApiImpl, OfferingCatalogApi, AiAssistantServiceTest
+
+### Community 187 - "Teacher Directory & Video Links"
+Cohesion: 0.24
+Nodes (3): TeacherDirectory, ExternalLinkVideoRoomProvider, ExternalLinkVideoRoomProviderTest
+
 ### Community 189 - "Current User Me Controller"
-Cohesion: 0.46
-Nodes (4): MeController, ConsentRequest, MeResponse, UpdateMeRequest
+Cohesion: 0.36
+Nodes (5): MeController, ChangePasswordRequest, ConsentRequest, MeResponse, UpdateMeRequest
 
-### Community 190 - "Skill Enumeration"
-Cohesion: 0.29
-Nodes (7): Skill, GRAMMAR_VOCAB, LISTENING, READING, SPEAKING, WRITING, SkillResult
+### Community 192 - "RegistrationService"
+Cohesion: 0.40
+Nodes (3): RegistrationService, RegisterCommand, RegisterRequest
 
-### Community 194 - "Admin, Billing & Classroom Docs"
-Cohesion: 0.25
-Nodes (8): Admin Dashboard & Reports Feature, Billing, Payments & Receivables Feature, LiveKit Classroom Feature, Teacher Availability & Exceptions Feature, Session Booking & Slot Picker Feature, Schedule Calendar & Session Outcomes Feature, Module: billing, Module: scheduling
+### Community 194 - "AssignmentController"
+Cohesion: 0.36
+Nodes (5): AssignmentController, AssignmentDto, GradeRequest, SubmissionDto, SubmitRequest
 
 ### Community 200 - "Placement Threshold Config"
 Cohesion: 0.29
@@ -988,10 +1062,6 @@ Nodes (4): { chromium }, path, playwright@^1.64.1, playwright
 ### Community 203 - "Frontend Social & UI Icon Sprite"
 Cohesion: 0.29
 Nodes (7): Bluesky Icon Symbol (bluesky-icon), Discord Icon Symbol (discord-icon), Documentation Icon Symbol (documentation-icon), GitHub Icon Symbol (github-icon), Social Icon Symbol (social-icon), Frontend Icons SVG Sprite, X Icon Symbol (x-icon)
-
-### Community 204 - "Frontend Router & Package Pages"
-Cohesion: 0.38
-Nodes (6): CefrBandsEditor(), update(), CEFR_BAND_LEVELS, cefrBandsProblem(), DEFAULT_CEFR_BANDS, TestInfoCard()
 
 ### Community 209 - "Ollama Application Config"
 Cohesion: 0.33
@@ -1021,10 +1091,6 @@ Nodes (6): Test Assignment & Late Submission Policy, Test Assigned Email Templat
 Cohesion: 0.33
 Nodes (5): plugins, rules, react/only-export-components, react/rules-of-hooks, $schema
 
-### Community 217 - "Frontend Router & Package Pages"
-Cohesion: 0.33
-Nodes (5): CEFR_LEVELS, SKILLS, LabelTotalsBar(), SkillTotalsBar(), Cefr
-
 ### Community 218 - "Generated OpenAPI TypeScript Schema"
 Cohesion: 0.33
 Nodes (5): components, $defs, operations, paths, webhooks
@@ -1032,6 +1098,10 @@ Nodes (5): components, $defs, operations, paths, webhooks
 ### Community 219 - "Flutter Linter Options"
 Cohesion: 0.33
 Nodes (5): analyzer, exclude, include, linter, rules
+
+### Community 220 - "vite.config.ts"
+Cohesion: 0.25
+Nodes (6): @tailwindcss/vite@^4.3.3, vite@^8.3.0, @vitejs/plugin-react@^6.1.1, @tailwindcss/vite, vite, @vitejs/plugin-react
 
 ### Community 223 - "Scheduled Cron Jobs Config"
 Cohesion: 0.40
@@ -1073,25 +1143,29 @@ Nodes (3): Guardian Consent Pending Admin Email Template, Account Activation Inv
 Cohesion: 0.67
 Nodes (3): Blurred Purple, Lavender & Cyan Gradient Mesh, Frontend Favicon (Purple-Blue Lightning Bolt), Stylized Lightning Bolt Silhouette (48x46)
 
+### Community 239 - "assignment_validator.dart"
+Cohesion: 0.50
+Nodes (3): AssignmentValidator, isValidScore, validateScore
+
 ## Knowledge Gaps
-- **412 isolated node(s):** `ACCOUNT_DEACTIVATED`, `ANONYMIZED`, `ATTEMPT_CLOSED`, `CANCEL_WINDOW_PASSED`, `CONCURRENT_MODIFICATION` (+407 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1564 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **145 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **1487 isolated node(s):** `com.englishplatform:english-platform`, `GENERAL`, `BOOKING`, `BILLING`, `PLACEMENT` (+1482 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2665 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **134 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `BusinessException` connect `Payment Service & Catalog Events` to `Enrollment Lifecycle Jobs`, `Payment & Receivable Repositories`, `Test Scoring & Late Submissions`, `Course & Package Service Tests`, `Mockito Test Matchers`, `Enrollment Session Consumption`, `Enrollment Sources & Queries`, `AI & Billing Controllers`, `Test Assignment Eligibility`, `Learning Progress & Session Reports`, `Teacher Profile & Directory`, `Assignment Domain Model`, `Attempt Submission & Scoring`, `Test Group & Question Builder`, `Token Issuance & Revocation`, `Audio Asset Domain Model`, `Payment & Receivable Entities`, `User Anonymization & DSR Service`, `Test Assignment Eligibility`, `Consent Gate Filter & Service`, `Enrollment & Availability APIs`, `Business Exception & Error Codes`, `Token Issuance & Revocation`, `Notification Entity Model`, `Session Reminders & User Directory`, `Enrollment Session Balance`, `Token Issuance & Revocation`, `Mockito Test Matchers`, `Current User Me Controller`, `Payment Record Fields`, `Learning Path Draft & Approval`, `Size-Limited Input Stream`, `Test Assignment Eligibility`, `Test Topic Management`, `Audio Asset Domain Model`, `Consultation Controller Endpoints`, `Payment Record Fields`, `Guardian Consent Entity`, `Assignment Domain Model`, `Session Reminders & User Directory`, `Enrollment & Availability APIs`, `Session Feedback Service`, `Attempt Initiation & Views`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
-- **What connects `ACCOUNT_DEACTIVATED`, `ANONYMIZED`, `ATTEMPT_CLOSED` to the rest of the system?**
-  _412 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `NotificationRepository` connect `Notification Entity Model` to `Payment & Receivable Repositories`, `Course & Package Service Tests`, `Catalog & Billing Flow Tests`, `.get`, `Notification Dispatch & Consent`, `Kế hoạch Phát triển KemCap Mobile (Flutter) — Nhóm 4 người (3 tuần)`, `SchedulingNotificationIT`?**
+  _High betweenness centrality (0.172) - this node is a cross-community bridge._
+- **What connects `com.englishplatform:english-platform`, `GENERAL`, `BOOKING` to the rest of the system?**
+  _1487 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Frontend Attempt & Grading UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.014382676147382029 - nodes in this community are weakly interconnected._
-- **Why does `GuardianConsent` connect `Guardian Consent Entity` to `Payment Service & Catalog Events`, `Payment & Receivable Entities`, `AI & Billing Controllers`, `Token Issuance & Revocation`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+  _Cohesion score 0.01633909542978925 - nodes in this community are weakly interconnected._
+- **Why does `4.4 Thành viên 4 — Nguyễn Tiến Đức (`2380600542`) — Slot D & QA Lead` connect `Kế hoạch Phát triển KemCap Mobile (Flutter) — Nhóm 4 người (3 tuần)` to `Notification Entity Model`, `Login Redirect & Role Guard`?**
+  _High betweenness centrality (0.172) - this node is a cross-community bridge._
 - **Should `Payment Service & Catalog Events` be split into smaller, more focused modules?**
-  _Cohesion score 0.027382533358628978 - nodes in this community are weakly interconnected._
-- **Why does `AttemptService` connect `Attempt Terms & Evaluation` to `Attempt Initiation & Views`, `Payment Service & Catalog Events`, `Attempt Initiation & Views`, `Payment & Receivable Repositories`, `Enrollment Lifecycle Jobs`, `Attempt Evaluator Logic`, `Enrollment Sources & Queries`, `Path Draft & Attempt Results`, `Placement Self-Assessed Level`, `AI & Billing Controllers`, `AI Placement Summary API`, `Attempt Initiation & Views`, `Attempt Submission & Scoring`?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
+  _Cohesion score 0.034085951134380454 - nodes in this community are weakly interconnected._
+- **Why does `normalizePhone()` connect `Login Redirect & Role Guard` to `useAuth`, `api`, `Kế hoạch Phát triển KemCap Mobile (Flutter) — Nhóm 4 người (3 tuần)`?**
+  _High betweenness centrality (0.164) - this node is a cross-community bridge._
 - **Should `Privacy Requests & Modal Hooks` be split into smaller, more focused modules?**
-  _Cohesion score 0.022907699665231946 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.02728476821192053 - nodes in this community are weakly interconnected._

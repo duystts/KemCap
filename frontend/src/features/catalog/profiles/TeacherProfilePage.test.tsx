@@ -107,4 +107,16 @@ describe('TeacherProfilePage: link phòng học', () => {
       meetingUrl: null,
     })
   })
+
+  it('mở và đóng modal cập nhật hồ sơ bằng nút Đóng có icon ×', async () => {
+    renderPage({ id: 'tea-1', role: 'TEACHER' }, '/teacher/profile', null)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cập nhật thông tin' }))
+    expect(screen.getByRole('heading', { name: 'Cập nhật hồ sơ giáo viên' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+    expect(
+      screen.queryByRole('heading', { name: 'Cập nhật hồ sơ giáo viên' }),
+    ).not.toBeInTheDocument()
+  })
 })

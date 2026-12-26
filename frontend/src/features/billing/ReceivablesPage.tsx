@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { fetchReceivables, type ReceivableItem } from '@/lib/api/billing'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { localDate } from '@/features/admin/dashboard/dateRange'
+import { downloadCsv } from '@/lib/csv'
 
 const formatVnd = (amount: number) => amount.toLocaleString('vi-VN') + ' đ'
 
@@ -25,6 +28,33 @@ export default function ReceivablesPage() {
   const keyword = search.trim().toLowerCase()
   const visible = receivables.filter((r) => (r.studentName ?? '').toLowerCase().includes(keyword))
   const totalDebt = receivables.filter(owes).reduce((sum, r) => sum + r.debtVnd, 0)
+  const canExport = !isLoading && !isError && visible.length > 0
+
+  const handleExportCsv = () => {
+    if (!canExport) return
+    downloadCsv(`cong-no-hoc-phi_${localDate(new Date())}.csv`, [
+      [
+        'STT',
+        'Học viên',
+        'Nguồn ghi danh',
+        'Trạng thái',
+        'Học phí (VND)',
+        'Đã thu (VND)',
+        'Còn nợ (VND)',
+      ],
+      ...visible.map((r, i) => [
+        i + 1,
+        r.studentName || 'Không rõ tên',
+        r.source === 'SELF' ? 'Tự đăng ký' : 'Giáo vụ',
+        r.cancelled ? 'Đã hủy' : owes(r) ? 'Còn nợ' : 'Đã thu đủ',
+        r.amountDueVnd,
+        r.amountPaidVnd,
+        r.debtVnd,
+      ]),
+      [],
+      ['Tổng công nợ hiện tại (VND)', totalDebt],
+    ])
+  }
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6">
@@ -36,10 +66,21 @@ export default function ReceivablesPage() {
             Theo dõi học viên còn nợ và mở ghi danh để ghi nhận thanh toán.
           </p>
         </div>
-        <div className="bg-white px-4 py-3 rounded-xl border border-slate-200 shadow-2xs sm:text-right">
-          <div className="text-xs text-slate-500">Tổng công nợ hiện tại</div>
-          <div className="text-xl font-bold text-rose-600">
-            {isLoading || isError ? '—' : formatVnd(totalDebt)}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!canExport}
+            onClick={handleExportCsv}
+          >
+            Xuất CSV (Excel)
+          </Button>
+          <div className="bg-white px-4 py-3 rounded-xl border border-slate-200 shadow-2xs sm:text-right">
+            <div className="text-xs text-slate-500">Tổng công nợ hiện tại</div>
+            <div className="text-xl font-bold text-rose-600">
+              {isLoading || isError ? '—' : formatVnd(totalDebt)}
+            </div>
           </div>
         </div>
       </div>

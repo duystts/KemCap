@@ -38,6 +38,12 @@ export const authApi = {
   me() {
     return api<Me>('/me')
   },
+  updateMe(data: { fullName?: string; phone?: string; timezone?: string }) {
+    return api<Me>('/me', { method: 'PATCH', body: data })
+  },
+  changePassword(data: { currentPassword: string; newPassword: string }) {
+    return api<void>('/me/change-password', { method: 'POST', body: data })
+  },
   /** 002: luôn 202 khi dữ liệu hợp lệ (không lộ email đã tồn tại); 429 RATE_LIMITED. */
   register(data: RegisterRequest) {
     return api<void>('/auth/register', { method: 'POST', body: data, auth: false })

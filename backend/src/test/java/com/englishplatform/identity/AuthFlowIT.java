@@ -618,6 +618,79 @@ class AuthFlowIT {
   }
 
   @Test
+  void changePasswordRotatesRefreshTokenAndRevokesOtherSessions() throws Exception {
+    UserAccount user = activeUser(Role.STUDENT, true);
+    MvcResult firstLogin = login(user.getEmail(), PASSWORD).andExpect(status().isOk()).andReturn();
+    String token = accessToken(firstLogin);
+    Cookie oldCookie = refreshCookie(firstLogin);
+
+    MvcResult changed =
+        mvc.perform(
+                post("/api/v1/me/change-password")
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"currentPassword\":\""
+                            + PASSWORD
+                            + "\",\"newPassword\":\"MatKhauMoi9\"}"))
+            .andExpect(status().isNoContent())
+            .andReturn();
+    Cookie newCookie = refreshCookie(changed);
+    assertThat(newCookie.getValue()).isNotEqualTo(oldCookie.getValue());
+
+    mvc.perform(post("/api/v1/auth/refresh").cookie(oldCookie))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(post("/api/v1/auth/refresh").cookie(newCookie)).andExpect(status().isOk());
+
+    login(user.getEmail(), PASSWORD).andExpect(status().isUnauthorized());
+    login(user.getEmail(), "MatKhauMoi9").andExpect(status().isOk());
+  }
+
+  @Test
+  void changePasswordValidatesCurrentAndNewPassword() throws Exception {
+    UserAccount user = activeUser(Role.TEACHER, true);
+    String token = accessToken(login(user.getEmail(), PASSWORD).andReturn());
+
+    mvc.perform(
+            post("/api/v1/me/change-password")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"SaiMatKhau1\",\"newPassword\":\"MatKhauMoi9\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[0].field").value("currentPassword"));
+
+    mvc.perform(
+            post("/api/v1/me/change-password")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"chiCoChu\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[0].field").value("newPassword"));
+
+    mvc.perform(
+            post("/api/v1/me/change-password")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"currentPassword\":\""
+                        + PASSWORD
+                        + "\",\"newPassword\":\""
+                        + PASSWORD
+                        + "\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors[0].field").value("newPassword"));
+
+    mvc.perform(
+            post("/api/v1/me/change-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"a\",\"newPassword\":\"MatKhauMoi9\"}"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
   void frameworkClientErrorsAreNot500() throws Exception {
     mvc.perform(post("/api/v1/auth/login").contentType(MediaType.TEXT_PLAIN).content("x"))
         .andExpect(status().isUnsupportedMediaType())
