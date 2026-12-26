@@ -23,7 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthorizationRulesTest {
 
   static final Set<String> PUBLIC_CONTROLLERS =
-      Set.of("com.englishplatform.identity.internal.web.AuthController");
+      Set.of(
+          "com.englishplatform.identity.internal.web.AuthController",
+          "com.englishplatform.catalog.internal.web.PublicOfferingController");
 
   @Test
   void everyEndpointDeclaresAuthorization() throws Exception {
