@@ -36,7 +36,17 @@ ResponseBody _jsonBody(Object data, int statusCode) {
 void main() {
   group('Env.classroomWebUrl', () {
     test('tạo URL phòng học web từ webBaseUrl', () {
-      expect(Env.classroomWebUrl('ses-123'), endsWith('/sessions/ses-123/classroom'));
+      expect(
+        Env.classroomWebUrl('ses-123'),
+        endsWith('/sessions/ses-123/classroom'),
+      );
+    });
+
+    test('encode sessionId có ký tự đặc biệt', () {
+      expect(
+        Env.classroomWebUrl('ses 1/2'),
+        endsWith('/sessions/ses%201%2F2/classroom'),
+      );
     });
   });
 
@@ -60,6 +70,12 @@ void main() {
         'url': 'javascript:alert(1)',
       });
       expect(jsUrl.hasSafeExternalUrl, isFalse);
+
+      final spacedUrl = JoinInfoDto.fromJson({
+        'kind': 'EXTERNAL',
+        'url': 'https://meet.google.com/abc def',
+      });
+      expect(spacedUrl.hasSafeExternalUrl, isFalse);
     });
 
     test('parse EMBEDDED hợp lệ', () {
@@ -154,20 +170,22 @@ void main() {
       );
     });
 
-    test('403 MEETING_URL_MISSING -> ApiError', () async {
+    test('409 MEETING_URL_MISSING -> ApiError', () async {
       final repo = ClassroomRepository(
         makeDio(
           (_) async => _jsonBody({
-            'status': 403,
+            'status': 409,
             'code': 'MEETING_URL_MISSING',
-          }, 403),
+          }, 409),
         ),
       );
 
       await expectLater(
         () => repo.joinSession('ses-4'),
         throwsA(
-          isA<ApiError>().having((e) => e.code, 'code', 'MEETING_URL_MISSING'),
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 409)
+              .having((e) => e.code, 'code', 'MEETING_URL_MISSING'),
         ),
       );
     });

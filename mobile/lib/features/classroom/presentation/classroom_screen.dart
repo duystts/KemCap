@@ -29,21 +29,41 @@ class ClassroomScreen extends ConsumerWidget {
       } else {
         router.go(isTeacher ? '/teacher/schedule' : '/student/schedule');
       }
+      return;
     }
+    Navigator.maybePop(context);
   }
 
   Future<void> _openUrl(
     BuildContext context,
     WidgetRef ref,
-    String rawUrl,
-  ) async {
-    final uri = Uri.tryParse(rawUrl.trim());
-    if (uri == null || !uri.hasScheme) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Liên kết phòng học không hợp lệ.')),
-        );
+    String rawUrl, {
+    bool requireHttps = false,
+  }) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final scaffold = Scaffold.maybeOf(context);
+
+    void showSnack(String msg) {
+      if (messenger != null &&
+          messenger.mounted &&
+          scaffold != null &&
+          scaffold.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(msg)));
       }
+    }
+
+    final trimmed = rawUrl.trim();
+    final uri = Uri.tryParse(trimmed);
+    final scheme = uri?.scheme.toLowerCase();
+    final isAllowedScheme = requireHttps
+        ? scheme == 'https'
+        : (scheme == 'https' || scheme == 'http');
+    if (trimmed.isEmpty ||
+        RegExp(r'\s').hasMatch(trimmed) ||
+        uri == null ||
+        !isAllowedScheme ||
+        uri.host.isEmpty) {
+      showSnack('Liên kết phòng học không hợp lệ.');
       return;
     }
     final launcher = ref.read(classroomUrlLauncherProvider);
@@ -53,12 +73,8 @@ class ClassroomScreen extends ConsumerWidget {
     } catch (_) {
       launched = false;
     }
-    if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Không mở được trình duyệt. Vui lòng thử lại.'),
-        ),
-      );
+    if (!launched) {
+      showSnack('Không mở được trình duyệt. Vui lòng thử lại.');
     }
   }
 
@@ -107,7 +123,12 @@ class ClassroomScreen extends ConsumerWidget {
                 joinInfo: joinInfo,
                 session: session,
                 timeZone: timeZone,
-                onOpenRoom: () => _openUrl(context, ref, joinInfo.url ?? ''),
+                onOpenRoom: (scaffoldContext) => _openUrl(
+                  scaffoldContext,
+                  ref,
+                  joinInfo.url ?? '',
+                  requireHttps: true,
+                ),
                 onBack: () => _handleBack(context, isTeacher),
               )
             : _EmbeddedPreJoinView(
@@ -115,9 +136,12 @@ class ClassroomScreen extends ConsumerWidget {
                 joinInfo: joinInfo,
                 session: session,
                 timeZone: timeZone,
-                onOpenWeb: () =>
-                    _openUrl(context, ref, Env.classroomWebUrl(sessionId)),
-                onRefreshAttendance: notifier.retry,
+                onOpenWeb: (scaffoldContext) => _openUrl(
+                  scaffoldContext,
+                  ref,
+                  Env.classroomWebUrl(sessionId),
+                ),
+                onRefreshAttendance: notifier.refreshAttendance,
                 onBack: () => _handleBack(context, isTeacher),
               ),
       ClassroomError(:final error) => Scaffold(
@@ -152,7 +176,7 @@ class ClassroomScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    error.message,
+                    error.displayMessage,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -199,7 +223,7 @@ class _ExternalClassroomView extends StatelessWidget {
   final JoinInfoDto joinInfo;
   final SessionDto? session;
   final String timeZone;
-  final VoidCallback onOpenRoom;
+  final void Function(BuildContext scaffoldContext) onOpenRoom;
   final VoidCallback onBack;
 
   @override
@@ -216,92 +240,96 @@ class _ExternalClassroomView extends StatelessWidget {
           onPressed: onBack,
         ),
       ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Icon(
-                  Icons.open_in_new_rounded,
-                  size: 56,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Lớp học trực tuyến 1-1',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+      body: Builder(
+        builder: (scaffoldContext) => Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(
+                    Icons.open_in_new_rounded,
+                    size: 56,
+                    color: theme.colorScheme.primary,
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Buổi học diễn ra trên phòng họp của giáo viên. '
-                  'Bấm nút dưới đây để mở phòng học.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (session != null) ...[
                   const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.schedule,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              '${DateTimeUtils.formatDateTime(session!.startsAt, timeZone: timeZone)}'
-                              ' – ${DateTimeUtils.formatTime(session!.endsAt, timeZone: timeZone)}',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                  Text(
+                    'Lớp học trực tuyến 1-1',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-                if (!isSafe) ...[
-                  const SizedBox(height: 16),
-                  Card(
-                    color: theme.colorScheme.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        'Liên kết phòng họp không sử dụng HTTPS nên không thể mở để đảm bảo an toàn.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onErrorContainer,
+                  const SizedBox(height: 12),
+                  Text(
+                    'Buổi học diễn ra trên phòng họp của giáo viên. '
+                    'Bấm nút dưới đây để mở phòng học.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (session != null) ...[
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.schedule,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                '${DateTimeUtils.formatDateTime(session!.startsAt, timeZone: timeZone)}'
+                                ' – ${DateTimeUtils.formatTime(session!.endsAt, timeZone: timeZone)}',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
+                  ],
+                  if (!isSafe) ...[
+                    const SizedBox(height: 16),
+                    Card(
+                      color: theme.colorScheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          'Liên kết phòng họp không sử dụng HTTPS nên không thể mở để đảm bảo an toàn.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    key: const ValueKey('open_external_room_button'),
+                    onPressed: isSafe
+                        ? () => onOpenRoom(scaffoldContext)
+                        : null,
+                    icon: const Icon(Icons.videocam_outlined),
+                    label: const Text('Mở phòng học'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('Quay lại lịch học'),
                   ),
                 ],
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  key: const ValueKey('open_external_room_button'),
-                  onPressed: isSafe ? onOpenRoom : null,
-                  icon: const Icon(Icons.videocam_outlined),
-                  label: const Text('Mở phòng học'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back),
-                  label: const Text('Quay lại lịch học'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -325,7 +353,7 @@ class _EmbeddedPreJoinView extends StatelessWidget {
   final JoinInfoDto joinInfo;
   final SessionDto? session;
   final String timeZone;
-  final VoidCallback onOpenWeb;
+  final void Function(BuildContext scaffoldContext) onOpenWeb;
   final VoidCallback onRefreshAttendance;
   final VoidCallback onBack;
 
@@ -344,106 +372,108 @@ class _EmbeddedPreJoinView extends StatelessWidget {
           onPressed: onBack,
         ),
       ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Icon(
-                  Icons.video_camera_front_rounded,
-                  size: 56,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Phòng học LiveKit đã sẵn sàng',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+      body: Builder(
+        builder: (scaffoldContext) => Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(
+                    Icons.video_camera_front_rounded,
+                    size: 56,
+                    color: theme.colorScheme.primary,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Phòng: ${joinInfo.roomName ?? sessionId}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (session != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                   Text(
-                    '${DateTimeUtils.formatDateTime(session!.startsAt, timeZone: timeZone)}'
-                    ' – ${DateTimeUtils.formatTime(session!.endsAt, timeZone: timeZone)}',
+                    'Phòng học LiveKit đã sẵn sàng',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
+                    style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-                const SizedBox(height: 20),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Trạng thái điểm danh',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _AttendanceRow(
-                          label: 'Học viên',
-                          joinedAt: studentJoinedAt,
-                          timeZone: timeZone,
-                        ),
-                        const Divider(height: 20),
-                        _AttendanceRow(
-                          label: 'Giáo viên',
-                          joinedAt: teacherJoinedAt,
-                          timeZone: timeZone,
-                        ),
-                      ],
+                  const SizedBox(height: 8),
+                  Text(
+                    'Phòng: ${joinInfo.roomName ?? sessionId}',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Phòng video nhúng hiện chạy trên trình duyệt web. '
-                  'Bấm nút bên dưới để mở phòng học.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  if (session != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '${DateTimeUtils.formatDateTime(session!.startsAt, timeZone: timeZone)}'
+                      ' – ${DateTimeUtils.formatTime(session!.endsAt, timeZone: timeZone)}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Trạng thái điểm danh',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _AttendanceRow(
+                            label: 'Học viên',
+                            joinedAt: studentJoinedAt,
+                            timeZone: timeZone,
+                          ),
+                          const Divider(height: 20),
+                          _AttendanceRow(
+                            label: 'Giáo viên',
+                            joinedAt: teacherJoinedAt,
+                            timeZone: timeZone,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  key: const ValueKey('open_embedded_web_button'),
-                  onPressed: onOpenWeb,
-                  icon: const Icon(Icons.open_in_browser),
-                  label: const Text('Mở phòng học trên trình duyệt'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const ValueKey('refresh_attendance_button'),
-                  onPressed: onRefreshAttendance,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Cập nhật điểm danh'),
-                ),
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back),
-                  label: const Text('Quay lại lịch học'),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Phòng video nhúng hiện chạy trên trình duyệt web. '
+                    'Bấm nút bên dưới để mở phòng học.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    key: const ValueKey('open_embedded_web_button'),
+                    onPressed: () => onOpenWeb(scaffoldContext),
+                    icon: const Icon(Icons.open_in_browser),
+                    label: const Text('Mở phòng học trên trình duyệt'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey('refresh_attendance_button'),
+                    onPressed: onRefreshAttendance,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Cập nhật điểm danh'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('Quay lại lịch học'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

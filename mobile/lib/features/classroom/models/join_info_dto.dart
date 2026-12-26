@@ -38,9 +38,11 @@ class JoinInfoDto {
   /// Kiểm tra phòng thủ URL phòng họp ngoài chỉ chấp nhận `https://` có host (NFR-SEC-15).
   bool get hasSafeExternalUrl {
     final raw = url?.trim();
-    if (raw == null || raw.isEmpty) return false;
+    if (raw == null || raw.isEmpty || RegExp(r'\s').hasMatch(raw)) return false;
     final uri = Uri.tryParse(raw);
-    return uri != null && uri.scheme.toLowerCase() == 'https' && uri.host.isNotEmpty;
+    return uri != null &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.host.isNotEmpty;
   }
 
   factory JoinInfoDto.fromJson(Map<String, dynamic> json) {

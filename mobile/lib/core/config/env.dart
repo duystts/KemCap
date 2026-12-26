@@ -28,6 +28,9 @@ class Env {
   }
 
   /// URL gốc của Web app để mở phòng học LiveKit nhúng trên trình duyệt.
+  ///
+  /// Khi test `EMBEDDED` local với Vite FE, truyền `--dart-define=WEB_BASE_URL=http://10.0.2.2:5173`
+  /// (hoặc `http://localhost:5173`), vì mặc định sẽ suy ra từ `apiBaseUrl` (cổng BE `8080`).
   static String get webBaseUrl {
     if (_definedWebBaseUrl.isNotEmpty) {
       return _definedWebBaseUrl.replaceAll(RegExp(r'/+$'), '');
@@ -43,5 +46,5 @@ class Env {
   }
 
   static String classroomWebUrl(String sessionId) =>
-      '$webBaseUrl/sessions/$sessionId/classroom';
+      '$webBaseUrl/sessions/${Uri.encodeComponent(sessionId)}/classroom';
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/api_error.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../scheduling/data/scheduling_repository.dart';
 import '../../scheduling/models/scheduling_models.dart';
 import '../data/classroom_repository.dart';
@@ -54,20 +55,28 @@ class ClassroomNotifier extends Notifier<ClassroomState> {
 
   final String sessionId;
   Future<void>? _loadInFlight;
-  bool _initialLoadScheduled = false;
+  Future<void>? _attendanceRefreshInFlight;
+  int _generation = 0;
 
   @override
   ClassroomState build() {
+    final userId = ref.watch(authProvider.select((s) => s.user?.id));
     ref.watch(classroomRepositoryProvider);
     ref.watch(schedulingRepositoryProvider);
     ref.watch(classroomClockProvider);
+    _generation++;
     _loadInFlight = null;
-    _initialLoadScheduled = false;
+    _attendanceRefreshInFlight = null;
 
-    if (!_initialLoadScheduled) {
-      _initialLoadScheduled = true;
-      Future.microtask(load);
+    if (userId == null || userId.isEmpty) {
+      return const ClassroomLoading();
     }
+
+    final gen = _generation;
+    Future.microtask(() {
+      if (!ref.mounted || gen != _generation) return;
+      load();
+    });
     return const ClassroomLoading();
   }
 
@@ -77,8 +86,44 @@ class ClassroomNotifier extends Notifier<ClassroomState> {
 
   Future<void> refreshSilently() => _execute(showLoading: false);
 
+  /// Chỉ tải lại thông tin buổi học để cập nhật điểm danh mà không gọi lại `POST /sessions/{id}/join`.
+  Future<void> refreshAttendance() {
+    if (!ref.mounted) return Future.value();
+    final userId = ref.read(authProvider).user?.id;
+    if (userId == null || userId.isEmpty) return Future.value();
+    if (state is! ClassroomJoined) return Future.value();
+    if (_attendanceRefreshInFlight != null) return _attendanceRefreshInFlight!;
+
+    final gen = _generation;
+    final future = () async {
+      final schedulingRepo = ref.read(schedulingRepositoryProvider);
+      try {
+        final session = await schedulingRepo.fetchSession(sessionId);
+        if (!ref.mounted || gen != _generation) return;
+        final current = state;
+        if (current is ClassroomJoined) {
+          state = ClassroomJoined(joinInfo: current.joinInfo, session: session);
+        }
+      } catch (_) {
+        // Giữ nguyên trạng thái ClassroomJoined hiện tại nếu cập nhật điểm danh thất bại.
+      }
+    }();
+
+    _attendanceRefreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_attendanceRefreshInFlight, future)) {
+        _attendanceRefreshInFlight = null;
+      }
+    });
+  }
+
   Future<void> _execute({required bool showLoading}) {
+    if (!ref.mounted) return Future.value();
+    final userId = ref.read(authProvider).user?.id;
+    if (userId == null || userId.isEmpty) return Future.value();
     if (_loadInFlight != null) return _loadInFlight!;
+
+    final gen = _generation;
     if (showLoading && state is! ClassroomLoading) {
       state = const ClassroomLoading();
     }
@@ -90,20 +135,22 @@ class ClassroomNotifier extends Notifier<ClassroomState> {
 
       try {
         final joinInfo = await classroomRepo.joinSession(sessionId);
+        if (!ref.mounted || gen != _generation) return;
         SessionDto? session;
         try {
           session = await schedulingRepo.fetchSession(sessionId);
         } catch (_) {
           // Không chặn luồng vào phòng nếu tải phụ trạng thái điểm danh thất bại.
         }
-        if (!ref.mounted) return;
+        if (!ref.mounted || gen != _generation) return;
         state = ClassroomJoined(joinInfo: joinInfo, session: session);
       } on ApiError catch (e) {
+        if (!ref.mounted || gen != _generation) return;
         if (e.status == 403 && e.code == 'ROOM_NOT_OPEN') {
           try {
             final session = await schedulingRepo.fetchSession(sessionId);
+            if (!ref.mounted || gen != _generation) return;
             final nowUtc = clock().toUtc();
-            if (!ref.mounted) return;
             if (session.status == SessionStatus.booked &&
                 session.startsAt.toUtc().isAfter(nowUtc)) {
               state = ClassroomWaiting(session: session);
@@ -113,10 +160,10 @@ class ClassroomNotifier extends Notifier<ClassroomState> {
             // Rơi về lỗi ROOM_NOT_OPEN gốc nếu không đọc được buổi học.
           }
         }
-        if (!ref.mounted) return;
+        if (!ref.mounted || gen != _generation) return;
         state = ClassroomError(error: e);
       } catch (_) {
-        if (!ref.mounted) return;
+        if (!ref.mounted || gen != _generation) return;
         state = const ClassroomError(
           error: ApiError(
             status: 0,
