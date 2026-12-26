@@ -82,6 +82,41 @@ export const authHandlers = [
   http.get(`${API}/me`, () =>
     current ? HttpResponse.json(current.me) : problem(401, 'UNAUTHENTICATED', 'Chưa đăng nhập'),
   ),
+  http.patch(`${API}/me`, async ({ request }) => {
+    if (!current) return problem(401, 'UNAUTHENTICATED', 'Chưa đăng nhập')
+    const body = (await request.json()) as {
+      fullName?: string
+      phone?: string
+      timezone?: string
+    }
+    if (body.fullName !== undefined && body.fullName.trim()) {
+      current.me.fullName = body.fullName.trim()
+    }
+    if (body.phone !== undefined) {
+      current.me.phone = body.phone.trim() || null
+    }
+    if (body.timezone !== undefined) {
+      current.me.timezone = body.timezone
+    }
+    return HttpResponse.json(current.me)
+  }),
+  http.post(`${API}/me/change-password`, async ({ request }) => {
+    if (!current) return problem(401, 'UNAUTHENTICATED', 'Chưa đăng nhập')
+    const body = (await request.json()) as { currentPassword: string; newPassword: string }
+    if (body.currentPassword !== current.password) {
+      return HttpResponse.json(
+        {
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          detail: 'Dữ liệu không hợp lệ',
+          errors: [{ field: 'currentPassword', message: 'Mật khẩu hiện tại không đúng' }],
+        },
+        { status: 400 },
+      )
+    }
+    current.password = body.newPassword
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.post(`${API}/me/consents`, () => {
     if (current) current.me.consentRequired = false
     return new HttpResponse(null, { status: 204 })

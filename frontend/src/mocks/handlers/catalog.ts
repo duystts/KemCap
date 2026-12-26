@@ -189,6 +189,40 @@ function changeTeacherForStudent(
 }
 
 export const catalogHandlers = [
+  // Public Offerings (Landing page)
+  http.get('*/api/v1/public/offerings', () => {
+    const courses = mockCourses
+      .filter((c) => c.status === 'ACTIVE')
+      .map((c) => ({ id: c.id, name: c.name, description: c.description }))
+    const courseNames = new Map(courses.map((c) => [c.id, c.name]))
+    const offerings = mockPackages
+      .filter((p) => p.status === 'ACTIVE' && courseNames.has(p.courseId))
+      .map((p) => ({
+        packageId: p.id,
+        courseId: p.courseId,
+        courseName: courseNames.get(p.courseId) ?? '',
+        packageName: p.name,
+        sessions: p.sessionCount,
+        sessionMinutes: p.sessionMinutes,
+        validityDays: p.validityDays,
+        priceVnd: p.priceVnd,
+        discountTiers: (p.discountTiers ?? []).map((t) => {
+          const sessions = p.sessionCount * t.months
+          const validityDays = p.validityDays * t.months
+          const listPriceVnd = p.priceVnd * t.months
+          return {
+            months: t.months,
+            discountPercent: t.discountPercent,
+            sessions,
+            validityDays,
+            listPriceVnd,
+            finalPriceVnd: Math.round((listPriceVnd * (100 - t.discountPercent)) / 100),
+          }
+        }),
+      }))
+    return HttpResponse.json({ courses, offerings })
+  }),
+
   // Courses
   http.get('*/api/v1/courses', () => {
     return HttpResponse.json(mockCourses)

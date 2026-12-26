@@ -87,6 +87,7 @@ class ConsentGateFilter implements SecurityFilterContributor {
   static boolean checked(HttpServletRequest request) {
     String path = path(request);
     return !path.startsWith("/api/v1/auth/")
+        && !path.startsWith("/api/v1/public/")
         && !path.startsWith("/actuator/health")
         && !path.startsWith("/v3/api-docs")
         && !path.startsWith("/swagger-ui")

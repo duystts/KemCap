@@ -3,12 +3,14 @@ package com.englishplatform.identity.internal.web;
 import com.englishplatform.identity.Role;
 import com.englishplatform.identity.SignupSource;
 import com.englishplatform.identity.UserStatus;
+import com.englishplatform.identity.internal.AuthService;
 import com.englishplatform.identity.internal.ConsentService;
 import com.englishplatform.identity.internal.UserAccount;
 import com.englishplatform.identity.internal.UserAccountRepository;
 import com.englishplatform.shared.security.CurrentUser;
 import com.englishplatform.shared.web.BusinessException;
 import com.englishplatform.shared.web.ErrorCode;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -35,10 +37,13 @@ class MeController {
 
   private final UserAccountRepository users;
   private final ConsentService consentService;
+  private final AuthService authService;
 
-  MeController(UserAccountRepository users, ConsentService consentService) {
+  MeController(
+      UserAccountRepository users, ConsentService consentService, AuthService authService) {
     this.users = users;
     this.consentService = consentService;
+    this.authService = authService;
   }
 
   record MeResponse(
@@ -60,6 +65,10 @@ class MeController {
       String timezone) {}
 
   record ConsentRequest(@NotBlank String policyVersion) {}
+
+  record ChangePasswordRequest(
+      @NotBlank @Size(max = 200) String currentPassword,
+      @NotBlank @Size(max = 200) String newPassword) {}
 
   @GetMapping
   @Transactional(readOnly = true)
@@ -86,6 +95,16 @@ class MeController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void consent(@Valid @RequestBody ConsentRequest request) {
     consentService.accept(CurrentUser.require().id(), request.policyVersion());
+  }
+
+  @PostMapping("/change-password")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void changePassword(
+      @Valid @RequestBody ChangePasswordRequest request, HttpServletResponse response) {
+    String newRefresh =
+        authService.changePassword(
+            CurrentUser.require().id(), request.currentPassword(), request.newPassword());
+    AuthController.setRefreshCookie(response, newRefresh, authService.refreshTokenLifetime());
   }
 
   private UserAccount current() {

@@ -870,6 +870,10 @@ class AuthorizationMatrixIT extends ApiTestSupport {
     get("/api/v1/me").ok(A, T, S, OT, OS);
     row(HttpMethod.PATCH, "/api/v1/me", "{}").ok(A, T, S, OT, OS);
     post("/api/v1/me/consents", "{\"policyVersion\":\"x\"}").ok(A, T, S, OT, OS);
+    post(
+            "/api/v1/me/change-password",
+            "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"MatKhauMoi9\"}")
+        .ok(A, T, S, OT, OS);
     get("/api/v1/users").ok(A).forbidden(T, S, OT, OS);
     get("/api/v1/users/{id}", s).ok(A).forbidden(T, S, OT, OS);
     get("/api/v1/users/{id}/policy-consents", s).ok(A).forbidden(T, S, OT, OS);
@@ -1185,7 +1189,11 @@ class AuthorizationMatrixIT extends ApiTestSupport {
         .forEach(
             info ->
                 info.getPatternValues().stream()
-                    .filter(p -> p.startsWith("/api/v1/") && !p.startsWith("/api/v1/auth/"))
+                    .filter(
+                        p ->
+                            p.startsWith("/api/v1/")
+                                && !p.startsWith("/api/v1/auth/")
+                                && !p.startsWith("/api/v1/public/"))
                     .forEach(
                         p -> {
                           assertThat(info.getMethodsCondition().getMethods())
