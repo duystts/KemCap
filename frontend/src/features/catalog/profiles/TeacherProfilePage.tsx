@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/app/AuthProvider'
 import {
@@ -314,9 +315,12 @@ export default function TeacherProfilePage() {
               <h3 className="text-base font-bold text-slate-800">Cập nhật hồ sơ giáo viên</h3>
               <button
                 type="button"
+                aria-label="Đóng"
                 onClick={() => setEditDialogOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
-              ></button>
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
 
             <form

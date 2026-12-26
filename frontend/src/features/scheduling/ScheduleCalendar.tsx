@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import FullCalendar from '@fullcalendar/react'
+import type { DatesSetArg } from '@fullcalendar/core'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
@@ -81,17 +82,36 @@ export default function ScheduleCalendar() {
   })
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [visibleRange, setVisibleRange] = useState<{ from: string; to: string } | null>(null)
 
-  // Fetch danh sách buổi học
-  const { data: sessions = [], isLoading } = useQuery({
-    queryKey: ['my-sessions', me?.id, outcomePendingOnly, teacherFilter, studentFilter],
+  const handleDatesSet = useCallback((arg: DatesSetArg) => {
+    const from = arg.start.toISOString()
+    const to = arg.end.toISOString()
+    setVisibleRange((prev) => (prev && prev.from === from && prev.to === to ? prev : { from, to }))
+  }, [])
+
+  // Fetch danh sách buổi học theo khoảng thời gian đang xem trên FullCalendar
+  const { data: sessions = [], isFetching } = useQuery({
+    queryKey: [
+      'my-sessions',
+      me?.id,
+      outcomePendingOnly,
+      teacherFilter,
+      studentFilter,
+      outcomePendingOnly ? null : visibleRange?.from,
+      outcomePendingOnly ? null : visibleRange?.to,
+    ],
     queryFn: () =>
       fetchSessions({
+        from: outcomePendingOnly ? undefined : visibleRange?.from,
+        to: outcomePendingOnly ? undefined : visibleRange?.to,
         teacherId: isTeacher ? me?.id : teacherFilter || undefined,
         studentId: isStudent ? me?.id : studentFilter || undefined,
         outcomePending: outcomePendingOnly ? true : undefined,
+        size: 500,
       }),
-    enabled: !!me?.id,
+    enabled: !!me?.id && (outcomePendingOnly || !!visibleRange),
+    placeholderData: keepPreviousData,
   })
 
   const calendarEvents = sessions.map((s) => {
@@ -194,56 +214,69 @@ export default function ScheduleCalendar() {
         </span>
       </div>
 
-      {/* Lịch FullCalendar */}
+      {/* Lịch FullCalendar — luôn giữ mounted để chuyển tuần/tháng không bị reset về hôm nay */}
       <Card className="overflow-hidden">
-        <CardContent className="p-4 sm:p-6">
-          {isLoading ? (
-            <div className="p-12 text-center text-sm text-slate-400">Đang tải lịch học…</div>
-          ) : (
-            <div className="calendar-container">
-              <FullCalendar
-                // initialView chỉ đọc lúc mount: đổi khóa để dựng lại khi chuyển cỡ màn hình
-                key={narrow ? 'narrow' : 'wide'}
-                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-                initialView={narrow ? 'timeGridDay' : 'timeGridWeek'}
-                headerToolbar={
-                  narrow
-                    ? { left: 'title', right: 'prev,next' }
-                    : {
-                        left: 'prev,next today',
-                        center: 'title',
-                        right: 'timeGridWeek,dayGridMonth,timeGridDay',
-                      }
-                }
-                footerToolbar={
-                  narrow ? { left: 'today', right: 'timeGridDay,dayGridMonth' } : false
-                }
-                // ADM-003: nút lùi/tới dùng chữ thay font icon của FullCalendar (có máy hiện ô vuông)
-                buttonIcons={false}
-                buttonText={{
-                  prev: '‹ Trước',
-                  next: 'Sau ›',
-                  today: 'Hôm nay',
-                  month: 'Tháng',
-                  week: 'Tuần',
-                  day: 'Ngày',
-                }}
-                locale="vi"
-                firstDay={1}
-                slotMinTime="06:00:00"
-                slotMaxTime="23:00:00"
-                allDaySlot={false}
-                events={calendarEvents}
-                eventClick={handleEventClick}
-                height="auto"
-                eventTimeFormat={{
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  hour12: false,
-                }}
-              />
+        <CardContent className="p-4 sm:p-6 space-y-3">
+          {isFetching && (
+            <div className="flex justify-end">
+              <span className="text-xs font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
+                Đang tải lịch…
+              </span>
             </div>
           )}
+          {sessions.length >= 500 && (
+            <p
+              role="status"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              Khoảng thời gian này có từ 500 buổi trở lên. Hãy lọc theo giáo viên/học viên hoặc
+              chuyển sang chế độ Tuần/Ngày để xem đầy đủ.
+            </p>
+          )}
+          <div
+            className={`calendar-container transition-opacity ${isFetching ? 'opacity-60' : ''}`}
+          >
+            <FullCalendar
+              // initialView chỉ đọc lúc mount: đổi khóa để dựng lại khi chuyển cỡ màn hình
+              key={narrow ? 'narrow' : 'wide'}
+              plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+              initialView={narrow ? 'timeGridDay' : 'timeGridWeek'}
+              headerToolbar={
+                narrow
+                  ? { left: 'title', right: 'prev,next' }
+                  : {
+                      left: 'prev,next today',
+                      center: 'title',
+                      right: 'timeGridWeek,dayGridMonth,timeGridDay',
+                    }
+              }
+              footerToolbar={narrow ? { left: 'today', right: 'timeGridDay,dayGridMonth' } : false}
+              // ADM-003: nút lùi/tới dùng chữ thay font icon của FullCalendar (có máy hiện ô vuông)
+              buttonIcons={false}
+              buttonText={{
+                prev: '‹ Trước',
+                next: 'Sau ›',
+                today: 'Hôm nay',
+                month: 'Tháng',
+                week: 'Tuần',
+                day: 'Ngày',
+              }}
+              locale="vi"
+              firstDay={1}
+              slotMinTime="06:00:00"
+              slotMaxTime="23:00:00"
+              allDaySlot={false}
+              events={calendarEvents}
+              datesSet={handleDatesSet}
+              eventClick={handleEventClick}
+              height="auto"
+              eventTimeFormat={{
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              }}
+            />
+          </div>
         </CardContent>
       </Card>
 

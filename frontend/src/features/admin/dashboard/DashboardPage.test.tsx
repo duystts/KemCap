@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
+import * as csv from '@/lib/csv'
 import DashboardPage from './DashboardPage'
 import { last30Days, lastMonth, localDate, thisMonth } from './dateRange'
 
@@ -121,5 +122,29 @@ describe('DashboardPage', () => {
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '' } })
 
     expect(screen.getByRole('alert')).toHaveTextContent('Hãy chọn đủ từ ngày và đến ngày.')
+    expect(screen.getByRole('button', { name: 'Xuất CSV (Excel)' })).toBeDisabled()
+  })
+
+  it('xuất CSV báo cáo doanh thu và số buổi giáo viên', async () => {
+    mockApi()
+    const downloadSpy = vi.spyOn(csv, 'downloadCsv').mockImplementation(() => {})
+    renderPage()
+    await screen.findByText(vnd(5000000))
+    await screen.findByText('Nguyễn Thị Lan')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Xuất CSV (Excel)' }))
+
+    const range = thisMonth(new Date())
+    expect(downloadSpy).toHaveBeenCalledTimes(1)
+    expect(downloadSpy).toHaveBeenCalledWith(
+      `bao-cao-tong-quan_${range.from}_${range.to}.csv`,
+      expect.arrayContaining([
+        ['Đã thu trong kỳ (VND)', 5000000],
+        ['Công nợ hiện tại (VND)', 1200000],
+        [1, 'Nguyễn Thị Lan', 7],
+        [2, 'Trần Văn Minh', 2],
+        ['', 'Tổng', 9],
+      ]),
+    )
   })
 })

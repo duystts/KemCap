@@ -62,22 +62,22 @@ class OfferingController {
 
   @GetMapping
   List<OfferingDto> list() {
-    return service.offerings().stream()
-        .map(
-            o ->
-                new OfferingDto(
-                    o.pkg().getId(),
-                    o.pkg().getCourseId(),
-                    o.courseName(),
-                    o.pkg().getName(),
-                    o.pkg().getSessionCount(),
-                    o.pkg().getSessionMinutes(),
-                    o.pkg().getValidityDays(),
-                    o.pkg().getPriceVnd(),
-                    o.pkg().getDiscountTiers().stream()
-                        .map(t -> OfferingDiscountTierDto.of(o.pkg().pricingFor(t.getMonths())))
-                        .toList()))
-        .toList();
+    return service.offerings().stream().map(OfferingController::toDto).toList();
+  }
+
+  static OfferingDto toDto(SelfEnrollmentService.Offering o) {
+    return new OfferingDto(
+        o.pkg().getId(),
+        o.pkg().getCourseId(),
+        o.courseName(),
+        o.pkg().getName(),
+        o.pkg().getSessionCount(),
+        o.pkg().getSessionMinutes(),
+        o.pkg().getValidityDays(),
+        o.pkg().getPriceVnd(),
+        o.pkg().getDiscountTiers().stream()
+            .map(t -> OfferingDiscountTierDto.of(o.pkg().pricingFor(t.getMonths())))
+            .toList());
   }
 
   @GetMapping("/payment-instructions")

@@ -38,6 +38,8 @@ class ConsentGateFilterTest {
   void authAndNonApiPathsAreNotChecked() {
     assertThat(ConsentGateFilter.checked(request("POST", "/api/v1/auth/login"))).isFalse();
     assertThat(ConsentGateFilter.guarded(request("POST", "/api/v1/auth/login"))).isFalse();
+    assertThat(ConsentGateFilter.checked(request("GET", "/api/v1/public/offerings"))).isFalse();
+    assertThat(ConsentGateFilter.guarded(request("GET", "/api/v1/public/offerings"))).isFalse();
     assertThat(ConsentGateFilter.checked(request("GET", "/actuator/health"))).isFalse();
     assertThat(ConsentGateFilter.guarded(request("GET", "/actuator/health"))).isFalse();
   }

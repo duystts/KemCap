@@ -207,8 +207,7 @@ class AuthController {
         new UserSummary(u.getId(), u.getEmail(), u.getFullName(), u.getRole(), u.getTimezone()));
   }
 
-  private static void setRefreshCookie(
-      HttpServletResponse response, String value, Duration maxAge) {
+  static void setRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {
     ResponseCookie cookie =
         ResponseCookie.from(REFRESH_COOKIE, value)
             .httpOnly(true)

@@ -63,6 +63,8 @@ class SecurityConfig {
             auth ->
                 auth.requestMatchers(HttpMethod.OPTIONS, "/**")
                     .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/public/**")
+                    .permitAll()
                     .requestMatchers(
                         "/api/v1/auth/**",
                         "/v3/api-docs/**",

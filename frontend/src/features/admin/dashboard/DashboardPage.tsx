@@ -6,6 +6,7 @@ import { fetchTeacherSessions } from '@/lib/api/scheduling'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SelfEnrollmentsPanel } from '@/features/catalog/enrollments/SelfEnrollmentsPanel'
+import { downloadCsv } from '@/lib/csv'
 import { last30Days, lastMonth, thisMonth, type DateRange } from './dateRange'
 
 const formatVnd = (amount: number) => amount.toLocaleString('vi-VN') + ' đ'
@@ -39,14 +40,46 @@ export default function DashboardPage() {
 
   const rows = [...(teacherSessions.data ?? [])].sort((a, b) => b.sessionsTaught - a.sessionsTaught)
   const totalSessions = rows.reduce((sum, r) => sum + r.sessionsTaught, 0)
+  const canExport =
+    valid &&
+    !revenue.isLoading &&
+    !teacherSessions.isLoading &&
+    !revenue.isError &&
+    !teacherSessions.isError
+
+  const handleExportCsv = () => {
+    if (!canExport) return
+    downloadCsv(`bao-cao-tong-quan_${range.from}_${range.to}.csv`, [
+      ['Báo cáo tổng quan', 'Giá trị'],
+      ['Từ ngày', range.from],
+      ['Đến ngày', range.to],
+      ['Đã thu trong kỳ (VND)', revenue.data?.collectedVnd ?? 0],
+      ['Công nợ hiện tại (VND)', revenue.data?.debtVnd ?? 0],
+      [],
+      ['STT', 'Giáo viên', 'Số buổi đã dạy'],
+      ...rows.map((r, i) => [i + 1, r.teacherName || 'Không rõ tên', r.sessionsTaught]),
+      ['', 'Tổng', totalSessions],
+    ])
+  }
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto p-4 sm:p-6">
-      <div>
-        <h1 className="text-2xl tracking-tight text-slate-900">Tổng quan</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Doanh thu đã thu, công nợ và số buổi đã dạy theo giáo viên để tính thù lao.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl tracking-tight text-slate-900">Tổng quan</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Doanh thu đã thu, công nợ và số buổi đã dạy theo giáo viên để tính thù lao.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!canExport}
+          onClick={handleExportCsv}
+        >
+          Xuất CSV (Excel)
+        </Button>
       </div>
 
       <SelfEnrollmentsPanel />

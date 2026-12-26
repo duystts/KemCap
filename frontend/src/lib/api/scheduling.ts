@@ -171,6 +171,8 @@ export async function fetchSessions(params?: {
   studentId?: string
   status?: SessionStatus
   outcomePending?: boolean
+  page?: number
+  size?: number
 }) {
   const query = new URLSearchParams()
   if (params?.from) query.set('from', params.from)
@@ -181,6 +183,8 @@ export async function fetchSessions(params?: {
   if (params?.outcomePending !== undefined) {
     query.set('outcomePending', String(params.outcomePending))
   }
+  if (params?.page !== undefined) query.set('page', String(params.page))
+  if (params?.size !== undefined) query.set('size', String(params.size))
   const qs = query.toString()
   return api<SessionItem[]>(`/sessions${qs ? `?${qs}` : ''}`)
 }

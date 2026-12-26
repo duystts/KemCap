@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
+import * as csv from '@/lib/csv'
 import ReceivablesPage from './ReceivablesPage'
 
 const debtor = {
@@ -103,5 +104,21 @@ describe('ReceivablesPage', () => {
 
     expect(screen.getByText('Bình Lê')).toBeInTheDocument()
     expect(screen.queryByText('An Nguyễn')).not.toBeInTheDocument()
+  })
+
+  it('xuất CSV theo đúng bộ lọc đang hiển thị', async () => {
+    mockReceivables()
+    const downloadSpy = vi.spyOn(csv, 'downloadCsv').mockImplementation(() => {})
+    renderPage()
+    await screen.findByText('An Nguyễn')
+
+    await userEvent.type(screen.getByPlaceholderText('Tìm theo tên học viên…'), 'bình')
+    await userEvent.click(screen.getByRole('button', { name: 'Xuất CSV (Excel)' }))
+
+    expect(downloadSpy).toHaveBeenCalledTimes(1)
+    const [filename, rows] = downloadSpy.mock.calls[0]
+    expect(filename).toMatch(/^cong-no-hoc-phi_\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(rows).toContainEqual([1, 'Bình Lê', 'Giáo vụ', 'Còn nợ', 3000000, 1000000, 500000])
+    expect(rows.some((r) => r.includes('An Nguyễn'))).toBe(false)
   })
 })

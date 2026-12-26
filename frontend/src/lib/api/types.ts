@@ -99,6 +99,17 @@ export interface Offering {
   discountTiers?: OfferingDiscountTier[]
 }
 
+export interface PublicCourse {
+  id: string
+  name: string
+  description?: string | null
+}
+
+export interface PublicOfferingsResponse {
+  courses: PublicCourse[]
+  offerings: Offering[]
+}
+
 export interface PaymentInstructions {
   text: string
 }

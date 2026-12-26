@@ -7,6 +7,7 @@ import type {
   EnrollmentSource,
   Offering,
   PaymentInstructions,
+  PublicOfferingsResponse,
   StudentStatus,
 } from './types'
 
@@ -351,6 +352,10 @@ export function listStudentEnrollmentFlags(): Promise<StudentEnrollmentFlag[]> {
 
 export function listOfferings(): Promise<Offering[]> {
   return api<Offering[]>('/offerings')
+}
+
+export function listPublicOfferings(): Promise<PublicOfferingsResponse> {
+  return api<PublicOfferingsResponse>('/public/offerings', { auth: false })
 }
 
 export function getPaymentInstructions(): Promise<PaymentInstructions> {
