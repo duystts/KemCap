@@ -5,6 +5,7 @@ import '../../features/auth/models/user_summary.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/policy_consent_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/classroom/presentation/classroom_screen.dart';
 import '../../features/student/presentation/student_shell.dart';
 import '../../features/teacher/presentation/teacher_shell.dart';
 
@@ -22,6 +23,7 @@ const Set<String> kProspectAllowedSegments = {
 };
 
 bool isProspectAllowedPath(String path) {
+  if (path.startsWith('/sessions')) return false;
   if (!path.startsWith('/student')) return true;
   final trimmed = path.replaceFirst(RegExp(r'^/student/?'), '');
   if (trimmed.isEmpty) return false;
@@ -95,6 +97,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/student/welcome',
         builder: (context, state) => const ProspectWelcomeScreen(),
+      ),
+      GoRoute(
+        path: '/sessions/:id/classroom',
+        builder: (context, state) =>
+            ClassroomScreen(sessionId: state.pathParameters['id']!),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
