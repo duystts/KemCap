@@ -98,6 +98,43 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('parse durationMonths, mặc định 1 khi thiếu/null và chặn sai kiểu', () {
+      final base = <String, dynamic>{
+        'id': 'enr-4',
+        'studentId': 'stu-4',
+        'packageId': 'pkg-4',
+        'sessionsTotal': 24,
+        'sessionsReserved': 2,
+        'sessionsConsumed': 4,
+        'sessionsRemaining': 18,
+        'sessionMinutes': 60,
+        'status': 'ACTIVE',
+        'source': 'SELF',
+        'version': 1,
+      };
+
+      final withDuration = EnrollmentDto.fromJson({
+        ...base,
+        'durationMonths': 3,
+      });
+      expect(withDuration.durationMonths, 3);
+      expect(EnrollmentDto.fromJson(withDuration.toJson()), withDuration);
+
+      final omitted = EnrollmentDto.fromJson(base);
+      expect(omitted.durationMonths, 1);
+
+      final nullDuration = EnrollmentDto.fromJson({
+        ...base,
+        'durationMonths': null,
+      });
+      expect(nullDuration.durationMonths, 1);
+
+      expect(
+        () => EnrollmentDto.fromJson({...base, 'durationMonths': '3'}),
+        throwsFormatException,
+      );
+    });
   });
 
   group('StudentStatusDto', () {

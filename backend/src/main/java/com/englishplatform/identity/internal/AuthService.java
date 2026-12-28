@@ -170,6 +170,39 @@ public class AuthService {
     tokens.revokeAll(userId, AuthToken.Type.REFRESH, clock.instant());
   }
 
+  /**
+   * Đổi mật khẩu khi đang đăng nhập: xác thực mật khẩu hiện tại (sai trả 400 {@code
+   * VALIDATION_FAILED} để không làm mất phiên ở web client), kiểm chính sách mật khẩu mới, thu hồi
+   * mọi refresh token cũ rồi cấp lại một refresh token mới cho thiết bị hiện tại.
+   */
+  @Transactional
+  public String changePassword(UUID userId, String currentPassword, String newPassword) {
+    UserAccount user =
+        users
+            .findById(userId)
+            .filter(UserAccount::isActive)
+            .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+    if (user.getPasswordHash() == null
+        || !passwordEncoder.matches(candidate(currentPassword), user.getPasswordHash())) {
+      throw BusinessException.validation("currentPassword", "Mật khẩu hiện tại không đúng");
+    }
+    PasswordPolicy.check("newPassword", newPassword);
+    if (passwordEncoder.matches(candidate(newPassword), user.getPasswordHash())) {
+      throw BusinessException.validation("newPassword", "Mật khẩu mới phải khác mật khẩu hiện tại");
+    }
+    user.changePassword(passwordEncoder.encode(newPassword));
+    Instant now = clock.instant();
+    tokens.revokeAll(user.getId(), AuthToken.Type.REFRESH, now);
+    String refresh = TokenHasher.newToken();
+    tokens.save(
+        new AuthToken(
+            user.getId(),
+            AuthToken.Type.REFRESH,
+            TokenHasher.hash(refresh),
+            now.plus(refreshTokenLifetime())));
+    return refresh;
+  }
+
   public Duration refreshTokenLifetime() {
     return Duration.ofDays(properties.refreshTokenDays());
   }

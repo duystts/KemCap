@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { AiChatWidget } from '@/features/ai/AiChatWidget'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
@@ -44,6 +44,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/teacher/assignments', label: 'Bài tập' },
     { to: '/teacher/tests', label: 'Bài kiểm tra' },
     { to: '/teacher/grading', label: 'Chấm bài' },
+    { to: '/teacher/profile', label: 'Hồ sơ & Link phòng học' },
   ],
   STUDENT: [
     { to: '/student/welcome', label: 'Trang chào', prospect: true, onlyProspect: true },
@@ -118,7 +119,13 @@ export function AppLayout() {
         <header className="flex items-center justify-end gap-3 border-b border-border px-4 py-3 print:hidden">
           <ThemeSelect />
           <NotificationBell />
-          <span className="min-w-0 truncate text-sm font-medium">{me.fullName}</span>
+          <Link
+            to="/profile"
+            title="Tài khoản & Hồ sơ cá nhân"
+            className="min-w-0 truncate rounded-md px-2 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-primary"
+          >
+            {me.fullName}
+          </Link>
           <Button
             variant="ghost"
             size="sm"

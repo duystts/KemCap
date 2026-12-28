@@ -45,9 +45,11 @@ const DashboardPage = lazy(() => import('@/features/admin/dashboard/DashboardPag
 // Learning & Proficiency (U4)
 const loadStudentLearningPath = () => import('@/features/learning/path/StudentLearningPathPage')
 const StudentLearningPathPage = lazy(loadStudentLearningPath)
-const PendingReportsList = lazy(() => import('@/features/learning/report/PendingReportsList'))
+const TeacherHomePage = lazy(() => import('@/features/learning/report/TeacherHomePage'))
 const StudentHomePage = lazy(() => import('@/features/learning/feedback/StudentHomePage'))
 const AssignmentsPage = lazy(() => import('@/features/learning/assignments/AssignmentsPage'))
+const AccountProfilePage = lazy(() => import('@/features/profile/AccountProfilePage'))
+const LandingPage = lazy(() => import('@/features/public/LandingPage'))
 
 // 002 — tự đăng ký, test thử trình độ, bài kiểm tra. Mỗi trang là chunk lazy riêng; trình soạn
 // chỉ nằm trong chunk của nó (NFR-PERF-08). Unit sau chỉ thay nội dung tệp trang.
@@ -92,7 +94,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const router = createBrowserRouter([
-  { path: '/', element: <HomeRedirect /> },
+  { path: '/', element: page(<LandingPage />) },
   { path: '/login', element: page(<LoginPage />) },
   { path: '/accept-invite', element: page(<AcceptInvitePage />) },
   { path: '/forgot-password', element: page(<ForgotPasswordPage />) },
@@ -144,7 +146,7 @@ export const router = createBrowserRouter([
         path: '/teacher',
         element: <AppLayout />,
         children: [
-          { index: true, element: page(<PendingReportsList />) },
+          { index: true, element: page(<TeacherHomePage />) },
           { path: 'schedule', element: page(<ScheduleCalendar />) },
           { path: 'availability', element: page(<AvailabilityEditor />) },
           { path: 'students', element: page(<StudentsListPage />) },
@@ -186,10 +188,15 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  // Chi tiết buổi học & Lớp học trực tuyến WebRTC
+  // Hồ sơ tài khoản chung cho mọi vai trò, Chi tiết buổi học & Lớp học trực tuyến WebRTC
   {
     element: <RequireRole roles={['ADMIN', 'TEACHER', 'STUDENT']} />,
     children: [
+      {
+        path: '/profile',
+        element: <AppLayout />,
+        children: [{ index: true, element: page(<AccountProfilePage />) }],
+      },
       {
         path: '/sessions/:id',
         element: <AppLayout />,

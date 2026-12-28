@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { filterPendingReports } from './pendingFilter'
 
 /** Trang chủ giáo viên: các phiếu đánh giá chưa nộp, phiếu sắp hết hạn trước. */
-export default function PendingReportsList() {
+export default function PendingReportsList({ embedded = false }: { embedded?: boolean } = {}) {
   const { me } = useAuth()
   const timeZone = me?.timezone ?? 'Asia/Ho_Chi_Minh'
   const [query, setQuery] = useState('')
@@ -27,10 +27,20 @@ export default function PendingReportsList() {
   const filtering = !!query.trim() || !!day
   const visible = filterPendingReports(sorted, { query, day }, timeZone)
 
+  const Wrapper = embedded ? 'section' : 'div'
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6">
+    <Wrapper className={embedded ? 'space-y-4' : 'space-y-6 max-w-7xl mx-auto p-4 sm:p-6'}>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Phiếu đánh giá cần nộp</h1>
+        {embedded ? (
+          <h2 className="text-lg font-bold tracking-tight text-slate-900">
+            Phiếu đánh giá cần nộp
+          </h2>
+        ) : (
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Phiếu đánh giá cần nộp
+          </h1>
+        )}
         <p className="text-sm text-slate-500 mt-1">
           Mỗi buổi đã hoàn thành có một phiếu, hạn nộp 24 giờ sau khi buổi kết thúc.
         </p>
@@ -122,6 +132,6 @@ export default function PendingReportsList() {
           </ul>
         )}
       </div>
-    </div>
+    </Wrapper>
   )
 }
