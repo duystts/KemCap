@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemcap_mobile/app.dart';
+import 'package:kemcap_mobile/core/network/api_client.dart';
 import 'package:kemcap_mobile/core/router/app_router.dart';
 import 'package:kemcap_mobile/core/theme/app_theme.dart';
 import 'package:kemcap_mobile/features/auth/models/user_summary.dart';
@@ -56,6 +57,16 @@ class _FakeAuthNotifier extends AuthNotifier {
     }
   }
 }
+
+/// Dio ngoại tuyến: mọi request lỗi ngay, để các tab thật không treo `pumpAndSettle`.
+Dio _offlineDio() => Dio()
+  ..interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) => handler.reject(
+        DioException.connectionError(requestOptions: options, reason: 'offline'),
+      ),
+    ),
+  );
 
 void main() {
   const activeStudent = UserSummary(
@@ -228,6 +239,7 @@ void main() {
             ),
           ),
         ),
+        dioProvider.overrideWithValue(_offlineDio()),
       ],
     );
     addTearDown(container.dispose);

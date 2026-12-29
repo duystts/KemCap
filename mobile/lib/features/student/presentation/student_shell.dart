@@ -1,35 +1,44 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../auth/providers/auth_provider.dart';
 
-class StudentShell extends StatelessWidget {
+import '../../auth/providers/auth_provider.dart';
+import '../../notifications/providers/notifications_provider.dart';
+
+class StudentShell extends ConsumerWidget {
   const StudentShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
-  static const _destinations = [
-    NavigationDestination(
+  List<NavigationDestination> _destinations(int count) => [
+    const NavigationDestination(
       icon: Icon(Icons.home_outlined),
       selectedIcon: Icon(Icons.home),
       label: 'Trang chủ',
     ),
-    NavigationDestination(
+    const NavigationDestination(
       icon: Icon(Icons.calendar_month_outlined),
       selectedIcon: Icon(Icons.calendar_month),
       label: 'Lịch học',
     ),
-    NavigationDestination(
+    const NavigationDestination(
       icon: Icon(Icons.route_outlined),
       selectedIcon: Icon(Icons.route),
       label: 'Lộ trình',
     ),
     NavigationDestination(
-      icon: Icon(Icons.notifications_outlined),
-      selectedIcon: Icon(Icons.notifications),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '99+' : '$count'),
+        child: Icon(
+          navigationShell.currentIndex == 3
+              ? Icons.notifications
+              : Icons.notifications_outlined,
+        ),
+      ),
       label: 'Thông báo',
     ),
-    NavigationDestination(
+    const NavigationDestination(
       icon: Icon(Icons.person_outline),
       selectedIcon: Icon(Icons.person),
       label: 'Hồ sơ',
@@ -37,7 +46,8 @@ class StudentShell extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(unreadCountProvider);
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: NavigationBar(
@@ -46,7 +56,7 @@ class StudentShell extends StatelessWidget {
           index,
           initialLocation: index == navigationShell.currentIndex,
         ),
-        destinations: _destinations,
+        destinations: _destinations(count),
       ),
     );
   }
