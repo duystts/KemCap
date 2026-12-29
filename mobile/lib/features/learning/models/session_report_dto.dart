@@ -158,6 +158,13 @@ class ReportScores {
   final int? writing;
   final int? grammarVocab;
 
+  bool get isEmpty =>
+      listening == null &&
+      speaking == null &&
+      reading == null &&
+      writing == null &&
+      grammarVocab == null;
+
   factory ReportScores.fromJson(Map<String, dynamic> json) {
     return ReportScores(
       listening: optionalInt(json, 'listening'),
@@ -174,5 +181,50 @@ class ReportScores {
         if (reading != null) 'reading': reading,
         if (writing != null) 'writing': writing,
         if (grammarVocab != null) 'grammarVocab': grammarVocab,
+      };
+}
+
+/// Bài tập về nhà đính kèm khi nộp phiếu đánh giá buổi học.
+class NewAssignmentInput {
+  const NewAssignmentInput({
+    required this.title,
+    this.instructions,
+    this.dueAt,
+  });
+
+  final String title;
+  final String? instructions;
+  final DateTime? dueAt;
+
+  Map<String, dynamic> toJson() => {
+        'title': title.trim(),
+        if (instructions != null && instructions!.trim().isNotEmpty)
+          'instructions': instructions!.trim(),
+        if (dueAt != null) 'dueAt': dueAt!.toUtc().toIso8601String(),
+      };
+}
+
+/// Payload cho PUT /api/v1/sessions/{sessionId}/report.
+class SubmitReportRequest {
+  const SubmitReportRequest({
+    this.taughtTopicIds = const [],
+    this.completedTopicIds = const [],
+    required this.scores,
+    required this.comment,
+    this.assignments = const [],
+  });
+
+  final List<String> taughtTopicIds;
+  final List<String> completedTopicIds;
+  final ReportScores scores;
+  final String comment;
+  final List<NewAssignmentInput> assignments;
+
+  Map<String, dynamic> toJson() => {
+        'taughtTopicIds': taughtTopicIds,
+        'completedTopicIds': completedTopicIds,
+        'scores': scores.toJson(),
+        'comment': comment.trim(),
+        'assignments': assignments.map((a) => a.toJson()).toList(),
       };
 }

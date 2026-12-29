@@ -86,4 +86,32 @@ void main() {
       expect(AssignmentValidator.isValidScore(10.5), isFalse);
     });
   });
+
+  group('AssignmentValidator - tryParseScore & validateScoreInput', () {
+    test('Hỗ trợ cả dấu chấm và dấu phẩy cho bội 0.5 trong 0..10', () {
+      expect(AssignmentValidator.tryParseScore('0'), 0.0);
+      expect(AssignmentValidator.tryParseScore('8.5'), 8.5);
+      expect(AssignmentValidator.tryParseScore(' 8,5 '), 8.5);
+      expect(AssignmentValidator.tryParseScore('10,0'), 10.0);
+      expect(AssignmentValidator.validateScoreInput('8,5'), isNull);
+      expect(AssignmentValidator.formatScore(8.0), '8');
+      expect(AssignmentValidator.formatScore(8.5), '8.5');
+    });
+
+    test('Từ chối chuỗi rỗng, sai định dạng, ngoài khoảng hoặc lệch bước 0.5', () {
+      expect(AssignmentValidator.tryParseScore(''), isNull);
+      expect(AssignmentValidator.tryParseScore('8.3'), isNull);
+      expect(AssignmentValidator.tryParseScore('8,7'), isNull);
+      expect(AssignmentValidator.tryParseScore('10.5'), isNull);
+      expect(AssignmentValidator.tryParseScore('-0.5'), isNull);
+      expect(AssignmentValidator.tryParseScore('1e1'), isNull);
+
+      expect(AssignmentValidator.validateScoreInput(''), isNotNull);
+      expect(AssignmentValidator.validateScoreInput('abc'), isNotNull);
+      expect(AssignmentValidator.validateScoreInput('10.5'), isNotNull);
+      expect(AssignmentValidator.validateScoreInput('-1'), isNotNull);
+      expect(AssignmentValidator.validateScoreInput('8.3'), isNotNull);
+      expect(AssignmentValidator.validateScoreInput('7,25'), isNotNull);
+    });
+  });
 }

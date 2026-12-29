@@ -41,4 +41,50 @@ class AssignmentValidator {
       return false;
     }
   }
+
+  static final RegExp _decimalPattern = RegExp(r'^-?\d+(\.\d+)?$');
+
+  /// Chuyển chuỗi nhập (hỗ trợ cả `"8,5"` và `"8.5"`) sang điểm hợp lệ,
+  /// trả về `null` nếu rỗng, sai khoảng `0..10` hoặc không phải bội của `0.5`.
+  static double? tryParseScore(String? raw) {
+    if (raw == null) return null;
+    final normalized = raw.trim().replaceAll(',', '.');
+    if (normalized.isEmpty || !_decimalPattern.hasMatch(normalized)) {
+      return null;
+    }
+    final parsed = double.tryParse(normalized);
+    if (parsed == null || !isValidScore(parsed)) return null;
+    return parsed;
+  }
+
+  /// Trả thông báo lỗi tiếng Việt cho `TextFormField`, hoặc `null` nếu hợp lệ.
+  static String? validateScoreInput(String? raw) {
+    final text = (raw ?? '').trim();
+    if (text.isEmpty) {
+      return 'Vui lòng nhập điểm từ 0 đến 10 (bước 0.5)';
+    }
+    final normalized = text.replaceAll(',', '.');
+    if (!_decimalPattern.hasMatch(normalized)) {
+      return 'Điểm phải là số hợp lệ từ 0 đến 10, bước 0.5';
+    }
+    final parsed = double.tryParse(normalized);
+    if (parsed == null || !parsed.isFinite) {
+      return 'Điểm phải là số hợp lệ từ 0 đến 10, bước 0.5';
+    }
+    if (parsed < 0.0 || parsed > 10.0) {
+      return 'Điểm phải trong khoảng 0.0 - 10.0';
+    }
+    if (!isValidScore(parsed)) {
+      return 'Điểm phải là bội của 0.5 (ví dụ: 8.0, 8.5)';
+    }
+    return null;
+  }
+
+  /// Định dạng điểm gọn (ví dụ `8.0` -> `'8'`, `8.5` -> `'8.5'`).
+  static String formatScore(double score) {
+    if (score == score.truncateToDouble()) {
+      return score.toInt().toString();
+    }
+    return score.toStringAsFixed(1);
+  }
 }

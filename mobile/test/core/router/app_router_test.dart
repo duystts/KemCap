@@ -198,6 +198,14 @@ void main() {
       '/teacher/schedule',
     );
 
+    teacherContainer.read(appRouterProvider).go('/teacher/students');
+    await tester.pumpAndSettle();
+    expect(
+      teacherContainer.read(appRouterProvider).state.uri.path,
+      '/teacher/students',
+    );
+    expect(find.text('Phiếu đánh giá cần nộp'), findsOneWidget);
+
     final studentContainer = ProviderContainer(
       overrides: [
         authProvider.overrideWith(

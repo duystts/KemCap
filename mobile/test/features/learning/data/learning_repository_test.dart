@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemcap_mobile/core/network/api_error.dart';
 import 'package:kemcap_mobile/features/learning/data/learning_repository.dart';
+import 'package:kemcap_mobile/features/learning/models/session_report_dto.dart';
 
 typedef _Handler = Future<ResponseBody> Function(RequestOptions options);
 
@@ -268,6 +269,134 @@ void main() {
       final updated = await repo.submitAssignment('a-1', 'My answer');
       expect(updated.status, 'SUBMITTED');
       expect(updated.submission?.textAnswer, 'My answer');
+    });
+
+    test('fetchSessionReports & submitSessionReport gọi đúng endpoint',
+        () async {
+      final repo = createRepo((options) async {
+        if (options.method == 'GET') {
+          expect(options.path, '/session-reports');
+          expect(options.queryParameters, {'status': 'PENDING'});
+          return _jsonResponse([
+            {
+              'sessionId': 'ses-1',
+              'teacherId': 't-1',
+              'studentId': 's-1',
+              'studentName': 'Nguyễn Minh Anh',
+              'status': 'PENDING',
+              'sessionEndsAt': '2026-12-20T10:00:00Z',
+              'dueAt': '2026-12-21T10:00:00Z',
+              'overdue': false,
+            },
+          ]);
+        }
+        expect(options.method, 'PUT');
+        expect(options.path, '/sessions/ses-1/report');
+        expect(options.data, {
+          'taughtTopicIds': <String>[],
+          'completedTopicIds': <String>[],
+          'scores': {'speaking': 4},
+          'comment': 'Phát âm tiến bộ',
+          'assignments': [
+            {'title': 'Luyện nói Unit 2'},
+          ],
+        });
+        return _jsonResponse({
+          'id': 'rep-1',
+          'sessionId': 'ses-1',
+          'teacherId': 't-1',
+          'studentId': 's-1',
+          'status': 'SUBMITTED',
+          'sessionEndsAt': '2026-12-20T10:00:00Z',
+          'dueAt': '2026-12-21T10:00:00Z',
+          'overdue': false,
+          'onTime': true,
+          'taughtTopicIds': <String>[],
+          'scores': {'speaking': 4},
+          'comment': 'Phát âm tiến bộ',
+          'submittedAt': '2026-12-20T11:00:00Z',
+          'teacherAssigned': false,
+        });
+      });
+
+      final list = await repo.fetchSessionReports(status: 'PENDING');
+      expect(list.single.studentName, 'Nguyễn Minh Anh');
+
+      final submitted = await repo.submitSessionReport(
+        'ses-1',
+        const SubmitReportRequest(
+          scores: ReportScores(speaking: 4),
+          comment: ' Phát âm tiến bộ ',
+          assignments: [NewAssignmentInput(title: ' Luyện nói Unit 2 ')],
+        ),
+      );
+      expect(submitted.status, 'SUBMITTED');
+      expect(submitted.teacherAssigned, isFalse);
+    });
+
+    test('fetchStudents & gradeAssignment kiểm bước điểm 0.5 trước khi gửi',
+        () async {
+      var httpCalls = 0;
+      final repo = createRepo((options) async {
+        httpCalls++;
+        if (options.path == '/students') {
+          expect(options.queryParameters, {
+            'q': 'Anh',
+            'needsConsulting': true,
+          });
+          return _jsonResponse([
+            {
+              'id': 's-1',
+              'fullName': 'Nguyễn Minh Anh',
+              'email': 'student1@demo.local',
+              'status': 'ACTIVE',
+              'selfReportedLevel': 'B1',
+              'teacherIds': ['t-1'],
+              'needsConsulting': true,
+            },
+          ]);
+        }
+        expect(options.method, 'POST');
+        expect(options.path, '/assignments/a-1/grade');
+        expect(options.data, {'score': 8.5, 'feedback': 'Bài viết rõ ý'});
+        return _jsonResponse({
+          'id': 'a-1',
+          'sessionId': 'ses-1',
+          'studentId': 's-1',
+          'teacherId': 't-1',
+          'title': 'Essay 1',
+          'status': 'GRADED',
+          'submission': {
+            'textAnswer': 'My essay',
+            'submittedAt': '2026-12-20T10:00:00Z',
+            'late': false,
+            'score': 8.5,
+            'feedback': 'Bài viết rõ ý',
+          },
+        });
+      });
+
+      final students = await repo.fetchStudents(
+        q: ' Anh ',
+        needsConsulting: true,
+      );
+      expect(students.single.selfReportedLevel, 'B1');
+      expect(httpCalls, 1);
+
+      expect(
+        () => repo.gradeAssignment('a-1', score: 8.3),
+        throwsArgumentError,
+      );
+      expect(httpCalls, 1);
+
+      final graded = await repo.gradeAssignment(
+        'a-1',
+        score: 8.5,
+        feedback: ' Bài viết rõ ý ',
+      );
+      expect(graded.status, 'GRADED');
+      expect(graded.submission?.score, 8.5);
+      expect(httpCalls, 2);
     });
   });
 }

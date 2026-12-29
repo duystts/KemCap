@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error.dart';
 import '../models/assignment_dto.dart';
+import '../models/assignment_validator.dart';
 import '../models/learning_path_dto.dart';
 import '../models/proficiency_dto.dart';
 import '../models/progress_dto.dart';
 import '../models/session_report_dto.dart';
+import '../models/student_summary_dto.dart';
 
 final learningRepositoryProvider = Provider<LearningRepository>((ref) {
   return LearningRepository(dio: ref.watch(dioProvider));
@@ -104,6 +106,71 @@ class LearningRepository {
       final res = await dio.put<dynamic>(
         '/assignments/$id/submission',
         data: {'textAnswer': textAnswer},
+      );
+      return AssignmentDto.fromJson(_asMap(res.data));
+    });
+  }
+
+  Future<List<ReportListItem>> fetchSessionReports({String? status}) {
+    return _guard(() async {
+      final res = await dio.get<dynamic>(
+        '/session-reports',
+        queryParameters: {
+          if (status != null && status.isNotEmpty) 'status': status,
+        },
+      );
+      return _asMapList(res.data).map(ReportListItem.fromJson).toList();
+    });
+  }
+
+  Future<SessionReportDto> submitSessionReport(
+    String sessionId,
+    SubmitReportRequest request,
+  ) {
+    return _guard(() async {
+      final res = await dio.put<dynamic>(
+        '/sessions/$sessionId/report',
+        data: request.toJson(),
+      );
+      return SessionReportDto.fromJson(_asMap(res.data));
+    });
+  }
+
+  Future<List<StudentSummaryDto>> fetchStudents({
+    String? q,
+    String? teacherId,
+    String? status,
+    bool? needsConsulting,
+  }) {
+    return _guard(() async {
+      final res = await dio.get<dynamic>(
+        '/students',
+        queryParameters: {
+          if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+          if (teacherId != null && teacherId.isNotEmpty) 'teacherId': teacherId,
+          if (status != null && status.isNotEmpty) 'status': status,
+          'needsConsulting': ?needsConsulting,
+        },
+      );
+      return _asMapList(res.data).map(StudentSummaryDto.fromJson).toList();
+    });
+  }
+
+  Future<AssignmentDto> gradeAssignment(
+    String id, {
+    required double score,
+    String? feedback,
+  }) {
+    AssignmentValidator.validateScore(score);
+    final trimmedFeedback = feedback?.trim();
+    return _guard(() async {
+      final res = await dio.post<dynamic>(
+        '/assignments/$id/grade',
+        data: {
+          'score': score,
+          if (trimmedFeedback != null && trimmedFeedback.isNotEmpty)
+            'feedback': trimmedFeedback,
+        },
       );
       return AssignmentDto.fromJson(_asMap(res.data));
     });
