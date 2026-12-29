@@ -15,18 +15,22 @@ import '../models/profile_models.dart';
 final _myTeacherProvider = FutureProvider.autoDispose
     .family<AssignedTeacherDto?, String>(
       (ref, studentId) => ref.watch(profileRepositoryProvider).fetchMyTeacher(),
+      retry: (_, _) => null,
     );
 final _myEnrollmentsProvider = FutureProvider.autoDispose
     .family<List<EnrollmentDto>, String>(
       (ref, id) => ref.watch(profileRepositoryProvider).fetchMyEnrollments(id),
+      retry: (_, _) => null,
     );
 final _statementProvider = FutureProvider.autoDispose
     .family<StatementDto, String>(
       (ref, id) => ref.watch(profileRepositoryProvider).fetchStatement(id),
+      retry: (_, _) => null,
     );
 final _teacherProfileProvider = FutureProvider.autoDispose
     .family<TeacherProfileDto, String>(
       (ref, id) => ref.watch(profileRepositoryProvider).fetchTeacherProfile(id),
+      retry: (_, _) => null,
     );
 
 final NumberFormat _vnd = NumberFormat.currency(
@@ -204,14 +208,16 @@ class _PersonalInfoCardState extends ConsumerState<_PersonalInfoCard>
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    _sentName = _name.text;
-    _sentPhone = _phone.text;
+    final sentName = _name.text;
+    final sentPhone = _phone.text;
     submit((b) => _busy = b, () async {
       await ref
           .read(profileRepositoryProvider)
           .updateMe(
-            UpdateMeRequest(fullName: _name.text.trim(), phone: _phone.text),
+            UpdateMeRequest(fullName: sentName.trim(), phone: sentPhone),
           );
+      _sentName = sentName;
+      _sentPhone = sentPhone;
       if (mounted) await ref.read(authProvider.notifier).reloadMe();
       return 'Đã lưu thông tin.';
     });
@@ -409,8 +415,10 @@ class _StatementView extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
                     Text('Học phí: ${_vnd.format(st.amountDueVnd)}'),
                     Text('Đã đóng: ${_vnd.format(st.amountPaidVnd)}'),
@@ -429,12 +437,15 @@ class _StatementView extends ConsumerWidget {
                 else
                   for (final p in st.payments)
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${_formatPaidAt(p.paidAt)} · ${p.methodLabel}'
-                          '${p.adjustment ? ' (Điều chỉnh)' : ''}',
+                        Expanded(
+                          child: Text(
+                            '${_formatPaidAt(p.paidAt)} · ${p.methodLabel}'
+                            '${p.adjustment ? ' (Điều chỉnh)' : ''}',
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Text(_vnd.format(p.amountVnd)),
                       ],
                     ),
@@ -559,20 +570,23 @@ class _TeacherProfileFormState extends ConsumerState<_TeacherProfileForm>
 
   void _saveProfile() {
     if (!_profileKey.currentState!.validate()) return;
-    _sentBio = _bio.text;
-    _sentSpecialties = _specialties.text;
-    _sentCertificates = _certificates.text;
+    final sentBio = _bio.text;
+    final sentSpecialties = _specialties.text;
+    final sentCertificates = _certificates.text;
     submit((b) => _busyProfile = b, () async {
       await ref
           .read(profileRepositoryProvider)
           .updateTeacherProfile(
             widget.teacherId,
             UpdateTeacherProfileRequest(
-              bio: _bio.text.trim(),
-              specialties: _parseSpecialties(_specialties.text),
-              certificates: _certificates.text.trim(),
+              bio: sentBio.trim(),
+              specialties: _parseSpecialties(sentSpecialties),
+              certificates: sentCertificates.trim(),
             ),
           );
+      _sentBio = sentBio;
+      _sentSpecialties = sentSpecialties;
+      _sentCertificates = sentCertificates;
       _refreshProfile();
       return 'Đã lưu hồ sơ giảng dạy.';
     });
@@ -580,12 +594,13 @@ class _TeacherProfileFormState extends ConsumerState<_TeacherProfileForm>
 
   void _saveUrl() {
     if (!_urlKey.currentState!.validate()) return;
-    _sentUrl = _url.text;
+    final sentUrl = _url.text;
     submit((b) => _busyUrl = b, () async {
-      final url = _url.text.trim();
+      final url = sentUrl.trim();
       await ref
           .read(profileRepositoryProvider)
           .updateMeetingUrl(widget.teacherId, url);
+      _sentUrl = sentUrl;
       _refreshProfile();
       return url.isEmpty
           ? 'Đã xóa link phòng học.'

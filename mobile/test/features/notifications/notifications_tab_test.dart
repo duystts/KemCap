@@ -52,6 +52,7 @@ class _FakeNotificationRepo extends NotificationRepository {
   /// Đặt để giữ lần gọi kế tiếp ở trạng thái đang chờ.
   Completer<NotificationPageResponse>? pendingFetch;
   Completer<void>? pendingMarkRead;
+  Completer<void>? pendingMarkAllRead;
   final List<String> readIds = [];
   final List<bool> fetchFilters = [];
   List<NotificationItem> items = [
@@ -107,6 +108,7 @@ class _FakeNotificationRepo extends NotificationRepository {
   @override
   Future<void> markAllRead() async {
     readAllCalls++;
+    await pendingMarkAllRead?.future;
     unread = 0;
   }
 }
@@ -310,6 +312,22 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(repo.fetchCalls, calls + 1);
+  });
+
+  testWidgets('Đọc tất cả: khóa nút chống bấm đúp khi đang gửi', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(2)..pendingMarkAllRead = Completer();
+    await openTab(tester, repo);
+
+    await tester.tap(find.text('Đọc tất cả'));
+    await tester.pump();
+    await tester.tap(find.text('Đọc tất cả'), warnIfMissed: false);
+    await tester.pump();
+    expect(repo.readAllCalls, 1);
+
+    repo.pendingMarkAllRead!.complete();
+    await tester.pumpAndSettle();
   });
 
   test('resolveNotificationLink chỉ trả route đang có trên mobile', () {

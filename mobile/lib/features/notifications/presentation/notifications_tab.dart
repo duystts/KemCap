@@ -56,8 +56,19 @@ class NotificationsTab extends ConsumerStatefulWidget {
 
 class _NotificationsTabState extends ConsumerState<NotificationsTab> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _markingAll = false;
 
   String? get _userId => ref.read(authProvider).user?.id;
+
+  Future<void> _markAllRead() async {
+    if (_markingAll) return;
+    setState(() => _markingAll = true);
+    try {
+      await _run(() => ref.read(notificationsProvider.notifier).markAllRead());
+    } finally {
+      if (mounted) setState(() => _markingAll = false);
+    }
+  }
 
   /// Chạy [action], báo lỗi qua SnackBar nếu màn hình còn mở và chưa đổi tài khoản.
   Future<void> _run(Future<void> Function() action) async {
@@ -106,7 +117,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
         title: const Text('Thông báo'),
         actions: [
           TextButton.icon(
-            onPressed: unread == 0 ? null : () => _run(notifier.markAllRead),
+            onPressed: unread == 0 || _markingAll ? null : _markAllRead,
             icon: const Icon(Icons.done_all, size: 18),
             label: const Text('Đọc tất cả'),
           ),

@@ -11,6 +11,28 @@ import 'package:kemcap_mobile/features/profile/presentation/profile_tab.dart';
 import 'package:kemcap_mobile/features/scheduling/models/enrollment_dto.dart';
 import 'package:material_ui/material_ui.dart';
 
+class _NarrowStatementRepo extends _FakeProfileRepo {
+  @override
+  Future<StatementDto> fetchStatement(String enrollmentId) async =>
+      StatementDto(
+        enrollmentId: enrollmentId,
+        amountDueVnd: 120000000,
+        amountPaidVnd: 95000000,
+        debtVnd: 25000000,
+        payments: [
+          PaymentItem(
+            id: 'pm1',
+            amountVnd: 95000000,
+            paidAt: '2026-12-20',
+            method: PaymentMethod.bankTransfer,
+            adjustment: true,
+            recordedBy: 'a1',
+            recordedAt: DateTime.utc(2026, 12, 20),
+          ),
+        ],
+      );
+}
+
 class _FakeAuth extends AuthNotifier {
   _FakeAuth(this.user);
 
@@ -341,6 +363,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('https://dang-sua'), findsOneWidget);
     expect(find.text('Lưu hồ sơ'), findsOneWidget);
+  });
+
+  testWidgets('Sao kê không tràn ngang trên màn hình hẹp 360x800', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final repo = _NarrowStatementRepo();
+    final user = UserSummary(
+      id: 'u1',
+      email: 'u@kemcap.test',
+      fullName: 'Người dùng',
+      role: UserRole.student,
+      timezone: 'Asia/Ho_Chi_Minh',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(() => _FakeAuth(user)),
+          profileRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: const MaterialApp(home: ProfileTab()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tile = find.text('Gói 10 buổi · còn 7 buổi');
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('(Điều chỉnh)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Đăng xuất: khóa nút trong lúc chờ', (tester) async {
