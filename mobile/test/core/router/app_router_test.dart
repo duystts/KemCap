@@ -138,6 +138,7 @@ void main() {
           );
           return notifier;
         }),
+        dioProvider.overrideWithValue(_offlineDio()),
       ],
     );
     addTearDown(container.dispose);
@@ -178,6 +179,7 @@ void main() {
             const AuthState(user: teacherUser, isInitialized: true),
           ),
         ),
+        dioProvider.overrideWithValue(_offlineDio()),
       ],
     );
     addTearDown(teacherContainer.dispose);
@@ -203,6 +205,7 @@ void main() {
             const AuthState(user: activeStudent, isInitialized: true),
           ),
         ),
+        dioProvider.overrideWithValue(_offlineDio()),
       ],
     );
     addTearDown(studentContainer.dispose);
@@ -292,6 +295,7 @@ void main() {
         ),
         classroomRepositoryProvider.overrideWithValue(_StubClassroomRepo()),
         schedulingRepositoryProvider.overrideWithValue(_StubSchedulingRepo()),
+        dioProvider.overrideWithValue(_offlineDio()),
       ],
     );
     addTearDown(studentContainer.dispose);
@@ -320,6 +324,7 @@ void main() {
         ),
         classroomRepositoryProvider.overrideWithValue(_StubClassroomRepo()),
         schedulingRepositoryProvider.overrideWithValue(_StubSchedulingRepo()),
+        dioProvider.overrideWithValue(_offlineDio()),
       ],
     );
     addTearDown(teacherContainer.dispose);
@@ -352,6 +357,7 @@ void main() {
         ),
         classroomRepositoryProvider.overrideWithValue(_StubClassroomRepo()),
         schedulingRepositoryProvider.overrideWithValue(_StubSchedulingRepo()),
+        dioProvider.overrideWithValue(_offlineDio()),
       ],
     );
     addTearDown(prospectContainer.dispose);

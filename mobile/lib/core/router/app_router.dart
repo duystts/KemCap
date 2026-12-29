@@ -1,13 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../features/auth/models/user_summary.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/policy_consent_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/classroom/presentation/classroom_screen.dart';
+import '../../features/learning/presentation/student_learning_tab.dart';
 import '../../features/notifications/presentation/notifications_tab.dart';
 import '../../features/profile/presentation/profile_tab.dart';
+import '../../features/scheduling/presentation/student_home_tab.dart';
+import '../../features/scheduling/presentation/student_schedule_tab.dart';
+import '../../features/scheduling/presentation/teacher_availability_tab.dart';
+import '../../features/scheduling/presentation/teacher_schedule_tab.dart';
 import '../../features/student/presentation/student_shell.dart';
 import '../../features/teacher/presentation/teacher_shell.dart';
 
@@ -113,11 +119,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/student/home',
-                builder: (context, state) => const StudentTabPlaceholder(
-                  title: 'Trang chủ',
-                  icon: Icons.home,
-                  description:
-                      'Buổi học sắp tới, số buổi còn lại và truy cập nhanh phòng học.',
+                builder: (context, state) => StudentHomeTab(
+                  onSessionTap: (session) =>
+                      context.push('/sessions/${session.id}/classroom'),
                 ),
               ),
             ],
@@ -126,11 +130,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/student/schedule',
-                builder: (context, state) => const StudentTabPlaceholder(
-                  title: 'Lịch học',
-                  icon: Icons.calendar_month,
-                  description:
-                      'Đặt lịch mới theo lịch rảnh giáo viên, hủy/đổi lịch và vào lớp.',
+                builder: (context, state) => StudentScheduleTab(
+                  onJoinTap: (session) =>
+                      context.push('/sessions/${session.id}/classroom'),
                 ),
               ),
             ],
@@ -139,12 +141,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/student/learning-path',
-                builder: (context, state) => const StudentTabPlaceholder(
-                  title: 'Lộ trình',
-                  icon: Icons.route,
-                  description:
-                      'Lộ trình cá nhân hóa, phiếu đánh giá sau buổi học và bài tập.',
-                ),
+                builder: (context, state) => const StudentLearningTab(),
               ),
             ],
           ),
@@ -174,11 +171,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/teacher/schedule',
-                builder: (context, state) => const TeacherTabPlaceholder(
-                  title: 'Lịch dạy',
-                  icon: Icons.today,
-                  description:
-                      'Danh sách buổi dạy sắp tới, vào phòng LiveKit và chấm hoàn thành buổi.',
+                builder: (context, state) => TeacherScheduleTab(
+                  onJoinTap: (session) =>
+                      context.push('/sessions/${session.id}/classroom'),
                 ),
               ),
             ],
@@ -187,12 +182,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/teacher/availability',
-                builder: (context, state) => const TeacherTabPlaceholder(
-                  title: 'Lịch rảnh',
-                  icon: Icons.event_available,
-                  description:
-                      'Thiết lập và cập nhật khung giờ rảnh để học viên đặt lịch.',
-                ),
+                builder: (context, state) => const TeacherAvailabilityTab(),
               ),
             ],
           ),
@@ -203,8 +193,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const TeacherTabPlaceholder(
                   title: 'Học viên',
                   icon: Icons.groups,
-                  description:
-                      'Danh sách học viên được phân công, nộp phiếu đánh giá và giao bài tập.',
+                  description: 'Danh sách học viên được phân công, nộp phiếu đánh giá và giao bài tập.',
                 ),
               ),
             ],
