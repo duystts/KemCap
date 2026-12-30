@@ -12,6 +12,8 @@ import 'package:kemcap_mobile/features/notifications/data/notification_repositor
 import 'package:kemcap_mobile/features/notifications/models/notification_dto.dart';
 import 'package:kemcap_mobile/features/notifications/presentation/notifications_tab.dart';
 import 'package:kemcap_mobile/features/notifications/providers/notifications_provider.dart';
+import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
+import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _student = UserSummary(
@@ -114,12 +116,68 @@ class _FakeNotificationRepo extends NotificationRepository {
   }
 }
 
-Dio _offlineDio() => Dio()
+/// Server có một buổi học; đổi [status] để giả lập giáo viên hủy buổi.
+class _FakeSchedulingRepo extends SchedulingRepository {
+  _FakeSchedulingRepo() : super(Dio());
+
+  SessionStatus status = SessionStatus.booked;
+
+  @override
+  Future<StudentStatusDto> fetchStudentStatus() async =>
+      const StudentStatusDto(prospect: false);
+
+  @override
+  Future<List<SessionFeedbackDto>> fetchMyFeedback() async => const [];
+
+  @override
+  Future<List<EnrollmentDto>> fetchEnrollments({
+    String? studentId,
+    String? teacherId,
+    EnrollmentStatus? status,
+    EnrollmentSource? source,
+    bool? teacherMissing,
+  }) async => const [];
+
+  @override
+  Future<List<SessionDto>> fetchSessions({
+    DateTime? from,
+    DateTime? to,
+    String? teacherId,
+    String? studentId,
+    SessionStatus? status,
+    bool? outcomePending,
+    int? page,
+    int? size,
+  }) async {
+    final startsAt = DateTime.now().toUtc().add(const Duration(days: 2));
+    return [
+      if (status == null || status == this.status)
+        SessionDto(
+          id: 'ses-1',
+          enrollmentId: 'en-1',
+          teacherId: 't1',
+          studentId: 's1',
+          startsAt: startsAt,
+          endsAt: startsAt.add(const Duration(hours: 1)),
+          status: this.status,
+          version: 0,
+        ),
+    ];
+  }
+}
+
+Dio _offlineDio([List<String>? log]) => Dio()
   ..interceptors.add(
     InterceptorsWrapper(
-      onRequest: (options, handler) => handler.reject(
-        DioException.connectionError(requestOptions: options, reason: 'offline'),
-      ),
+      onRequest: (options, handler) {
+        log?.add(options.path);
+        handler.reject(
+          DioException.connectionError(
+            requestOptions: options,
+            reason: 'offline',
+          ),
+        );
+      },
     ),
   );
 
@@ -127,12 +185,16 @@ Future<ProviderContainer> _pumpApp(
   WidgetTester tester,
   _FakeNotificationRepo repo, {
   AuthState auth = const AuthState(user: _student, isInitialized: true),
+  SchedulingRepository? scheduling,
+  List<String>? requestLog,
 }) async {
   final container = ProviderContainer(
     overrides: [
       authProvider.overrideWith(() => _FakeAuth(auth)),
       notificationRepositoryProvider.overrideWithValue(repo),
-      dioProvider.overrideWithValue(_offlineDio()),
+      dioProvider.overrideWithValue(_offlineDio(requestLog)),
+      if (scheduling != null)
+        schedulingRepositoryProvider.overrideWithValue(scheduling),
     ],
   );
   addTearDown(container.dispose);
@@ -340,6 +402,96 @@ void main() {
     repo.pendingMarkAllRead!.complete();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('BUG-01: thông báo hủy buổi làm mới cả Lịch học và Trang chủ', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(1);
+    repo.items = [
+      NotificationItem(
+        id: 'n1',
+        type: 'INFO',
+        title: 'Buổi học đã bị hủy',
+        link: 'http://localhost:5173/sessions/ses-1',
+        createdAt: DateTime.utc(2026, 12, 20),
+      ),
+    ];
+    final scheduling = _FakeSchedulingRepo();
+    await _pumpApp(tester, repo, scheduling: scheduling);
+    Future<void> openTab(String label) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Xem chi tiết'), findsOneWidget);
+    await openTab('Lịch học');
+    expect(find.text('Sắp tới (1)'), findsOneWidget);
+
+    scheduling.status = SessionStatus.teacherAbsent;
+    await openTab('Thông báo');
+    await tester.tap(find.text('Buổi học đã bị hủy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sắp tới (0)'), findsOneWidget);
+
+    await openTab('Trang chủ');
+    expect(find.text('Xem chi tiết'), findsNothing);
+
+    // Kéo làm mới Lịch học thì Trang chủ cũng mới theo.
+    scheduling.status = SessionStatus.booked;
+    await openTab('Lịch học');
+    await tester.fling(find.text('Sắp tới (0)'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Sắp tới (1)'), findsOneWidget);
+    await openTab('Trang chủ');
+    expect(find.text('Xem chi tiết'), findsOneWidget);
+  });
+
+  for (final (role, link, tab, path) in [
+    (UserRole.student, '/student/progress', '/student/learning-path', '/assignments'),
+    (UserRole.student, '/student/packages', '/student/profile', '/enrollments'),
+    (UserRole.teacher, '/sessions/x', '/teacher/schedule', '/sessions'),
+    (UserRole.teacher, '/teacher/students/x', '/teacher/students', '/session-reports'),
+  ]) {
+    testWidgets('Mở "$link" (${role.name}) tải lại $path', (tester) async {
+      final repo = _FakeNotificationRepo(1);
+      repo.items = [
+        NotificationItem(
+          id: 'n1',
+          type: 'INFO',
+          title: 'Có cập nhật',
+          link: link,
+          createdAt: DateTime.utc(2026, 12, 20),
+        ),
+      ];
+      final log = <String>[];
+      final container = await _pumpApp(
+        tester,
+        repo,
+        requestLog: log,
+        auth: AuthState(user: _student.copyWith(role: role), isInitialized: true),
+      );
+      final router = container.read(appRouterProvider)..go(tab);
+      await tester.pumpAndSettle();
+      if (path == '/assignments') {
+        await tester.tap(find.text('Bài tập'));
+        await tester.pumpAndSettle();
+      }
+      router.go('/${role.name}/notifications');
+      await tester.pumpAndSettle();
+      expect(log, contains(path));
+
+      log.clear();
+      await tester.tap(find.text('Có cập nhật'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, tab);
+      expect(log, contains(path));
+    });
+  }
 
   test('resolveNotificationLink chỉ trả route đang có trên mobile', () {
     for (final (link, role, expected) in [

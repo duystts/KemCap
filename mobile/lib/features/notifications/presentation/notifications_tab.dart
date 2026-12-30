@@ -6,6 +6,11 @@ import '../../../core/network/api_error.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../auth/models/user_summary.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../learning/providers/learning_providers.dart';
+import '../../profile/presentation/profile_tab.dart';
+import '../../scheduling/providers/student_home_provider.dart';
+import '../../scheduling/providers/student_schedule_provider.dart';
+import '../../scheduling/providers/teacher_schedule_provider.dart';
 import '../models/notification_dto.dart';
 import '../providers/notifications_provider.dart';
 
@@ -101,7 +106,32 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
     }
     if (!mounted || user.id != _userId) return;
     final target = resolveNotificationLink(item.link, user.role);
-    if (target != null) GoRouter.maybeOf(context)?.go(target);
+    if (target == null) return;
+    _invalidateTab(target);
+    GoRouter.maybeOf(context)?.go(target);
+  }
+
+  /// Các tab luôn sống trong `StatefulShellRoute` nên không tự tải lại; thông báo
+  /// nghĩa là dữ liệu trên server vừa đổi (BUG-01).
+  void _invalidateTab(String target) {
+    switch (target) {
+      case '/student/home' || '/student/schedule':
+        ref.invalidate(studentHomeProvider);
+        ref.invalidate(studentScheduleProvider);
+      case '/student/learning-path':
+        ref.invalidate(activeLearningPathProvider);
+        ref.invalidate(archivedLearningPathsProvider);
+        ref.invalidate(studentProgressProvider);
+        ref.invalidate(studentProficiencyProvider);
+        ref.invalidate(studentAssignmentsProvider);
+      case '/teacher/schedule' || '/teacher/students':
+        ref.invalidate(teacherScheduleProvider);
+        ref.invalidate(pendingSessionReportsProvider);
+        ref.invalidate(teacherStudentsProvider);
+        ref.invalidate(teacherAssignmentsProvider);
+      case '/student/profile' || '/teacher/profile':
+        invalidateProfileTab(ref);
+    }
   }
 
   @override
