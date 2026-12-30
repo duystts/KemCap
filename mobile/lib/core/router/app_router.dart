@@ -8,6 +8,7 @@ import '../../features/auth/presentation/policy_consent_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/classroom/presentation/classroom_screen.dart';
 import '../../features/learning/presentation/student_learning_tab.dart';
+import '../../features/learning/presentation/teacher_students_tab.dart';
 import '../../features/notifications/presentation/notifications_tab.dart';
 import '../../features/profile/presentation/profile_tab.dart';
 import '../../features/scheduling/presentation/student_home_tab.dart';
@@ -190,11 +191,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/teacher/students',
-                builder: (context, state) => const TeacherTabPlaceholder(
-                  title: 'Học viên',
-                  icon: Icons.groups,
-                  description: 'Danh sách học viên được phân công, nộp phiếu đánh giá và giao bài tập.',
-                ),
+                builder: (context, state) => const TeacherStudentsTab(),
               ),
             ],
           ),
