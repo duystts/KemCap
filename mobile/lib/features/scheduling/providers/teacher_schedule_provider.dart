@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../learning/providers/learning_providers.dart';
 import '../data/scheduling_repository.dart';
 import '../models/scheduling_models.dart';
 import 'student_home_provider.dart';
@@ -313,6 +314,10 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
     if (!ref.mounted || generation != _generation) return updated;
 
     _applyOptimisticSessionUpdate(updated, clock().toUtc());
+    if (outcome == SessionStatus.completed ||
+        updated.status == SessionStatus.completed) {
+      ref.invalidate(pendingSessionReportsProvider);
+    }
     unawaited(_reloadAfterMutation(generation));
     return updated;
   }

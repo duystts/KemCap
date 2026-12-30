@@ -28,10 +28,12 @@ class _DraftAssignmentControllers {
 
   final TextEditingController title;
   final TextEditingController instructions;
+  DateTime? dueAt;
 
   void clear() {
     title.clear();
     instructions.clear();
+    dueAt = null;
   }
 
   void dispose() {
@@ -99,6 +101,64 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
     });
   }
 
+  Future<void> _pickAssignmentDueAt(
+    _DraftAssignmentControllers target,
+    String timeZone,
+  ) async {
+    if (_submitting || _authChanged) return;
+    final nowUtc = DateTime.now().toUtc();
+    final todayZoned = DateTimeUtils.toZonedWallClock(
+      nowUtc,
+      timeZone: timeZone,
+    );
+    final initialZoned = DateTimeUtils.toZonedWallClock(
+      target.dueAt ?? nowUtc.add(const Duration(days: 3)),
+      timeZone: timeZone,
+    );
+    final firstDate = DateTime(
+      todayZoned.year,
+      todayZoned.month,
+      todayZoned.day,
+    );
+    final initialDate = DateTime(
+      initialZoned.year,
+      initialZoned.month,
+      initialZoned.day,
+    );
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: initialDate.isBefore(firstDate) ? initialDate : firstDate,
+      lastDate: DateTime(todayZoned.year + 2, 12, 31),
+    );
+    if (pickedDate == null ||
+        !mounted ||
+        _authChanged ||
+        !_assignments.contains(target)) {
+      return;
+    }
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: target.dueAt != null
+          ? TimeOfDay(hour: initialZoned.hour, minute: initialZoned.minute)
+          : const TimeOfDay(hour: 23, minute: 59),
+    );
+    if (pickedTime == null ||
+        !mounted ||
+        _authChanged ||
+        !_assignments.contains(target)) {
+      return;
+    }
+    final utcDueAt = DateTime.utc(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    ).subtract(DateTimeUtils.offsetForTimeZone(timeZone));
+    setState(() => target.dueAt = utcDueAt);
+  }
+
   ReportScores _buildScores() => ReportScores(
         listening: _scores['listening'],
         speaking: _scores['speaking'],
@@ -159,6 +219,7 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
             (a) => NewAssignmentInput(
               title: a.title.text.trim(),
               instructions: a.instructions.text.trim(),
+              dueAt: a.dueAt,
             ),
           )
           .toList(),
@@ -527,6 +588,39 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
                     decoration: const InputDecoration(
                       labelText: 'Hướng dẫn (không bắt buộc)',
                       border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          key: ValueKey('pick_report_assignment_due_$i'),
+                          onPressed: _submitting
+                              ? null
+                              : () => _pickAssignmentDueAt(_assignments[i], tz),
+                          icon: const Icon(Icons.schedule, size: 18),
+                          label: Text(
+                            _assignments[i].dueAt == null
+                                ? 'Chọn hạn nộp (tùy chọn)'
+                                : 'Hạn nộp: ${DateTimeUtils.formatDateTime(_assignments[i].dueAt!, timeZone: tz)}',
+                          ),
+                        ),
+                        if (_assignments[i].dueAt != null)
+                          TextButton(
+                            key: ValueKey('clear_report_assignment_due_$i'),
+                            onPressed: _submitting
+                                ? null
+                                : () => setState(
+                                      () => _assignments[i].dueAt = null,
+                                    ),
+                            child: const Text('Xóa hạn'),
+                          ),
+                      ],
                     ),
                   ),
                 ],

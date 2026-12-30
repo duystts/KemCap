@@ -11,6 +11,9 @@ import 'package:kemcap_mobile/features/learning/models/learning_path_dto.dart';
 import 'package:kemcap_mobile/features/learning/models/session_report_dto.dart';
 import 'package:kemcap_mobile/features/learning/models/student_summary_dto.dart';
 import 'package:kemcap_mobile/features/learning/presentation/teacher_students_tab.dart';
+import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
+import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
+import 'package:kemcap_mobile/features/scheduling/providers/teacher_schedule_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _teacherA = UserSummary(
@@ -190,6 +193,46 @@ class _FakeTeacherLearningRepository extends LearningRepository {
         if (item.id == id) updated else item,
     ];
     return updated;
+  }
+}
+
+class _StubSchedulingRepo extends SchedulingRepository {
+  _StubSchedulingRepo({required this.onCompleted}) : super(Dio());
+
+  final VoidCallback onCompleted;
+
+  @override
+  Future<List<SessionDto>> fetchSessions({
+    SessionStatus? status,
+    DateTime? from,
+    DateTime? to,
+    String? teacherId,
+    String? studentId,
+    bool? outcomePending,
+    int? page,
+    int? size,
+  }) async =>
+      const [];
+
+  @override
+  Future<SessionDto> recordOutcome({
+    required String sessionId,
+    required SessionStatus outcome,
+    String? note,
+  }) async {
+    if (outcome == SessionStatus.completed) {
+      onCompleted();
+    }
+    return SessionDto(
+      id: sessionId,
+      enrollmentId: 'en-1',
+      teacherId: 't-1',
+      studentId: 's-1',
+      startsAt: DateTime.utc(2026, 12, 29, 9),
+      endsAt: DateTime.utc(2026, 12, 29, 10),
+      status: outcome,
+      version: 2,
+    );
   }
 }
 
@@ -1119,5 +1162,164 @@ void main() {
     await tester.tap(gradeBtn);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Chốt kết quả COMPLETED tự động invalidate pendingSessionReportsProvider trên tab Học viên',
+      (tester) async {
+    final repo = _FakeTeacherLearningRepository(pendingReports: const []);
+    final schedulingRepo = _StubSchedulingRepo(
+      onCompleted: () {
+        repo.pendingReports = [
+          ReportListItem(
+            sessionId: 'ses-new',
+            teacherId: 't-1',
+            studentId: 's-1',
+            studentName: 'Học viên vừa chốt buổi',
+            status: 'PENDING',
+            sessionEndsAt: DateTime.utc(2026, 12, 29, 10),
+            dueAt: DateTime.utc(2026, 12, 30, 10),
+            overdue: false,
+          ),
+        ];
+      },
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        authProvider.overrideWith(() => _ControllableAuthNotifier(_teacherA)),
+        learningRepositoryProvider.overrideWithValue(repo),
+        schedulingRepositoryProvider.overrideWithValue(schedulingRepo),
+      ],
+    );
+    addTearDown(container.dispose);
+    final scheduleSub = container.listen(teacherScheduleProvider, (_, _) {});
+    addTearDown(scheduleSub.close);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: TeacherStudentsTab()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bạn đã nộp đủ phiếu đánh giá.'), findsOneWidget);
+    final callsBefore = repo.fetchPendingCalls;
+
+    // Chốt TEACHER_ABSENT không sinh phiếu -> không invalidate lại
+    await container.read(teacherScheduleProvider.notifier).recordOutcome(
+          sessionId: 'ses-absent',
+          outcome: SessionStatus.teacherAbsent,
+        );
+    await tester.pumpAndSettle();
+    expect(repo.fetchPendingCalls, callsBefore);
+
+    // Chốt COMPLETED -> tự động invalidate và hiện phiếu mới không cần kéo làm mới
+    await container.read(teacherScheduleProvider.notifier).recordOutcome(
+          sessionId: 'ses-new',
+          outcome: SessionStatus.completed,
+        );
+    await tester.pumpAndSettle();
+
+    expect(repo.fetchPendingCalls, greaterThan(callsBefore));
+    expect(find.text('Học viên vừa chốt buổi'), findsOneWidget);
+    expect(find.byKey(const ValueKey('open_report_ses-new')), findsOneWidget);
+  });
+
+  testWidgets(
+      'Giao bài tập trong SessionReportSheet chọn được hạn nộp dueAt (UTC) và xóa hạn được',
+      (tester) async {
+    final repo = _FakeTeacherLearningRepository(
+      pendingReports: [
+        ReportListItem(
+          sessionId: 'ses-due',
+          teacherId: 't-1',
+          studentId: 's-1',
+          studentName: 'Nguyễn Minh Anh',
+          status: 'PENDING',
+          sessionEndsAt: DateTime.utc(2026, 12, 22, 9),
+          dueAt: DateTime.utc(2026, 12, 23, 9),
+          overdue: false,
+        ),
+      ],
+      reportsBySession: {
+        'ses-due': SessionReportDto(
+          id: 'rep-due',
+          sessionId: 'ses-due',
+          teacherId: 't-1',
+          studentId: 's-1',
+          status: 'PENDING',
+          sessionEndsAt: DateTime.utc(2026, 12, 22, 9),
+          dueAt: DateTime.utc(2026, 12, 23, 9),
+          overdue: false,
+          taughtTopicIds: const [],
+          teacherAssigned: false,
+        ),
+      },
+    );
+
+    await tester.pumpWidget(buildSubject(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open_report_ses-due')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('score_speaking_4')));
+    await tester.enterText(
+      find.byKey(const ValueKey('report_comment_field')),
+      'Giao bài có hạn nộp',
+    );
+
+    final addBtn = find.byKey(const ValueKey('add_report_assignment_button'));
+    await tester.ensureVisible(addBtn);
+    await tester.tap(addBtn);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('report_assignment_title_0')),
+      'Bài viết có hạn nộp',
+    );
+
+    // Chọn hạn nộp -> bấm OK trên DatePicker và TimePicker
+    final pickDueBtn = find.byKey(const ValueKey('pick_report_assignment_due_0'));
+    await tester.ensureVisible(pickDueBtn);
+    await tester.tap(pickDueBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Hạn nộp: '), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('clear_report_assignment_due_0')),
+      findsOneWidget,
+    );
+
+    // Thử xóa hạn rồi chọn lại để xác nhận nút Xóa hạn hoạt động
+    await tester.tap(
+      find.byKey(const ValueKey('clear_report_assignment_due_0')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Chọn hạn nộp (tùy chọn)'), findsOneWidget);
+
+    await tester.tap(pickDueBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    final submitBtn = find.byKey(const ValueKey('submit_session_report_button'));
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
+    await tester.pumpAndSettle();
+
+    expect(repo.submitReportCalls, 1);
+    final submittedAssignment = repo.lastSubmittedReport!.assignments.single;
+    expect(submittedAssignment.title, 'Bài viết có hạn nộp');
+    expect(submittedAssignment.dueAt, isNotNull);
+    expect(submittedAssignment.dueAt!.isUtc, isTrue);
   });
 }
