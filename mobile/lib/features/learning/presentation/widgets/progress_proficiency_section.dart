@@ -240,6 +240,7 @@ class _SessionReportSheet extends ConsumerWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: reportAsync.when(
+          skipLoadingOnRefresh: false,
           loading: () => const SizedBox(
             height: 160,
             child: Center(child: CircularProgressIndicator()),
@@ -250,17 +251,25 @@ class _SessionReportSheet extends ConsumerWidget {
               children: [
                 Expanded(child: Text(apiErrorMessage(err))),
                 TextButton(
-                  onPressed: () =>
-                      ref.invalidate(sessionReportProvider(sessionId)),
+                  onPressed: reportAsync.isLoading
+                      ? null
+                      : () => ref.invalidate(sessionReportProvider(sessionId)),
                   child: const Text('Thử lại'),
                 ),
               ],
             ),
           ),
-          data: (report) => _ReportDetailBody(
-            report: report,
-            timeZone: timeZone,
-          ),
+          data: (report) => report == null
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Phiên đăng nhập đã thay đổi. Vui lòng đóng màn hình này.',
+                  ),
+                )
+              : _ReportDetailBody(
+                  report: report,
+                  timeZone: timeZone,
+                ),
         ),
       ),
     );

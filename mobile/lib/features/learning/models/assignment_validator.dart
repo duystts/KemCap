@@ -45,16 +45,19 @@ class AssignmentValidator {
   static final RegExp _decimalPattern = RegExp(r'^-?\d+(\.\d+)?$');
 
   /// Chuyển chuỗi nhập (hỗ trợ cả `"8,5"` và `"8.5"`) sang điểm hợp lệ,
-  /// trả về `null` nếu rỗng, sai khoảng `0..10` hoặc không phải bội của `0.5`.
+  /// trả về `null` nếu rỗng, có dấu âm (kể cả `"-0"`), sai khoảng `0..10`
+  /// hoặc không phải bội của `0.5`.
   static double? tryParseScore(String? raw) {
     if (raw == null) return null;
     final normalized = raw.trim().replaceAll(',', '.');
-    if (normalized.isEmpty || !_decimalPattern.hasMatch(normalized)) {
+    if (normalized.isEmpty ||
+        normalized.startsWith('-') ||
+        !_decimalPattern.hasMatch(normalized)) {
       return null;
     }
     final parsed = double.tryParse(normalized);
     if (parsed == null || !isValidScore(parsed)) return null;
-    return parsed;
+    return parsed == 0 ? 0.0 : parsed;
   }
 
   /// Trả thông báo lỗi tiếng Việt cho `TextFormField`, hoặc `null` nếu hợp lệ.
@@ -66,6 +69,9 @@ class AssignmentValidator {
     final normalized = text.replaceAll(',', '.');
     if (!_decimalPattern.hasMatch(normalized)) {
       return 'Điểm phải là số hợp lệ từ 0 đến 10, bước 0.5';
+    }
+    if (normalized.startsWith('-')) {
+      return 'Điểm phải trong khoảng 0.0 - 10.0';
     }
     final parsed = double.tryParse(normalized);
     if (parsed == null || !parsed.isFinite) {

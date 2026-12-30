@@ -98,8 +98,11 @@ void main() {
       expect(AssignmentValidator.formatScore(8.5), '8.5');
     });
 
-    test('Từ chối chuỗi rỗng, sai định dạng, ngoài khoảng hoặc lệch bước 0.5', () {
+    test('Từ chối chuỗi rỗng, dấu âm (-0), sai định dạng, ngoài khoảng hoặc lệch bước 0.5', () {
       expect(AssignmentValidator.tryParseScore(''), isNull);
+      expect(AssignmentValidator.tryParseScore('-0'), isNull);
+      expect(AssignmentValidator.tryParseScore('-0.0'), isNull);
+      expect(AssignmentValidator.tryParseScore('-0,0'), isNull);
       expect(AssignmentValidator.tryParseScore('8.3'), isNull);
       expect(AssignmentValidator.tryParseScore('8,7'), isNull);
       expect(AssignmentValidator.tryParseScore('10.5'), isNull);
@@ -107,6 +110,8 @@ void main() {
       expect(AssignmentValidator.tryParseScore('1e1'), isNull);
 
       expect(AssignmentValidator.validateScoreInput(''), isNotNull);
+      expect(AssignmentValidator.validateScoreInput('-0'), isNotNull);
+      expect(AssignmentValidator.validateScoreInput('-0.0'), isNotNull);
       expect(AssignmentValidator.validateScoreInput('abc'), isNotNull);
       expect(AssignmentValidator.validateScoreInput('10.5'), isNotNull);
       expect(AssignmentValidator.validateScoreInput('-1'), isNotNull);

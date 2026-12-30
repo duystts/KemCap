@@ -29,6 +29,11 @@ class _DraftAssignmentControllers {
   final TextEditingController title;
   final TextEditingController instructions;
 
+  void clear() {
+    title.clear();
+    instructions.clear();
+  }
+
   void dispose() {
     title.dispose();
     instructions.dispose();
@@ -56,9 +61,18 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
   final Set<String> _completedIds = <String>{};
   final Map<String, int?> _scores = <String, int?>{};
   final List<_DraftAssignmentControllers> _assignments = [];
+  final List<_DraftAssignmentControllers> _pendingDispose = [];
 
+  late final String? _initialUserId;
+  bool _authChanged = false;
   bool _submitting = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialUserId = ref.read(authProvider).user?.id;
+  }
 
   @override
   void dispose() {
@@ -66,7 +80,23 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
     for (final item in _assignments) {
       item.dispose();
     }
+    for (final item in _pendingDispose) {
+      item.dispose();
+    }
+    _pendingDispose.clear();
     super.dispose();
+  }
+
+  void _removeAssignmentAt(int index) {
+    setState(() {
+      final removed = _assignments.removeAt(index);
+      _pendingDispose.add(removed);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_pendingDispose.remove(removed)) {
+          removed.dispose();
+        }
+      });
+    });
   }
 
   ReportScores _buildScores() => ReportScores(
@@ -95,14 +125,13 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
     SessionReportDto report,
     LearningPathDto? activePath,
   ) async {
-    if (_submitting) return;
+    if (_submitting || _authChanged || _initialUserId == null) return;
     final validationErrors = _validate();
     if (validationErrors.isNotEmpty) {
       setState(() => _error = validationErrors.join('\n'));
       return;
     }
 
-    final submitUserId = ref.read(authProvider).user?.id;
     final validTopicIds = report.teacherAssigned && activePath != null
         ? activePath.milestones
             .expand((m) => m.topics)
@@ -144,10 +173,22 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
       await ref
           .read(learningRepositoryProvider)
           .submitSessionReport(widget.sessionId, request);
-      if (!mounted || ref.read(authProvider).user?.id != submitUserId) return;
+      if (!mounted ||
+          _authChanged ||
+          ref.read(authProvider).user?.id != _initialUserId) {
+        return;
+      }
+      ref.invalidate(pendingSessionReportsProvider);
+      ref.invalidate(teacherAssignmentsProvider);
+      ref.invalidate(sessionReportProvider(widget.sessionId));
+      ref.invalidate(studentLearningPathByIdProvider(report.studentId));
       Navigator.of(context).pop(true);
     } catch (e) {
-      if (!mounted || ref.read(authProvider).user?.id != submitUserId) return;
+      if (!mounted ||
+          _authChanged ||
+          ref.read(authProvider).user?.id != _initialUserId) {
+        return;
+      }
       if (e is ApiError &&
           (e.status == 409 || e.code == 'INVALID_STATE_TRANSITION')) {
         ref.invalidate(pendingSessionReportsProvider);
@@ -163,6 +204,32 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Khóa vĩnh viễn sheet khi tài khoản từng rời khỏi giáo viên ban đầu (kể cả quay lại cùng ID).
+    ref.listen<String?>(authProvider.select((s) => s.user?.id), (prev, next) {
+      if (!_authChanged && (_initialUserId == null || next != _initialUserId)) {
+        _commentController.clear();
+        for (final item in _assignments) {
+          item.clear();
+        }
+        if (mounted) {
+          setState(() {
+            _authChanged = true;
+            _taughtIds.clear();
+            _completedIds.clear();
+            _scores.clear();
+            _error = null;
+          });
+        }
+      }
+    });
+
+    final userId = ref.watch(authProvider.select((s) => s.user?.id));
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+
+    if (_authChanged || _initialUserId == null || userId != _initialUserId) {
+      return _buildAuthChangedView(context, viewInsetsBottom);
+    }
+
     final reportAsync = ref.watch(sessionReportProvider(widget.sessionId));
     final tz = ref.watch(
       authProvider.select(
@@ -170,43 +237,85 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
       ),
     );
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          20 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: reportAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
+    return PopScope(
+      canPop: !_submitting,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + viewInsetsBottom),
+          child: reportAsync.when(
+            skipLoadingOnRefresh: false,
+            loading: () => const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (err, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(apiErrorMessage(err), textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: reportAsync.isLoading
+                      ? null
+                      : () => ref.invalidate(
+                            sessionReportProvider(widget.sessionId),
+                          ),
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
+            data: (report) {
+              if (report == null) {
+                return _buildAuthChangedBody(context);
+              }
+              if (report.status != 'PENDING') {
+                return _buildReadOnlyReport(context, report, tz);
+              }
+              // Chỉ tải lộ trình khi giáo viên vẫn còn phụ trách học viên (T148).
+              final pathAsync = report.teacherAssigned
+                  ? ref.watch(studentLearningPathByIdProvider(report.studentId))
+                  : null;
+              return _buildPendingForm(context, report, pathAsync, tz);
+            },
           ),
-          error: (err, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(apiErrorMessage(err), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () =>
-                    ref.invalidate(sessionReportProvider(widget.sessionId)),
-                child: const Text('Thử lại'),
-              ),
-            ],
-          ),
-          data: (report) {
-            if (report.status != 'PENDING') {
-              return _buildReadOnlyReport(context, report, tz);
-            }
-            // Chỉ tải lộ trình khi giáo viên vẫn còn phụ trách học viên (T148).
-            final pathAsync = report.teacherAssigned
-                ? ref.watch(studentLearningPathByIdProvider(report.studentId))
-                : null;
-            return _buildPendingForm(context, report, pathAsync, tz);
-          },
         ),
       ),
+    );
+  }
+
+  Widget _buildAuthChangedView(BuildContext context, double viewInsetsBottom) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + viewInsetsBottom),
+        child: _buildAuthChangedBody(context),
+      ),
+    );
+  }
+
+  Widget _buildAuthChangedBody(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      key: const ValueKey('session_report_auth_changed'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Phiếu đánh giá buổi học',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Đóng',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Text('Phiên đăng nhập đã thay đổi. Vui lòng đóng màn hình này.'),
+      ],
     );
   }
 
@@ -219,13 +328,15 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
           children: [
-            Expanded(
-              child: Text(
-                'Phiếu đánh giá buổi học',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+            Text(
+              'Phiếu đánh giá buổi học',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
             LearningStatusBadge(status: report.status),
           ],
@@ -296,7 +407,7 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
             ),
           )
         else
-          _buildTopicsSection(context, pathAsync!),
+          _buildTopicsSection(context, report.studentId, pathAsync!),
 
         const SizedBox(height: 16),
 
@@ -357,8 +468,11 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
         const SizedBox(height: 8),
 
         // 4. Bài tập về nhà
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
             Text('Bài tập về nhà', style: theme.textTheme.titleSmall),
             TextButton.icon(
@@ -375,6 +489,7 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
         ),
         for (var i = 0; i < _assignments.length; i++) ...[
           Card(
+            key: ObjectKey(_assignments[i]),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -394,13 +509,10 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
                         ),
                       ),
                       IconButton(
+                        key: ValueKey('delete_report_assignment_$i'),
                         tooltip: 'Xóa bài tập',
-                        onPressed: _submitting
-                            ? null
-                            : () => setState(() {
-                                  final removed = _assignments.removeAt(i);
-                                  removed.dispose();
-                                }),
+                        onPressed:
+                            _submitting ? null : () => _removeAssignmentAt(i),
                         icon: const Icon(Icons.delete_outline),
                       ),
                     ],
@@ -459,17 +571,34 @@ class _SessionReportSheetState extends ConsumerState<SessionReportSheet> {
 
   Widget _buildTopicsSection(
     BuildContext context,
+    String studentId,
     AsyncValue<LearningPathDto?> pathAsync,
   ) {
     final theme = Theme.of(context);
     return pathAsync.when(
+      skipLoadingOnRefresh: false,
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
         child: Text('Đang tải lộ trình…'),
       ),
-      error: (err, _) => Text(
-        apiErrorMessage(err),
-        style: TextStyle(color: theme.colorScheme.error),
+      error: (err, _) => Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            apiErrorMessage(err),
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
+          TextButton(
+            onPressed: pathAsync.isLoading
+                ? null
+                : () => ref.invalidate(
+                      studentLearningPathByIdProvider(studentId),
+                    ),
+            child: const Text('Thử lại'),
+          ),
+        ],
       ),
       data: (path) {
         final milestones = path?.milestones ?? const <MilestoneItem>[];

@@ -383,8 +383,8 @@ void main() {
       expect(students.single.selfReportedLevel, 'B1');
       expect(httpCalls, 1);
 
-      expect(
-        () => repo.gradeAssignment('a-1', score: 8.3),
+      await expectLater(
+        repo.gradeAssignment('a-1', score: 8.3),
         throwsArgumentError,
       );
       expect(httpCalls, 1);

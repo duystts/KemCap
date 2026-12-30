@@ -82,9 +82,9 @@ final studentAssignmentsProvider =
 );
 
 final sessionReportProvider =
-    FutureProvider.autoDispose.family<SessionReportDto, String>(
-  (ref, id) {
-    _watchUserId(ref);
+    FutureProvider.autoDispose.family<SessionReportDto?, String>(
+  (ref, id) async {
+    if (_watchUserId(ref) == null) return null;
     return ref.watch(learningRepositoryProvider).fetchSessionReport(id);
   },
   retry: _noRetry,
@@ -99,34 +99,95 @@ final studentLearningPathByIdProvider =
   retry: _noRetry,
 );
 
-final pendingSessionReportsProvider =
-    FutureProvider.autoDispose<List<ReportListItem>>(
-  (ref) async {
+abstract class _TeacherListNotifier<T> extends AsyncNotifier<List<T>> {
+  Future<void>? _inFlight;
+  int _generation = 0;
+
+  Future<List<T>> load();
+
+  @override
+  Future<List<T>> build() async {
+    _inFlight = null;
+    _generation++;
     if (_watchUserId(ref) == null) return const [];
+    return load();
+  }
+
+  Future<void> _runReload({required bool showLoading}) {
+    final existing = _inFlight;
+    if (existing != null) return existing;
+    final gen = _generation;
+    final userId = ref.read(authProvider).user?.id;
+    if (userId == null || userId.isEmpty) {
+      state = AsyncData<List<T>>(const []);
+      return Future<void>.value();
+    }
+    if (showLoading) {
+      state = AsyncLoading<List<T>>();
+    }
+    final future = () async {
+      final result = await AsyncValue.guard(load);
+      if (!ref.mounted ||
+          _generation != gen ||
+          ref.read(authProvider).user?.id != userId) {
+        return;
+      }
+      state = result;
+    }();
+    _inFlight = future;
+    future.whenComplete(() {
+      if (identical(_inFlight, future)) {
+        _inFlight = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> refresh() => _runReload(showLoading: false);
+
+  Future<void> retry() => _runReload(showLoading: true);
+}
+
+class PendingSessionReportsNotifier extends _TeacherListNotifier<ReportListItem> {
+  @override
+  Future<List<ReportListItem>> load() async {
     final items = await ref
-        .watch(learningRepositoryProvider)
+        .read(learningRepositoryProvider)
         .fetchSessionReports(status: 'PENDING');
     final sorted = List<ReportListItem>.of(items)
       ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
     return sorted;
-  },
+  }
+}
+
+class TeacherStudentsNotifier extends _TeacherListNotifier<StudentSummaryDto> {
+  @override
+  Future<List<StudentSummaryDto>> load() {
+    return ref.read(learningRepositoryProvider).fetchStudents();
+  }
+}
+
+class TeacherAssignmentsNotifier extends _TeacherListNotifier<AssignmentDto> {
+  @override
+  Future<List<AssignmentDto>> load() {
+    return ref.read(learningRepositoryProvider).fetchAssignments();
+  }
+}
+
+final pendingSessionReportsProvider = AsyncNotifierProvider.autoDispose<
+    PendingSessionReportsNotifier, List<ReportListItem>>(
+  PendingSessionReportsNotifier.new,
   retry: _noRetry,
 );
 
-final teacherStudentsProvider =
-    FutureProvider.autoDispose<List<StudentSummaryDto>>(
-  (ref) async {
-    if (_watchUserId(ref) == null) return const [];
-    return ref.watch(learningRepositoryProvider).fetchStudents();
-  },
+final teacherStudentsProvider = AsyncNotifierProvider.autoDispose<
+    TeacherStudentsNotifier, List<StudentSummaryDto>>(
+  TeacherStudentsNotifier.new,
   retry: _noRetry,
 );
 
-final teacherAssignmentsProvider =
-    FutureProvider.autoDispose<List<AssignmentDto>>(
-  (ref) async {
-    if (_watchUserId(ref) == null) return const [];
-    return ref.watch(learningRepositoryProvider).fetchAssignments();
-  },
+final teacherAssignmentsProvider = AsyncNotifierProvider.autoDispose<
+    TeacherAssignmentsNotifier, List<AssignmentDto>>(
+  TeacherAssignmentsNotifier.new,
   retry: _noRetry,
 );

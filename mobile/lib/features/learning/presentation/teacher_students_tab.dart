@@ -73,6 +73,7 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
           ref.invalidate(pendingSessionReportsProvider);
           ref.invalidate(teacherAssignmentsProvider);
           ref.invalidate(sessionReportProvider(item.sessionId));
+          ref.invalidate(studentLearningPathByIdProvider(item.studentId));
         }
         _showSnackBar(messenger, scaffold, 'Đã nộp phiếu đánh giá!');
       }
@@ -197,16 +198,10 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
   ) {
     final theme = Theme.of(context);
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(pendingSessionReportsProvider);
-        ref.invalidate(teacherStudentsProvider);
-        try {
-          await Future.wait([
-            ref.read(pendingSessionReportsProvider.future),
-            ref.read(teacherStudentsProvider.future),
-          ]);
-        } catch (_) {}
-      },
+      onRefresh: () => Future.wait([
+        ref.read(pendingSessionReportsProvider.notifier).refresh(),
+        ref.read(teacherStudentsProvider.notifier).refresh(),
+      ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
@@ -222,6 +217,7 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
           ),
           const SizedBox(height: 8),
           pendingReportsAsync.when(
+            skipLoadingOnRefresh: false,
             loading: () => const Card(
               child: Padding(
                 padding: EdgeInsets.all(20),
@@ -229,13 +225,32 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
               ),
             ),
             error: (err, _) => Card(
-              child: ListTile(
-                leading: const Icon(Icons.error_outline),
-                title: Text(apiErrorMessage(err)),
-                trailing: TextButton(
-                  onPressed: () =>
-                      ref.invalidate(pendingSessionReportsProvider),
-                  child: const Text('Thử lại'),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(apiErrorMessage(err))),
+                      ],
+                    ),
+                    TextButton(
+                      key: const ValueKey('retry_pending_reports_button'),
+                      onPressed: pendingReportsAsync.isLoading
+                          ? null
+                          : () => ref
+                              .read(pendingSessionReportsProvider.notifier)
+                              .retry(),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -252,35 +267,52 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
                 children: [
                   for (final r in reports) ...[
                     Card(
-                      child: ListTile(
-                        title: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              r.studentName.isEmpty
-                                  ? 'Không rõ tên'
-                                  : r.studentName,
-                              style: theme.textTheme.titleSmall,
-                            ),
-                            if (r.overdue)
-                              const LearningPillBadge(
-                                label: 'Quá hạn',
-                                tone: StatusTone.danger,
-                              ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          'Kết thúc: ${DateTimeUtils.formatDateTime(r.sessionEndsAt, timeZone: tz)}\n'
-                          'Hạn nộp: ${DateTimeUtils.formatDateTime(r.dueAt, timeZone: tz)}',
-                        ),
-                        trailing: FilledButton.tonal(
-                          key: ValueKey('open_report_${r.sessionId}'),
-                          onPressed: () => _openReportSheet(r),
-                          child: const Text('Điền phiếu'),
-                        ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
                         onTap: () => _openReportSheet(r),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    r.studentName.isEmpty
+                                        ? 'Không rõ tên'
+                                        : r.studentName,
+                                    style: theme.textTheme.titleSmall,
+                                  ),
+                                  if (r.overdue)
+                                    const LearningPillBadge(
+                                      label: 'Quá hạn',
+                                      tone: StatusTone.danger,
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Kết thúc: ${DateTimeUtils.formatDateTime(r.sessionEndsAt, timeZone: tz)}\n'
+                                'Hạn nộp: ${DateTimeUtils.formatDateTime(r.dueAt, timeZone: tz)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: FilledButton.tonal(
+                                  key: ValueKey('open_report_${r.sessionId}'),
+                                  onPressed: () => _openReportSheet(r),
+                                  child: const Text('Điền phiếu'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -318,6 +350,7 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
           ),
           const SizedBox(height: 8),
           studentsAsync.when(
+            skipLoadingOnRefresh: false,
             loading: () => const Card(
               child: Padding(
                 padding: EdgeInsets.all(20),
@@ -325,12 +358,32 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
               ),
             ),
             error: (err, _) => Card(
-              child: ListTile(
-                leading: const Icon(Icons.error_outline),
-                title: Text(apiErrorMessage(err)),
-                trailing: TextButton(
-                  onPressed: () => ref.invalidate(teacherStudentsProvider),
-                  child: const Text('Thử lại'),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(apiErrorMessage(err))),
+                      ],
+                    ),
+                    TextButton(
+                      key: const ValueKey('retry_students_button'),
+                      onPressed: studentsAsync.isLoading
+                          ? null
+                          : () => ref
+                              .read(teacherStudentsProvider.notifier)
+                              .retry(),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -367,15 +420,17 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Row(
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      s.fullName,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
+                                  Text(
+                                    s.fullName,
+                                    style: theme.textTheme.titleSmall,
                                   ),
                                   StatusBadge(status: s.status),
                                 ],
@@ -440,26 +495,44 @@ class _TeacherStudentsTabState extends ConsumerState<TeacherStudentsTab> {
     ];
 
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(teacherAssignmentsProvider);
-        ref.invalidate(teacherStudentsProvider);
-        try {
-          await ref.read(teacherAssignmentsProvider.future);
-        } catch (_) {}
-      },
+      onRefresh: () => Future.wait([
+        ref.read(teacherAssignmentsProvider.notifier).refresh(),
+        ref.read(teacherStudentsProvider.notifier).refresh(),
+      ]),
       child: assignmentsAsync.when(
+        skipLoadingOnRefresh: false,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
             Card(
-              child: ListTile(
-                leading: const Icon(Icons.error_outline),
-                title: Text(apiErrorMessage(err)),
-                trailing: TextButton(
-                  onPressed: () => ref.invalidate(teacherAssignmentsProvider),
-                  child: const Text('Thử lại'),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(apiErrorMessage(err))),
+                      ],
+                    ),
+                    TextButton(
+                      key: const ValueKey('retry_assignments_button'),
+                      onPressed: assignmentsAsync.isLoading
+                          ? null
+                          : () => ref
+                              .read(teacherAssignmentsProvider.notifier)
+                              .retry(),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -555,42 +628,30 @@ class _TeacherAssignmentCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Text(assignment.title, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 2),
+            Text(
+              '$studentName · ${assignment.dueAt != null ? 'Hạn nộp: ${DateTimeUtils.formatDateTime(assignment.dueAt!, timeZone: timeZone)}' : 'Không có hạn nộp'}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(assignment.title, style: theme.textTheme.titleSmall),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$studentName · ${assignment.dueAt != null ? 'Hạn nộp: ${DateTimeUtils.formatDateTime(assignment.dueAt!, timeZone: timeZone)}' : 'Không có hạn nộp'}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                if (submission?.late == true)
+                  const LearningPillBadge(
+                    label: 'Nộp muộn',
+                    tone: StatusTone.danger,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    if (submission?.late == true)
-                      const LearningPillBadge(
-                        label: 'Nộp muộn',
-                        tone: StatusTone.danger,
-                      ),
-                    if (submission == null && overdue)
-                      const LearningPillBadge(
-                        label: 'Quá hạn',
-                        tone: StatusTone.danger,
-                      ),
-                    LearningStatusBadge(status: assignment.status),
-                  ],
-                ),
+                if (submission == null && overdue)
+                  const LearningPillBadge(
+                    label: 'Quá hạn',
+                    tone: StatusTone.danger,
+                  ),
+                LearningStatusBadge(status: assignment.status),
               ],
             ),
             if (assignment.instructions != null &&
@@ -636,14 +697,74 @@ class _TeacherAssignmentCard extends StatelessWidget {
   }
 }
 
-class _StudentOverviewSheet extends ConsumerWidget {
+class _StudentOverviewSheet extends ConsumerStatefulWidget {
   const _StudentOverviewSheet({required this.student});
 
   final StudentSummaryDto student;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_StudentOverviewSheet> createState() =>
+      _StudentOverviewSheetState();
+}
+
+class _StudentOverviewSheetState extends ConsumerState<_StudentOverviewSheet> {
+  late final String? _initialUserId;
+  bool _authChanged = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialUserId = ref.read(authProvider).user?.id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<String?>(authProvider.select((s) => s.user?.id), (prev, next) {
+      if (!_authChanged && (_initialUserId == null || next != _initialUserId)) {
+        if (mounted) {
+          setState(() => _authChanged = true);
+        }
+      }
+    });
+
+    final userId = ref.watch(authProvider.select((s) => s.user?.id));
     final theme = Theme.of(context);
+
+    if (_authChanged || _initialUserId == null || userId != _initialUserId) {
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            key: const ValueKey('student_overview_auth_changed'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Hồ sơ học viên',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Đóng',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Phiên đăng nhập đã thay đổi. Vui lòng đóng màn hình này.',
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final student = widget.student;
     final pathAsync = ref.watch(studentLearningPathByIdProvider(student.id));
 
     return SafeArea(
@@ -651,16 +772,15 @@ class _StudentOverviewSheet extends ConsumerWidget {
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                Expanded(
-                  child: Text(
-                    student.fullName,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
+                Text(student.fullName, style: theme.textTheme.titleMedium),
                 StatusBadge(status: student.status),
               ],
             ),
@@ -693,8 +813,24 @@ class _StudentOverviewSheet extends ConsumerWidget {
             Text('Lộ trình hiện tại', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             pathAsync.when(
+              skipLoadingOnRefresh: false,
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Text(apiErrorMessage(err)),
+              error: (err, _) => Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(apiErrorMessage(err)),
+                  TextButton(
+                    onPressed: pathAsync.isLoading
+                        ? null
+                        : () => ref.invalidate(
+                              studentLearningPathByIdProvider(student.id),
+                            ),
+                    child: const Text('Thử lại'),
+                  ),
+                ],
+              ),
               data: (path) => path == null
                   ? const Text('Học viên chưa có lộ trình học đang dùng.')
                   : Text(

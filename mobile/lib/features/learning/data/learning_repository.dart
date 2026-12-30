@@ -161,13 +161,14 @@ class LearningRepository {
     required double score,
     String? feedback,
   }) {
-    AssignmentValidator.validateScore(score);
-    final trimmedFeedback = feedback?.trim();
     return _guard(() async {
+      AssignmentValidator.validateScore(score);
+      final normalizedScore = score == 0 ? 0.0 : score;
+      final trimmedFeedback = feedback?.trim();
       final res = await dio.post<dynamic>(
         '/assignments/$id/grade',
         data: {
-          'score': score,
+          'score': normalizedScore,
           if (trimmedFeedback != null && trimmedFeedback.isNotEmpty)
             'feedback': trimmedFeedback,
         },
