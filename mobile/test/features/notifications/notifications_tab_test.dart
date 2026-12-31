@@ -121,10 +121,13 @@ class _FakeSchedulingRepo extends SchedulingRepository {
   _FakeSchedulingRepo() : super(Dio());
 
   SessionStatus status = SessionStatus.booked;
+  bool offline = false;
 
   @override
-  Future<StudentStatusDto> fetchStudentStatus() async =>
-      const StudentStatusDto(prospect: false);
+  Future<StudentStatusDto> fetchStudentStatus() async {
+    if (offline) throw _offlineError();
+    return const StudentStatusDto(prospect: false);
+  }
 
   @override
   Future<List<SessionFeedbackDto>> fetchMyFeedback() async => const [];
@@ -149,6 +152,7 @@ class _FakeSchedulingRepo extends SchedulingRepository {
     int? page,
     int? size,
   }) async {
+    if (offline) throw _offlineError();
     final startsAt = DateTime.now().toUtc().add(const Duration(days: 2));
     return [
       if (status == null || status == this.status)
@@ -165,6 +169,11 @@ class _FakeSchedulingRepo extends SchedulingRepository {
     ];
   }
 }
+
+DioException _offlineError() => DioException.connectionError(
+  requestOptions: RequestOptions(path: '/'),
+  reason: 'offline',
+);
 
 Dio _offlineDio([List<String>? log]) => Dio()
   ..interceptors.add(
@@ -449,6 +458,94 @@ void main() {
     expect(find.text('Sắp tới (1)'), findsOneWidget);
     await openTab('Trang chủ');
     expect(find.text('Xem chi tiết'), findsOneWidget);
+
+    // Mất mạng: kéo làm mới không xóa dữ liệu đang có ở cả hai tab.
+    scheduling.offline = true;
+    await openTab('Lịch học');
+    await tester.fling(find.text('Sắp tới (1)'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Sắp tới (1)'), findsOneWidget);
+    await openTab('Trang chủ');
+    expect(find.text('Xem chi tiết'), findsOneWidget);
+  });
+
+  NotificationItem sessionItem(
+    String id,
+    String title, [
+    String link = '/sessions/ses-1',
+  ]) => NotificationItem(
+    id: id,
+    type: 'INFO',
+    title: title,
+    link: link,
+    createdAt: DateTime.utc(2026, 12, 20),
+  );
+
+  testWidgets('Đánh dấu đã đọc lỗi mạng: vẫn mở tab, giữ dữ liệu đang có', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(1)
+      ..items = [sessionItem('n1', 'Nhắc lịch học')]
+      ..pendingMarkRead = Completer();
+    final scheduling = _FakeSchedulingRepo();
+    final container = await _pumpApp(tester, repo, scheduling: scheduling);
+    final router = container.read(appRouterProvider)..go('/student/schedule');
+    await tester.pumpAndSettle();
+    router.go('/student/notifications');
+    await tester.pumpAndSettle();
+
+    scheduling.offline = true;
+    await tester.tap(find.text('Nhắc lịch học'));
+    repo.pendingMarkRead!.completeError(_offlineError());
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/student/schedule');
+    expect(find.text('Sắp tới (1)'), findsOneWidget);
+  });
+
+  testWidgets('Bấm đúp chỉ mở 1 lần; đã sang tab khác thì không bị kéo về', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(1)
+      ..items = [sessionItem('n1', 'Nhắc lịch học')]
+      ..pendingMarkRead = Completer();
+    final container = await openTab(tester, repo);
+    final router = container.read(appRouterProvider);
+
+    await tester.tap(find.text('Nhắc lịch học'));
+    await tester.pump();
+    await tester.tap(find.text('Nhắc lịch học'));
+    await tester.pump();
+    expect(repo.readIds, ['n1']);
+    expect(router.state.uri.path, '/student/notifications');
+
+    router.go('/student/profile');
+    await tester.pump();
+    repo.pendingMarkRead!.complete();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/student/profile');
+  });
+
+  testWidgets('Bấm thông báo khác khi đang gửi: mở theo lần bấm sau cùng', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(2)
+      ..items = [
+        sessionItem('n1', 'Nhắc lịch học'),
+        sessionItem('n2', 'Lộ trình mới', '/student/learning-path'),
+      ]
+      ..pendingMarkRead = Completer();
+    final container = await openTab(tester, repo);
+    await tester.tap(find.text('Nhắc lịch học'));
+    await tester.pump();
+    await tester.tap(find.text('Lộ trình mới'));
+    await tester.pump();
+    repo.pendingMarkRead!.complete();
+    await tester.pumpAndSettle();
+    expect(repo.readIds, ['n1', 'n2']);
+    expect(
+      container.read(appRouterProvider).state.uri.path,
+      '/student/learning-path',
+    );
   });
 
   for (final (role, link, tab, path) in [
@@ -492,6 +589,26 @@ void main() {
       expect(log, contains(path));
     });
   }
+
+  testWidgets('Có phiếu đánh giá: tab Lộ trình cũng tải lại khi mở', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(1)
+      ..items = [sessionItem('n1', 'Đã có nhận xét buổi học')];
+    final log = <String>[];
+    final container = await _pumpApp(tester, repo, requestLog: log);
+    final router = container.read(appRouterProvider)
+      ..go('/student/learning-path');
+    await tester.pumpAndSettle();
+    router.go('/student/notifications');
+    await tester.pumpAndSettle();
+    log.clear();
+    await tester.tap(find.text('Đã có nhận xét buổi học'));
+    await tester.pumpAndSettle();
+    router.go('/student/learning-path');
+    await tester.pumpAndSettle();
+    expect(log, contains(contains('learning-path')));
+  });
 
   test('resolveNotificationLink chỉ trả route đang có trên mobile', () {
     for (final (link, role, expected) in [

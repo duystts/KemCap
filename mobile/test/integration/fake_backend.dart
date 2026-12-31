@@ -33,6 +33,8 @@ class FakeBackend implements HttpClientAdapter {
     _notification('n-2', 'Lộ trình đã duyệt', '/student/learning-path'),
   ];
   int remaining = 5;
+  int slotHour = 8;
+  bool prospect = false;
 
   String validToken = 'access-0';
   int refreshCalls = 0;
@@ -63,6 +65,9 @@ class FakeBackend implements HttpClientAdapter {
     'status': 'BOOKED',
     'version': 0,
   };
+
+  void notify(String id, String title, String link) =>
+      notifications.insert(0, _notification(id, title, link));
 
   static Json _notification(String id, String title, String link) => {
     'id': id,
@@ -97,8 +102,8 @@ class FakeBackend implements HttpClientAdapter {
     switch (call) {
       case 'POST /auth/login':
         if (data['password'] != kPassword) {
-          const detail = 'Email hoặc mật khẩu không đúng.';
-          return _json({'code': 'INVALID_CREDENTIALS', 'detail': detail}, 401);
+          const detail = 'Email hoặc mật khẩu không đúng';
+          return _json({'code': 'UNAUTHENTICATED', 'detail': detail}, 401);
         }
         _email = data['email'] as String;
         return _tokens('refresh-1');
@@ -108,11 +113,11 @@ class FakeBackend implements HttpClientAdapter {
         validToken = 'access-refreshed-$refreshCalls';
         return _tokens('refresh-2');
       case 'POST /auth/logout':
-        return _json(null);
+        return _noContent();
       case 'GET /me':
         return _json(users[_email]);
       case 'GET /me/student-status':
-        return _json({'prospect': false});
+        return _json({'prospect': prospect});
       case 'GET /me/teacher':
         return _json({'code': 'NOT_FOUND'}, 404);
       case 'GET /session-feedback/mine':
@@ -134,7 +139,10 @@ class FakeBackend implements HttpClientAdapter {
         ]);
       case 'GET /enrollments/en-1/slots':
         return _json([
-          {'startsAt': hoursFromNow(8), 'endsAt': hoursFromNow(9)},
+          {
+            'startsAt': hoursFromNow(slotHour),
+            'endsAt': hoursFromNow(slotHour + 1),
+          },
         ]);
       case 'GET /sessions':
         return _json(sessions.where((s) => _matches(s, query)).toList());
@@ -148,21 +156,26 @@ class FakeBackend implements HttpClientAdapter {
           _byId(sessions, 'ses-ended')..['status'] = data['outcome'],
         );
       case 'GET /notifications':
+        // Thông báo thuộc về học viên; tài khoản khác không thấy.
+        final mine = _email == kStudent ? notifications : const <Json>[];
         return _json({
-          'items': notifications,
-          'totalElements': notifications.length,
+          'items': mine,
+          'totalElements': mine.length,
           'totalPages': 1,
           'page': 0,
           'size': 20,
-          'unreadCount': notifications.where((n) => n['readAt'] == null).length,
+          'unreadCount': mine.where((n) => n['readAt'] == null).length,
         });
-      case 'POST /notifications/n-1/read':
-        return _json(_byId(notifications, 'n-1')..['readAt'] = hoursFromNow(0));
       case 'POST /notifications/read-all':
         for (final n in notifications) {
           n['readAt'] = hoursFromNow(0);
         }
-        return _json(null);
+        return _noContent();
+    }
+    final read = RegExp(r'^POST /notifications/(.+)/read$').firstMatch(call);
+    if (read != null) {
+      _byId(notifications, read[1]!)['readAt'] = hoursFromNow(0);
+      return _noContent();
     }
     unhandled.add(call);
     return _json({'code': 'INTERNAL_ERROR'}, 500);
@@ -179,6 +192,8 @@ class FakeBackend implements HttpClientAdapter {
 
   ResponseBody _tokens(String refresh) =>
       _json({'accessToken': validToken, 'user': users[_email]}, 200, refresh);
+
+  ResponseBody _noContent() => ResponseBody.fromString('', 204);
 
   ResponseBody _json(Object? body, [int status = 200, String? refresh]) =>
       ResponseBody.fromString(

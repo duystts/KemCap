@@ -223,8 +223,6 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
 
   Future<void> refresh() {
     if (_refreshInFlight != null) return _refreshInFlight!;
-    // Trang chủ hiện cùng buổi học và số buổi còn lại nên phải mới theo.
-    ref.invalidate(studentHomeProvider);
     if (state.hasError) {
       state = const AsyncLoading();
     }
@@ -260,6 +258,8 @@ class StudentScheduleNotifier extends AsyncNotifier<StudentScheduleData> {
         return;
       }
       state = next;
+      // Trang chủ hiện cùng buổi học nên phải mới theo; mất mạng thì giữ nguyên.
+      if (!next.hasError) ref.invalidate(studentHomeProvider);
     }();
     _refreshInFlight = future;
     return future.whenComplete(() {

@@ -56,6 +56,8 @@ void main() {
                 refreshDio: newDio(),
                 onSessionExpired: () =>
                     ref.read(authProvider.notifier).handleSessionExpired(),
+                onConsentRequired: () =>
+                    ref.read(authProvider.notifier).markConsentRequired(),
               ),
             );
             return dio;
@@ -81,13 +83,15 @@ void main() {
   }
 
   Finder badge(String count) => find.widgetWithText(Badge, count);
+  void expectBadgeHidden(WidgetTester tester) =>
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
 
   testWidgets('sai mật khẩu và Giáo vụ bị chặn, sau đó Học viên vào được', (
     tester,
   ) async {
     await pumpApp(tester);
     await login(tester, kStudent, password: 'sai-mat-khau');
-    expect(find.text('Email hoặc mật khẩu không đúng.'), findsOneWidget);
+    expect(find.text('Email hoặc mật khẩu không đúng'), findsOneWidget);
     expect(backend.refreshCalls, 0);
 
     await login(tester, kAdmin);
@@ -163,7 +167,54 @@ void main() {
 
     await tapAndSettle(tester, tab('Thông báo'));
     await tapAndSettle(tester, find.text('Đọc tất cả'));
-    expect(badge('1'), findsNothing);
+    expectBadgeHidden(tester);
+  });
+
+  testWidgets(
+    'gói được kích hoạt, gia hạn: mở thông báo thì mọi tab mới theo',
+    (tester) async {
+      backend
+        ..prospect = true
+        ..notify('n-3', 'Gói học đã kích hoạt', '/student/packages');
+      await pumpApp(tester, kStudent);
+      await tapAndSettle(tester, find.text('Xem thông báo'));
+      backend.prospect = false;
+      await tapAndSettle(tester, find.text('Gói học đã kích hoạt'));
+      expect(find.text('Gói 10 buổi · còn 5 buổi'), findsOneWidget);
+      await tapAndSettle(tester, tab('Trang chủ'));
+      expect(find.text('5'), findsOneWidget);
+
+      backend
+        ..remaining = 9
+        ..notify('n-4', 'Gói học đã gia hạn', '/student/packages');
+      await tapAndSettle(tester, tab('Thông báo'));
+      await tester.fling(
+        find.text('Gói học đã kích hoạt'),
+        const Offset(0, 600),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, find.text('Gói học đã gia hạn'));
+      expect(find.text('Gói 10 buổi · còn 9 buổi'), findsOneWidget);
+      await tapAndSettle(tester, tab('Trang chủ'));
+      expect(find.text('9'), findsOneWidget);
+    },
+  );
+
+  testWidgets('đổi giáo viên: mở thông báo thì slot trống được tải lại', (
+    tester,
+  ) async {
+    backend.notify('n-3', 'Đổi giáo viên phụ trách', '/student/book');
+    await pumpApp(tester, kStudent);
+    await tapAndSettle(tester, tab('Lịch học'));
+    await tapAndSettle(tester, key('schedule_segment_book'));
+    expect(key('slot_item_${hoursFromNow(8)}'), findsOneWidget);
+
+    backend.slotHour = 10;
+    await tapAndSettle(tester, tab('Thông báo'));
+    await tapAndSettle(tester, find.text('Đổi giáo viên phụ trách'));
+    expect(key('slot_item_${hoursFromNow(8)}'), findsNothing);
+    expect(key('slot_item_${hoursFromNow(10)}'), findsOneWidget);
   });
 
   testWidgets('chốt kết quả: buổi rời Chờ chốt và sang Lịch sử', (
@@ -198,6 +249,7 @@ void main() {
 
     expect(find.widgetWithText(AppBar, 'Lịch dạy'), findsOneWidget);
     expect(tab('Trang chủ'), findsNothing);
+    expectBadgeHidden(tester);
     expect(
       backend.log,
       isNot(contains(anyOf('GET /me/student-status', 'GET /enrollments'))),
