@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemcap_mobile/core/network/api_error.dart';
 import 'package:kemcap_mobile/features/auth/models/user_summary.dart';
 import 'package:kemcap_mobile/features/auth/providers/auth_provider.dart';
+import 'package:kemcap_mobile/features/profile/data/profile_repository.dart';
+import 'package:kemcap_mobile/features/profile/models/profile_models.dart';
 import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
 import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
 import 'package:kemcap_mobile/features/scheduling/presentation/student_home_tab.dart';
@@ -117,6 +119,20 @@ class _FakeSchedulingRepository extends SchedulingRepository {
     );
   }
 }
+class _FakeProfileRepository extends ProfileRepository {
+  _FakeProfileRepository({this.teacher, this.teacherHandler}) : super(Dio());
+
+  AssignedTeacherDto? teacher;
+  Future<AssignedTeacherDto?> Function()? teacherHandler;
+  int fetchMyTeacherCalls = 0;
+
+  @override
+  Future<AssignedTeacherDto?> fetchMyTeacher() async {
+    fetchMyTeacherCalls++;
+    if (teacherHandler != null) return teacherHandler!();
+    return teacher;
+  }
+}
 
 final _fixedNow = DateTime.utc(2026, 12, 20, 10);
 
@@ -172,6 +188,7 @@ SessionDto _session({
 Future<void> _pumpHome(
   WidgetTester tester, {
   required _FakeSchedulingRepository repo,
+  _FakeProfileRepository? profileRepo,
   UserSummary user = _defaultUser,
   VoidCallback? onBookTap,
   VoidCallback? onPackagesTap,
@@ -193,6 +210,9 @@ Future<void> _pumpHome(
           () => _FakeAuthNotifier(AuthState(user: user, isInitialized: true)),
         ),
         schedulingRepositoryProvider.overrideWithValue(repo),
+        profileRepositoryProvider.overrideWithValue(
+          profileRepo ?? _FakeProfileRepository(),
+        ),
         schedulingClockProvider.overrideWithValue(() => _fixedNow),
       ],
       child: MaterialApp(
@@ -691,12 +711,14 @@ void main() {
         _enrollment(id: 'e-a', status: EnrollmentStatus.active, remaining: 11),
       ],
     );
+      final profileRepo = _FakeProfileRepository();
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           authProvider.overrideWith(() => authNotifier),
-          schedulingRepositoryProvider.overrideWithValue(repo),
+            schedulingRepositoryProvider.overrideWithValue(repo),
+            profileRepositoryProvider.overrideWithValue(profileRepo),
           schedulingClockProvider.overrideWithValue(() => _fixedNow),
         ],
         child: const MaterialApp(home: StudentHomeTab()),
@@ -775,5 +797,395 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('6'), findsOneWidget);
+  });
+  group('BUG-03: thẻ Giáo viên phụ trách trên Trang chủ', () {
+    testWidgets('hiện tên, chuyên môn và bio khi đã có giáo viên phụ trách', (
+      tester,
+    ) async {
+      final repo = _FakeSchedulingRepository(
+        enrollments: [
+          _enrollment(id: 'e1', status: EnrollmentStatus.active, remaining: 8),
+        ],
+      );
+      final profileRepo = _FakeProfileRepository(
+        teacher: AssignedTeacherDto(
+          teacherId: 'tch-1',
+          fullName: 'Nguyễn Thị Lan',
+          specialties: const ['IELTS', 'Giao tiếp'],
+          bio: 'Hơn 6 năm kinh nghiệm dạy kèm 1-1.',
+        ),
+      );
+
+      await _pumpHome(tester, repo: repo, profileRepo: profileRepo);
+
+      expect(profileRepo.fetchMyTeacherCalls, 1);
+      expect(
+        find.byKey(const ValueKey('student_home_teacher_card')),
+        findsOneWidget,
+      );
+      expect(find.text('Giáo viên phụ trách'), findsOneWidget);
+      expect(find.text('Nguyễn Thị Lan'), findsOneWidget);
+      expect(find.text('Chuyên môn: IELTS, Giao tiếp'), findsOneWidget);
+      expect(find.text('Hơn 6 năm kinh nghiệm dạy kèm 1-1.'), findsOneWidget);
+    });
+
+    testWidgets('ẩn thẻ khi 404 (null) hoặc lỗi API /me/teacher', (
+      tester,
+    ) async {
+      final repo = _FakeSchedulingRepository(
+        enrollments: [
+          _enrollment(id: 'e1', status: EnrollmentStatus.active, remaining: 4),
+        ],
+      );
+      final nullProfileRepo = _FakeProfileRepository(teacher: null);
+
+      await _pumpHome(tester, repo: repo, profileRepo: nullProfileRepo);
+      expect(find.text('4'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('student_home_teacher_card')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+
+      final errorProfileRepo = _FakeProfileRepository(
+        teacherHandler: () => Future.error(
+          const ApiError(
+            status: 500,
+            code: 'INTERNAL_ERROR',
+            message: 'Lỗi máy chủ.',
+          ),
+        ),
+      );
+
+      await _pumpHome(tester, repo: repo, profileRepo: errorProfileRepo);
+      expect(find.text('4'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('student_home_teacher_card')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('giữ nguyên thẻ giáo viên sau khi gửi đánh giá sao', (
+      tester,
+    ) async {
+      final completed = _session(
+        id: 'ses-rate-teacher',
+        status: SessionStatus.completed,
+        startsAt: _fixedNow.subtract(const Duration(days: 2, hours: 1)),
+        endsAt: _fixedNow.subtract(const Duration(days: 2)),
+      );
+      final repo = _FakeSchedulingRepository(
+        enrollments: [
+          _enrollment(id: 'e1', status: EnrollmentStatus.active, remaining: 5),
+        ],
+        completedSessions: [completed],
+      );
+      final profileRepo = _FakeProfileRepository(
+        teacher: AssignedTeacherDto(
+          teacherId: 'tch-1',
+          fullName: 'Trần Văn Minh',
+          specialties: const ['Business'],
+        ),
+      );
+
+      await _pumpHome(tester, repo: repo, profileRepo: profileRepo);
+      expect(find.text('Trần Văn Minh'), findsOneWidget);
+      expect(find.byType(SessionFeedbackCard), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('feedback_star_ses-rate-teacher_5')),
+      );
+      await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('feedback_submit_ses-rate-teacher')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('feedback_submit_ses-rate-teacher')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Trần Văn Minh'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('student_home_teacher_card')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'refresh lỗi 500 giữ thẻ giáo viên cũ; trả 404 (null) mới ẩn; 403 được ném tiếp',
+      (tester) async {
+        var mode = 'ok';
+        final repo = _FakeSchedulingRepository(
+          enrollments: [
+            _enrollment(
+              id: 'e1',
+              status: EnrollmentStatus.active,
+              remaining: 5,
+            ),
+          ],
+        );
+        final profileRepo = _FakeProfileRepository(
+          teacherHandler: () async {
+            if (mode == '500') {
+              throw const ApiError(
+                status: 500,
+                code: 'INTERNAL_ERROR',
+                message: 'Lỗi máy chủ.',
+              );
+            }
+            if (mode == '403') {
+              throw const ApiError(
+                status: 403,
+                code: 'CONSENT_REQUIRED',
+                message: 'Cần đồng ý chính sách.',
+              );
+            }
+            if (mode == '404') return null;
+            return AssignedTeacherDto(
+              teacherId: 'tch-1',
+              fullName: 'Cô Lan',
+              specialties: const ['  ', 'IELTS', ''],
+              bio: '   ',
+            );
+          },
+        );
+
+        await _pumpHome(tester, repo: repo, profileRepo: profileRepo);
+        expect(find.text('Cô Lan'), findsOneWidget);
+        expect(find.text('Chuyên môn: IELTS'), findsOneWidget);
+
+        // Refresh gặp lỗi 500 tạm thời -> giữ nguyên thẻ giáo viên
+        mode = '500';
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(StudentHomeTab)),
+        );
+        await container.read(studentHomeProvider.notifier).refresh();
+        await tester.pumpAndSettle();
+        expect(find.text('Cô Lan'), findsOneWidget);
+
+        // Backend xác nhận 404 (chưa còn GV phụ trách) -> ẩn thẻ
+        mode = '404';
+        await container.read(studentHomeProvider.notifier).refresh();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('student_home_teacher_card')),
+          findsNothing,
+        );
+
+        // 403 CONSENT_REQUIRED không bị nuốt âm thầm
+        mode = '403';
+        await container.read(studentHomeProvider.notifier).refresh();
+        await tester.pumpAndSettle();
+        expect(find.text('Cần đồng ý chính sách.'), findsOneWidget);
+      },
+    );
+
+    test(
+      'ProfileRepository.fetchMyTeacher map 404 sang null thật từ Dio',
+      () async {
+        final dio = Dio(BaseOptions(baseUrl: 'http://test.local/api/v1'));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) => handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response(
+                  requestOptions: options,
+                  statusCode: 404,
+                  data: {'code': 'NOT_FOUND', 'detail': 'Chưa có giáo viên'},
+                ),
+                type: DioExceptionType.badResponse,
+              ),
+            ),
+          ),
+        );
+        final repo = ProfileRepository(dio);
+        expect(await repo.fetchMyTeacher(), isNull);
+      },
+    );
+
+    testWidgets(
+      'đổi tài khoản A -> null -> B (active) hủy refresh cũ không rò cache',
+      (tester) async {
+        final authNotifier = _FakeAuthNotifier(
+          const AuthState(user: _defaultUser, isInitialized: true),
+        );
+        const studentB = UserSummary(
+          id: 'stu-2',
+          email: 'b@kemcap.vn',
+          fullName: 'Trần Minh B',
+          role: UserRole.student,
+          timezone: 'Asia/Ho_Chi_Minh',
+        );
+        var activeUserId = _defaultUser.id;
+        Completer<AssignedTeacherDto?>? slowRefreshTeacher;
+        final repo = _FakeSchedulingRepository(
+          statusHandler: () async => const StudentStatusDto(prospect: false),
+          enrollments: [
+            _enrollment(
+              id: 'e1',
+              status: EnrollmentStatus.active,
+              remaining: 5,
+            ),
+          ],
+        );
+        final profileRepo = _FakeProfileRepository(
+          teacherHandler: () async {
+            if (activeUserId == studentB.id) {
+              return AssignedTeacherDto(
+                teacherId: 'tch-b',
+                fullName: 'Thầy Minh Của B',
+                specialties: const ['Giao tiếp'],
+              );
+            }
+            if (slowRefreshTeacher != null) return slowRefreshTeacher.future;
+            return AssignedTeacherDto(
+              teacherId: 'tch-a',
+              fullName: 'Cô Lan Của A',
+              specialties: const ['IELTS'],
+            );
+          },
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authProvider.overrideWith(() => authNotifier),
+              schedulingRepositoryProvider.overrideWithValue(repo),
+              profileRepositoryProvider.overrideWithValue(profileRepo),
+              schedulingClockProvider.overrideWithValue(() => _fixedNow),
+            ],
+            child: const MaterialApp(home: StudentHomeTab()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Cô Lan Của A'), findsOneWidget);
+        expect(profileRepo.fetchMyTeacherCalls, 1);
+
+        // Giữ refresh của A đang bay rồi đăng xuất -> sang B (active)
+        slowRefreshTeacher = Completer<AssignedTeacherDto?>();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(StudentHomeTab)),
+        );
+        final refreshFuture = container
+            .read(studentHomeProvider.notifier)
+            .refresh();
+        await tester.pump();
+        expect(profileRepo.fetchMyTeacherCalls, 2);
+
+        authNotifier.setAuthState(const AuthState(isInitialized: true));
+        await tester.pumpAndSettle();
+        expect(profileRepo.fetchMyTeacherCalls, 2);
+
+        activeUserId = studentB.id;
+        authNotifier.setAuthState(
+          const AuthState(user: studentB, isInitialized: true),
+        );
+        await tester.pumpAndSettle();
+        expect(profileRepo.fetchMyTeacherCalls, 3);
+        expect(find.text('Thầy Minh Của B'), findsOneWidget);
+
+        // Hoàn tất response cũ của A -> không được ghi đè giáo viên của B
+        slowRefreshTeacher.complete(
+          AssignedTeacherDto(
+            teacherId: 'tch-stale',
+            fullName: 'GV Rò Rỉ',
+            specialties: const ['IELTS'],
+          ),
+        );
+        await refreshFuture;
+        await tester.pumpAndSettle();
+        expect(find.text('GV Rò Rỉ'), findsNothing);
+        expect(find.text('Cô Lan Của A'), findsNothing);
+        expect(find.text('Thầy Minh Của B'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('PROSPECT không gọi /me/teacher', (tester) async {
+      final repo = _FakeSchedulingRepository(
+        statusHandler: () async => const StudentStatusDto(prospect: true),
+      );
+      final profileRepo = _FakeProfileRepository();
+      await _pumpHome(tester, repo: repo, profileRepo: profileRepo);
+      expect(profileRepo.fetchMyTeacherCalls, 0);
+      expect(
+        find.byKey(const ValueKey('student_home_teacher_card')),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
+      'không overflow ở 360px @ 2.0x với tên giáo viên, chuyên môn và bio dài',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final repo = _FakeSchedulingRepository(
+          enrollments: [
+            _enrollment(
+              id: 'e1',
+              status: EnrollmentStatus.active,
+              remaining: 3,
+            ),
+          ],
+        );
+        final profileRepo = _FakeProfileRepository(
+          teacher: AssignedTeacherDto(
+            teacherId: 'tch-long',
+            fullName: 'Nguyễn Thị Phương Thảo Hoàng Lan',
+            specialties: const [
+              'Luyện thi IELTS 7.5+',
+              'Giao tiếp công sở chuyên sâu',
+            ],
+            bio: 'Giảng viên có nhiều năm đồng hành cùng học viên mất gốc và luyện thi chứng chỉ quốc tế 1 kèm 1 trực tuyến.',
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authProvider.overrideWith(
+                () => _FakeAuthNotifier(
+                  const AuthState(user: _defaultUser, isInitialized: true),
+                ),
+              ),
+              schedulingRepositoryProvider.overrideWithValue(repo),
+              profileRepositoryProvider.overrideWithValue(profileRepo),
+              schedulingClockProvider.overrideWithValue(() => _fixedNow),
+            ],
+            child: MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2.0)),
+                child: child!,
+              ),
+              home: const StudentHomeTab(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('student_home_teacher_card')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.byKey(const ValueKey('student_home_teacher_card')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      },
+    );
   });
 }
