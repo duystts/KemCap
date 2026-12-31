@@ -86,15 +86,20 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsState> {
 
   /// Polling nền: lỗi mạng thoáng qua thì giữ nguyên danh sách và badge hiện tại.
   Future<void> _poll() async {
+    try {
+      await sync();
+    } catch (_) {}
+  }
+
+  /// Tải lại danh sách mà không xóa dữ liệu đang có; ném lỗi nếu tải thất bại.
+  Future<void> sync() async {
     if (state.isLoading) return;
     final session = _session;
     final requestId = ++_requestId;
-    try {
-      final next = await _load(_unreadOnly);
-      if (_isSession(session) && requestId == _requestId) {
-        state = AsyncData(next);
-      }
-    } catch (_) {}
+    final next = await _load(_unreadOnly);
+    if (_isSession(session) && requestId == _requestId) {
+      state = AsyncData(next);
+    }
   }
 
   Future<void> markRead(String id) async {

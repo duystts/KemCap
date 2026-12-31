@@ -502,6 +502,43 @@ void main() {
     expect(find.text('Sắp tới (1)'), findsOneWidget);
   });
 
+  testWidgets(
+    'Mở lại thông báo đã đọc: mất mạng giữ dữ liệu, có mạng tải mới',
+    (tester) async {
+      final repo = _FakeNotificationRepo(0)
+        ..items = [
+          sessionItem(
+            'n1',
+            'Nhắc lịch học',
+          ).copyWith(readAt: DateTime.utc(2026, 12, 21)),
+        ];
+      final scheduling = _FakeSchedulingRepo();
+      final container = await _pumpApp(tester, repo, scheduling: scheduling);
+      final router = container.read(appRouterProvider)..go('/student/schedule');
+      await tester.pumpAndSettle();
+      router.go('/student/notifications');
+      await tester.pumpAndSettle();
+
+      scheduling.offline = true;
+      repo.failFetch = true;
+      await tester.tap(find.text('Nhắc lịch học'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/student/schedule');
+      expect(find.text('Sắp tới (1)'), findsOneWidget);
+
+      scheduling
+        ..offline = false
+        ..status = SessionStatus.cancelledOnTime;
+      repo.failFetch = false;
+      router.go('/student/notifications');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nhắc lịch học'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sắp tới (0)'), findsOneWidget);
+      expect(repo.readIds, isEmpty);
+    },
+  );
+
   testWidgets('Bấm đúp chỉ mở 1 lần; đã sang tab khác thì không bị kéo về', (
     tester,
   ) async {
@@ -549,10 +586,20 @@ void main() {
   });
 
   for (final (role, link, tab, path) in [
-    (UserRole.student, '/student/progress', '/student/learning-path', '/assignments'),
+    (
+      UserRole.student,
+      '/student/progress',
+      '/student/learning-path',
+      '/assignments',
+    ),
     (UserRole.student, '/student/packages', '/student/profile', '/enrollments'),
     (UserRole.teacher, '/sessions/x', '/teacher/schedule', '/sessions'),
-    (UserRole.teacher, '/teacher/students/x', '/teacher/students', '/session-reports'),
+    (
+      UserRole.teacher,
+      '/teacher/students/x',
+      '/teacher/students',
+      '/session-reports',
+    ),
   ]) {
     testWidgets('Mở "$link" (${role.name}) tải lại $path', (tester) async {
       final repo = _FakeNotificationRepo(1);
@@ -570,7 +617,10 @@ void main() {
         tester,
         repo,
         requestLog: log,
-        auth: AuthState(user: _student.copyWith(role: role), isInitialized: true),
+        auth: AuthState(
+          user: _student.copyWith(role: role),
+          isInitialized: true,
+        ),
       );
       final router = container.read(appRouterProvider)..go(tab);
       await tester.pumpAndSettle();
@@ -609,6 +659,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(log, contains(contains('learning-path')));
   });
+
+  for (final (role, type, tab) in [
+    (UserRole.student, 'REPORT_SUBMITTED', '/student/learning-path'),
+    (UserRole.teacher, 'REPORT_OVERDUE', '/teacher/students'),
+  ]) {
+    testWidgets('$type mở tab có phiếu đánh giá', (tester) async {
+      final repo = _FakeNotificationRepo(1)
+        ..items = [
+          NotificationItem(
+            id: 'n1',
+            type: type,
+            title: 'Phiếu đánh giá',
+            link: 'https://k.vn/sessions/x',
+            createdAt: DateTime.utc(2026, 12, 20),
+          ),
+        ];
+      final container = await _pumpApp(
+        tester,
+        repo,
+        auth: AuthState(
+          user: _student.copyWith(role: role),
+          isInitialized: true,
+        ),
+      );
+      final router = container.read(appRouterProvider)
+        ..go('/${role.name}/notifications');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Phiếu đánh giá'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, tab);
+    });
+  }
 
   test('resolveNotificationLink chỉ trả route đang có trên mobile', () {
     for (final (link, role, expected) in [
