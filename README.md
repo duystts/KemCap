@@ -4,7 +4,7 @@ Nền tảng quản lý và đào tạo tiếng Anh 1 kèm 1 cá nhân hóa (MVP
 
 Giáo vụ quản lý học viên, giáo viên, gói học và học phí. Học viên đặt lịch theo lịch rảnh của giáo viên
 và học trong phòng video tích hợp. Sau mỗi buổi, giáo viên nộp phiếu đánh giá theo lộ trình cá nhân của
-học viên. Đặc tả đầy đủ ở [spec.md](specs/001-personalized-english-tutoring/spec.md).
+học viên. Đặc tả đầy đủ ở [spec.md](specs/001-personalized-english-tutoring/spec.md). 
 
 ## Cấu trúc repo
 
