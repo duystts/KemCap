@@ -15,6 +15,9 @@ class StudentLearningTab extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Học tập'),
           bottom: const TabBar(
+            // Cuộn ngang để tên tab dài không bị cắt trên màn hình hẹp.
+            isScrollable: true,
+            tabAlignment: TabAlignment.center,
             tabs: [
               Tab(text: 'Lộ trình'),
               Tab(text: 'Tiến độ & Năng lực'),
