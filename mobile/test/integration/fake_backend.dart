@@ -120,6 +120,22 @@ class FakeBackend implements HttpClientAdapter {
         return _json({'prospect': prospect});
       case 'GET /me/teacher':
         return _json({'code': 'NOT_FOUND'}, 404);
+      case 'GET /students':
+        if (_email != kTeacher && _email != kAdmin) {
+          return _json({'code': 'FORBIDDEN'}, 403);
+        }
+        final student = users[kStudent]!;
+        return _json([
+          {
+            'id': student['id'],
+            'fullName': student['fullName'],
+            'email': student['email'],
+            'status': 'ACTIVE',
+            'selfReportedLevel': null,
+            'teacherIds': ['t-1'],
+            'needsConsulting': false,
+          },
+        ]);
       case 'GET /session-feedback/mine':
         return _json(<Object>[]);
       case 'GET /enrollments':
