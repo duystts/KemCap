@@ -190,7 +190,7 @@ class _ProgressCard extends StatelessWidget {
             Card(
               child: ListTile(
                 title: Text(
-                  'Buổi học ${DateTimeUtils.formatDateTime(report.sessionEndsAt, timeZone: timeZone)}',
+                  'Kết thúc buổi: ${DateTimeUtils.formatDateTime(report.sessionEndsAt, timeZone: timeZone)}',
                 ),
                 subtitle: Text(
                   report.comment ?? 'Chạm để xem chi tiết phiếu đánh giá',

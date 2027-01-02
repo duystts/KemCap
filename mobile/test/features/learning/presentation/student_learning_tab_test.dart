@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemcap_mobile/core/network/api_error.dart';
@@ -297,6 +298,9 @@ void main() {
     expect(find.text('Đọc: B2'), findsOneWidget);
     expect(find.text('70%'), findsOneWidget);
     expect(find.text('Mini Test 1'), findsOneWidget);
+    // BUG-05: đây là giờ kết thúc buổi (10:00 UTC = 17:00 VN), phải ghi rõ.
+    expect(find.text('Kết thúc buổi: 18/12/2026 17:00'), findsOneWidget);
+    expect(find.textContaining('Buổi học 18/12/2026'), findsNothing);
 
     await tester.tap(find.text('Tập trung tốt trong buổi học'));
     await tester.pumpAndSettle();
@@ -306,6 +310,28 @@ void main() {
     expect(find.text('Nói: 5/5'), findsOneWidget);
     expect(find.text('Nhận xét: Nhận xét chi tiết buổi học'), findsOneWidget);
     expect(find.text('Lý do đóng: Đã xác nhận'), findsOneWidget);
+  });
+
+  testWidgets('BUG-08: tên 3 tab không bị cắt chữ trên điện thoại 360dp',
+      (tester) async {
+    tester.view.physicalSize = const Size(720, 1600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(buildSubject(_FakeLearningRepository()));
+    await tester.pumpAndSettle();
+
+    for (final label in ['Lộ trình', 'Tiến độ & Năng lực', 'Bài tập']) {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.byType(TabBar), matching: find.text(label)),
+      );
+      expect(
+        paragraph.size.width,
+        greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+        reason: 'Tab "$label" bị cắt chữ',
+      );
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Tab Tiến độ & Năng lực có nút Thử lại khi gặp lỗi',
