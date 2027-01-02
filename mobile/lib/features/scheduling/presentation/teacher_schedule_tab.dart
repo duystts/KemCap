@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/network/api_error.dart';
@@ -81,21 +80,31 @@ class _TeacherScheduleTabState extends ConsumerState<TeacherScheduleTab> {
   }
 
   Future<void> _handleRefresh() async {
-    // Chỉ tải lại danh sách học viên khi đang có buổi dạy và lần trước bị lỗi
-    // để không gọi thừa khi chưa có buổi dạy. TeacherStudentsTab dùng .when với
-    // skipError: false mặc định nên refresh() lúc offline sẽ thay list bằng lỗi.
-    final hasSessions =
-        ref
-            .read(teacherScheduleProvider)
-            .asData
-            ?.value
-            .allSessions
-            .isNotEmpty ??
-        false;
-    if (hasSessions && ref.read(teacherStudentsProvider).hasError) {
-      unawaited(ref.read(teacherStudentsProvider.notifier).refresh());
+    final authEpoch = _authEpoch;
+    final succeeded = await ref
+        .read(teacherScheduleProvider.notifier)
+        .refresh();
+    if (!mounted || !succeeded || authEpoch != _authEpoch) return;
+
+    final sessions =
+        ref.read(teacherScheduleProvider).asData?.value.allSessions ??
+        const <SessionDto>[];
+    if (sessions.isEmpty) return;
+
+    // Tải lại danh sách học viên nếu lần trước lỗi hoặc có học viên mới chưa nằm
+    // trong cache; tải lịch lỗi/offline thì đã thoát ở trên để giữ danh sách cũ.
+    final studentsAsync = ref.read(teacherStudentsProvider);
+    if (studentsAsync.isLoading) return;
+    final knownStudentIds = {
+      for (final s in studentsAsync.value ?? const <StudentSummaryDto>[])
+        if (s.fullName.trim().isNotEmpty) s.id,
+    };
+    final hasMissingStudent = sessions.any(
+      (s) => !knownStudentIds.contains(s.studentId),
+    );
+    if (studentsAsync.hasError || hasMissingStudent) {
+      await ref.read(teacherStudentsProvider.notifier).refresh();
     }
-    await ref.read(teacherScheduleProvider.notifier).refresh();
   }
 
   Future<void> _handleLoadMore() async {

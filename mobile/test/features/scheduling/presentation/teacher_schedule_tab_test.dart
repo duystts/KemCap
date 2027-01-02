@@ -1960,5 +1960,90 @@ void main() {
       expect(find.text('Học viên: Lê Hoàng An'), findsNothing);
       expect(find.text('Học viên: Võ Quốc Bảo'), findsOneWidget);
     });
+
+    testWidgets(
+      'có buổi của học viên mới bấm Tải lại gọi lại GET /students và hiện đúng tên',
+      (tester) async {
+        final session1 = _session(
+          id: 'ses-1',
+          studentId: 'stu-1',
+          startsAt: _fixedNow.add(const Duration(hours: 2)),
+          endsAt: _fixedNow.add(const Duration(hours: 3)),
+        );
+        final session2 = _session(
+          id: 'ses-2',
+          studentId: 'stu-new',
+          startsAt: _fixedNow.add(const Duration(hours: 4)),
+          endsAt: _fixedNow.add(const Duration(hours: 5)),
+        );
+        var hasNewBooking = false;
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (outcomePending == true) return const [];
+                return hasNewBooking ? [session1, session2] : [session1];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          studentsHandler: () async => hasNewBooking
+              ? [
+                  student('stu-1', 'Lê Hoàng An'),
+                  student('stu-new', 'Trần Minh Quân'),
+                ]
+              : [student('stu-1', 'Lê Hoàng An')],
+        );
+
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(find.text('Học viên: Lê Hoàng An'), findsOneWidget);
+        expect(learningRepo.fetchStudentsCalls, 1);
+
+        // Học viên mới đặt buổi -> bấm Tải lại phải tải lại /students để hiện tên mới
+        hasNewBooking = true;
+        await tester.tap(find.byTooltip('Tải lại'));
+        await tester.pumpAndSettle();
+        expect(learningRepo.fetchStudentsCalls, 2);
+        expect(find.text('Học viên: Lê Hoàng An'), findsOneWidget);
+        expect(find.text('Học viên: Trần Minh Quân'), findsOneWidget);
+        expect(find.text('Chưa rõ tên học viên'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'tải lịch lỗi/offline không gọi lại GET /students dù có studentId chưa biết',
+      (tester) async {
+        final sessionUnknown = _session(
+          id: 'ses-unknown',
+          studentId: 'stu-missing',
+          startsAt: _fixedNow.add(const Duration(hours: 2)),
+          endsAt: _fixedNow.add(const Duration(hours: 3)),
+        );
+        var scheduleOffline = false;
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (scheduleOffline) {
+                  throw const ApiError(
+                    status: 0,
+                    code: 'NETWORK_ERROR',
+                    message: 'Mất kết nối',
+                  );
+                }
+                if (outcomePending == true) return const [];
+                return [sessionUnknown];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          studentsHandler: () async => [student('stu-1', 'Lê Hoàng An')],
+        );
+
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(learningRepo.fetchStudentsCalls, 1);
+
+        scheduleOffline = true;
+        await tester.tap(find.byTooltip('Tải lại'));
+        await tester.pumpAndSettle();
+        expect(learningRepo.fetchStudentsCalls, 1);
+      },
+    );
   });
 }
