@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemcap_mobile/core/network/api_error.dart';
 import 'package:kemcap_mobile/features/auth/models/user_summary.dart';
 import 'package:kemcap_mobile/features/auth/providers/auth_provider.dart';
+import 'package:kemcap_mobile/features/learning/data/learning_repository.dart';
+import 'package:kemcap_mobile/features/learning/models/student_summary_dto.dart';
 import 'package:kemcap_mobile/features/scheduling/data/availability_repository.dart';
 import 'package:kemcap_mobile/features/scheduling/models/availability_dto.dart';
 import 'package:kemcap_mobile/features/scheduling/presentation/teacher_availability_tab.dart';
@@ -109,11 +111,39 @@ class _FakeAvailabilityRepo extends AvailabilityRepository {
   }
 }
 
+/// Chỉ biết học viên `st1`; đặt [error] để giả lập tải danh sách bị lỗi.
+class _FakeLearningRepo extends LearningRepository {
+  _FakeLearningRepo({this.error}) : super(dio: Dio());
+
+  final Object? error;
+
+  @override
+  Future<List<StudentSummaryDto>> fetchStudents({
+    String? q,
+    String? teacherId,
+    String? status,
+    bool? needsConsulting,
+  }) async {
+    if (error != null) throw error!;
+    return const [
+      StudentSummaryDto(
+        id: 'st1',
+        fullName: 'Trần Minh An',
+        email: 'an@demo.local',
+        status: 'ACTIVE',
+        teacherIds: ['t1'],
+        needsConsulting: false,
+      ),
+    ];
+  }
+}
+
 void main() {
   Future<_FakeAvailabilityRepo> pumpTab(
     WidgetTester tester, {
     _FakeAvailabilityRepo? repo,
     String? initialExceptionDate,
+    Object? studentsError,
   }) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -127,6 +157,9 @@ void main() {
         overrides: [
           authProvider.overrideWith(_FakeTeacherAuth.new),
           availabilityRepositoryProvider.overrideWithValue(fakeRepo),
+          learningRepositoryProvider.overrideWithValue(
+            _FakeLearningRepo(error: studentsError),
+          ),
         ],
         child: MaterialApp(
           home: TeacherAvailabilityTab(
@@ -238,8 +271,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('trùng 2 buổi'), findsOneWidget);
-    expect(find.text('25/12/2026 09:00 - 10:00'), findsOneWidget);
-    expect(find.text('25/12/2026 14:00 - 15:00'), findsOneWidget);
+    // BUG-06: kèm tên học viên; không có trong danh sách thì ghi "Học viên".
+    expect(
+      find.text('25/12/2026 09:00 - 10:00 · Trần Minh An'),
+      findsOneWidget,
+    );
+    expect(find.text('25/12/2026 14:00 - 15:00 · Học viên'), findsOneWidget);
+  });
+
+  testWidgets('BUG-06: không tải được tên học viên vẫn hiện buổi trùng', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      repo: _FakeAvailabilityRepo(addExceptionError: _overlapError([_session])),
+      initialExceptionDate: '2026-12-25',
+      studentsError: Exception('offline'),
+    );
+    await tester.tap(find.text('Thêm ngày nghỉ'));
+    await tester.pumpAndSettle();
+    expect(find.text('25/12/2026 09:00 - 10:00 · Học viên'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('409 khác code không hiện khối cảnh báo mà hiện SnackBar', (
