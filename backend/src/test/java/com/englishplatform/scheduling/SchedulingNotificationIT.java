@@ -178,7 +178,7 @@ class SchedulingNotificationIT extends SchedulingTestSupport {
                 sessions.findById(id).orElseThrow().getStatus() == SessionStatus.CANCELLED_SYSTEM);
     assertThat(enrollment(s.enrollmentId()).sessionsReserved()).isZero();
     assertThat(enrollment(second).sessionsReserved()).isZero();
-    // không có email hủy từng buổi (chỉ xét 3 người nhận của test này để tránh rò async từ test trước)
+    // không có email hủy từng buổi (chỉ xét 3 người nhận của test này)
     Set<String> recipients = Set.of(s.student().email(), s.teacher().email(), newTeacher.email());
     assertThat(emailSender.sent())
         .filteredOn(m -> recipients.contains(m.to()))
