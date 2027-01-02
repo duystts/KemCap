@@ -6,6 +6,8 @@ import 'package:kemcap_mobile/core/network/api_error.dart';
 import 'package:kemcap_mobile/core/utils/date_time_utils.dart';
 import 'package:kemcap_mobile/features/auth/models/user_summary.dart';
 import 'package:kemcap_mobile/features/auth/providers/auth_provider.dart';
+import 'package:kemcap_mobile/features/profile/data/profile_repository.dart';
+import 'package:kemcap_mobile/features/profile/models/profile_models.dart';
 import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
 import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
 import 'package:kemcap_mobile/features/scheduling/presentation/student_schedule_tab.dart';
@@ -311,6 +313,12 @@ SlotDto _slot(DateTime startsAt, {int minutes = 60}) {
     endsAt: startsAt.add(Duration(minutes: minutes)),
   );
 }
+class _FakeProfileRepository extends ProfileRepository {
+  _FakeProfileRepository() : super(Dio());
+
+  @override
+  Future<AssignedTeacherDto?> fetchMyTeacher() async => null;
+}
 
 Future<({ProviderContainer container, _FakeAuthNotifier authNotifier})>
 _pumpScheduleTab(
@@ -328,6 +336,7 @@ _pumpScheduleTab(
     overrides: [
       authProvider.overrideWith(() => authNotifier),
       schedulingRepositoryProvider.overrideWithValue(repo),
+      profileRepositoryProvider.overrideWithValue(_FakeProfileRepository()),
       schedulingClockProvider.overrideWithValue(() => now ?? _fixedNow),
     ],
   );

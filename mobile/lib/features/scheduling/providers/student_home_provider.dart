@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_error.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../profile/data/profile_repository.dart';
+import '../../profile/models/profile_models.dart';
 import '../data/scheduling_repository.dart';
 import '../models/scheduling_models.dart';
 
 const int kUpcomingSessionsLimit = 3;
+const Object _keepAssignedTeacher = Object();
 
 final schedulingClockProvider = Provider<DateTime Function()>(
   (ref) =>
@@ -19,6 +22,7 @@ class StudentHomeData {
     required this.sessionsRemaining,
     required this.sessionsToRate,
     required this.submittedFeedbackBySessionId,
+    this.assignedTeacher,
   });
 
   const StudentHomeData.empty()
@@ -27,7 +31,8 @@ class StudentHomeData {
       activeEnrollmentCount = 0,
       sessionsRemaining = 0,
       sessionsToRate = const [],
-      submittedFeedbackBySessionId = const {};
+      submittedFeedbackBySessionId = const {},
+      assignedTeacher = null;
 
   factory StudentHomeData.prospect(StudentStatusDto status) => StudentHomeData(
     studentStatus: status,
@@ -36,6 +41,7 @@ class StudentHomeData {
     sessionsRemaining: 0,
     sessionsToRate: const [],
     submittedFeedbackBySessionId: const {},
+    assignedTeacher: null,
   );
 
   final StudentStatusDto studentStatus;
@@ -44,6 +50,7 @@ class StudentHomeData {
   final int sessionsRemaining;
   final List<SessionDto> sessionsToRate;
   final Map<String, SessionFeedbackDto> submittedFeedbackBySessionId;
+  final AssignedTeacherDto? assignedTeacher;
 
   bool get isProspect => studentStatus.prospect;
   bool get hasActiveEnrollment => activeEnrollmentCount > 0;
@@ -55,6 +62,7 @@ class StudentHomeData {
     int? sessionsRemaining,
     List<SessionDto>? sessionsToRate,
     Map<String, SessionFeedbackDto>? submittedFeedbackBySessionId,
+    Object? assignedTeacher = _keepAssignedTeacher,
   }) {
     return StudentHomeData(
       studentStatus: studentStatus ?? this.studentStatus,
@@ -65,6 +73,9 @@ class StudentHomeData {
       sessionsToRate: sessionsToRate ?? this.sessionsToRate,
       submittedFeedbackBySessionId:
           submittedFeedbackBySessionId ?? this.submittedFeedbackBySessionId,
+      assignedTeacher: identical(assignedTeacher, _keepAssignedTeacher)
+          ? this.assignedTeacher
+          : assignedTeacher as AssignedTeacherDto?,
     );
   }
 }
@@ -77,24 +88,60 @@ final studentHomeProvider =
 
 class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
   Future<void>? _refreshInFlight;
+  int _generation = 0;
+  int _dataEpoch = 0;
 
   @override
   Future<StudentHomeData> build() {
+    _generation++;
+    _dataEpoch++;
     final userId = ref.watch(authProvider.select((s) => s.user?.id));
     final repo = ref.watch(schedulingRepositoryProvider);
+    final profileRepo = ref.watch(profileRepositoryProvider);
     final clock = ref.watch(schedulingClockProvider);
     _refreshInFlight = null;
 
     if (userId == null || userId.isEmpty) {
       return Future.value(const StudentHomeData.empty());
     }
-    return _load(repo: repo, clock: clock, studentId: userId);
+    final initialFuture = _load(
+      repo: repo,
+      profileRepo: profileRepo,
+      clock: clock,
+      studentId: userId,
+    );
+    final tracking = initialFuture.then<void>((_) {}, onError: (Object _) {});
+    _refreshInFlight = tracking;
+    tracking.whenComplete(() {
+      if (identical(_refreshInFlight, tracking)) {
+        _refreshInFlight = null;
+      }
+    });
+    return initialFuture;
+  }
+
+  /// Giáo viên phụ trách chỉ là thẻ bổ trợ: 404 trả `null`; lỗi tạm thời giữ
+  /// lại dữ liệu cũ khi refresh hoặc ẩn thẻ khi tải đầu (khớp `MyTeacherCard.tsx`).
+  /// Lỗi xác thực/phân quyền (`401`/`403`) được ném tiếp để không che lỗi thật.
+  Future<({AssignedTeacherDto? teacher, bool failed})>
+  _fetchAssignedTeacherSafe(ProfileRepository profileRepo) async {
+    try {
+      final teacher = await profileRepo.fetchMyTeacher();
+      return (teacher: teacher, failed: false);
+    } on ApiError catch (e) {
+      if (e.status == 401 || e.status == 403) rethrow;
+      return (teacher: null, failed: true);
+    } on Exception {
+      return (teacher: null, failed: true);
+    }
   }
 
   Future<StudentHomeData> _load({
     required SchedulingRepository repo,
+    required ProfileRepository profileRepo,
     required DateTime Function() clock,
     required String studentId,
+    AssignedTeacherDto? previousTeacher,
   }) async {
     final now = clock().toUtc();
 
@@ -109,12 +156,18 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
       repo.fetchSessions(status: SessionStatus.completed),
       repo.fetchMyFeedback(),
       repo.fetchEnrollments(studentId: studentId),
+      _fetchAssignedTeacherSafe(profileRepo),
     ]);
 
     final booked = results[0] as List<SessionDto>;
     final completed = results[1] as List<SessionDto>;
     final mine = results[2] as List<SessionFeedbackDto>;
     final enrollments = results[3] as List<EnrollmentDto>;
+    final teacherResult =
+        results[4] as ({AssignedTeacherDto? teacher, bool failed});
+    final assignedTeacher = teacherResult.failed
+        ? previousTeacher
+        : teacherResult.teacher;
 
     final upcoming =
         booked.where((s) => s.endsAt.toUtc().isAfter(now)).toList()
@@ -143,9 +196,9 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
       activeEnrollmentCount: activeEnrollments.length,
       sessionsRemaining: remaining,
       sessionsToRate: List<SessionDto>.unmodifiable(toRate),
-      submittedFeedbackBySessionId: Map<String, SessionFeedbackDto>.unmodifiable(
-        submittedMap,
-      ),
+      submittedFeedbackBySessionId:
+          Map<String, SessionFeedbackDto>.unmodifiable(submittedMap),
+      assignedTeacher: assignedTeacher,
     );
   }
 
@@ -164,19 +217,39 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
   }
 
   Future<void> _runRefresh() {
+    final generation = _generation;
+    final epoch = ++_dataEpoch;
+    final previousTeacher = state.asData?.value.assignedTeacher;
     final future = () async {
       final userId = ref.read(authProvider).user?.id;
       if (userId == null || userId.isEmpty) {
-        if (!ref.mounted) return;
+        if (!ref.mounted ||
+            generation != _generation ||
+            epoch != _dataEpoch ||
+            ref.read(authProvider).user?.id != userId) {
+          return;
+        }
         state = const AsyncData(StudentHomeData.empty());
         return;
       }
       final repo = ref.read(schedulingRepositoryProvider);
+      final profileRepo = ref.read(profileRepositoryProvider);
       final clock = ref.read(schedulingClockProvider);
       final next = await AsyncValue.guard(
-        () => _load(repo: repo, clock: clock, studentId: userId),
+        () => _load(
+          repo: repo,
+          profileRepo: profileRepo,
+          clock: clock,
+          studentId: userId,
+          previousTeacher: previousTeacher,
+        ),
       );
-      if (!ref.mounted) return;
+      if (!ref.mounted ||
+          generation != _generation ||
+          epoch != _dataEpoch ||
+          ref.read(authProvider).user?.id != userId) {
+        return;
+      }
       state = next;
     }();
     _refreshInFlight = future;
@@ -192,6 +265,8 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
     required int stars,
     String? comment,
   }) async {
+    final generation = _generation;
+    final userId = ref.read(authProvider).user?.id;
     final repo = ref.read(schedulingRepositoryProvider);
     try {
       final feedback = await repo.submitFeedback(
@@ -199,9 +274,12 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
         stars: stars,
         comment: comment,
       );
-      if (ref.mounted) {
+      if (ref.mounted &&
+          generation == _generation &&
+          ref.read(authProvider).user?.id == userId) {
         final current = state.asData?.value;
         if (current != null) {
+          _dataEpoch++;
           final updatedMap = Map<String, SessionFeedbackDto>.of(
             current.submittedFeedbackBySessionId,
           )..[feedback.sessionId] = feedback;
@@ -220,20 +298,33 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
       return feedback;
     } on ApiError catch (e) {
       if (e.code == 'FEEDBACK_EXISTS') {
-        await _syncAfterExistingFeedback(repo);
+        await _syncAfterExistingFeedback(
+          repo,
+          generation: generation,
+          userId: userId,
+        );
       } else if (e.code == 'FEEDBACK_WINDOW_CLOSED') {
-        _removeSessionToRate(sessionId);
+        _removeSessionToRate(sessionId, generation: generation, userId: userId);
       }
       rethrow;
     }
   }
 
-  Future<void> _syncAfterExistingFeedback(SchedulingRepository repo) async {
+  Future<void> _syncAfterExistingFeedback(
+    SchedulingRepository repo, {
+    required int generation,
+    required String? userId,
+  }) async {
     try {
       final mine = await repo.fetchMyFeedback();
-      if (!ref.mounted) return;
+      if (!ref.mounted ||
+          generation != _generation ||
+          ref.read(authProvider).user?.id != userId) {
+        return;
+      }
       final current = state.asData?.value;
       if (current == null) return;
+      _dataEpoch++;
       final updatedMap = <String, SessionFeedbackDto>{
         for (final feedback in mine) feedback.sessionId: feedback,
       };
@@ -247,15 +338,24 @@ class StudentHomeNotifier extends AsyncNotifier<StudentHomeData> {
               Map<String, SessionFeedbackDto>.unmodifiable(updatedMap),
         ),
       );
-    } catch (_) {
+    } on Exception {
       // Giữ nguyên lỗi FEEDBACK_EXISTS gốc để UI báo đúng thông điệp cho học viên.
     }
   }
 
-  void _removeSessionToRate(String sessionId) {
-    if (!ref.mounted) return;
+  void _removeSessionToRate(
+    String sessionId, {
+    required int generation,
+    required String? userId,
+  }) {
+    if (!ref.mounted ||
+        generation != _generation ||
+        ref.read(authProvider).user?.id != userId) {
+      return;
+    }
     final current = state.asData?.value;
     if (current == null) return;
+    _dataEpoch++;
     final updatedToRate = current.sessionsToRate
         .where((s) => s.id != sessionId)
         .toList(growable: false);

@@ -75,7 +75,7 @@ final teacherScheduleProvider =
     );
 
 class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
-  Future<void>? _refreshInFlight;
+  Future<bool>? _refreshInFlight;
   Future<void>? _loadMoreInFlight;
   int _generation = 0;
   // Tách riêng với _generation để refresh/mutation cũ không ghi đè dữ liệu mới hoặc làm nhảy trang.
@@ -103,7 +103,10 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
     }
 
     final initialFuture = _load(repo: repo, clock: clock, teacherId: userId);
-    final tracking = initialFuture.then<void>((_) {}, onError: (Object _) {});
+    final tracking = initialFuture.then<bool>(
+      (_) => true,
+      onError: (Object _) => false,
+    );
     _refreshInFlight = tracking;
     tracking.whenComplete(() {
       if (identical(_refreshInFlight, tracking)) {
@@ -169,13 +172,13 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
     );
   }
 
-  Future<void> retry() {
+  Future<bool> retry() {
     if (_refreshInFlight != null) return _refreshInFlight!;
     state = const AsyncLoading();
     return _runRefresh();
   }
 
-  Future<void> refresh() {
+  Future<bool> refresh() {
     if (_refreshInFlight != null) return _refreshInFlight!;
     if (state.hasError) {
       state = const AsyncLoading();
@@ -183,7 +186,7 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
     return _runRefresh();
   }
 
-  Future<void> _runRefresh() {
+  Future<bool> _runRefresh() {
     final generation = _generation;
     _bumpDataEpoch();
     final epoch = _dataEpoch;
@@ -191,10 +194,10 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
       final userId = ref.read(authProvider).user?.id;
       if (userId == null || userId.isEmpty) {
         if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
-          return;
+          return false;
         }
         state = const AsyncData(TeacherScheduleData.empty());
-        return;
+        return true;
       }
       final repo = ref.read(schedulingRepositoryProvider);
       final clock = ref.read(schedulingClockProvider);
@@ -202,7 +205,7 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
         () => _load(repo: repo, clock: clock, teacherId: userId),
       );
       if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
-        return;
+        return false;
       }
       // Giữ lại dữ liệu cũ khi refresh nền gặp lỗi mạng tạm thời.
       if (next.hasError && state.hasValue) {
@@ -210,9 +213,10 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
         if (existing != null && existing.isLoadingMore) {
           state = AsyncData(existing.copyWith(isLoadingMore: false));
         }
-        return;
+        return false;
       }
       state = next;
+      return !next.hasError;
     }();
     _refreshInFlight = future;
     return future.whenComplete(() {
@@ -223,7 +227,10 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
   }
 
   Future<void> loadMoreSessions() async {
-    if (_refreshInFlight != null) return _refreshInFlight!;
+    if (_refreshInFlight != null) {
+      await _refreshInFlight!;
+      return;
+    }
     if (_loadMoreInFlight != null) return _loadMoreInFlight!;
     final userId = ref.read(authProvider).user?.id;
     final current = state.asData?.value;
@@ -371,22 +378,24 @@ class TeacherScheduleNotifier extends AsyncNotifier<TeacherScheduleData> {
     );
   }
 
-  Future<void> _reloadAfterMutation(int generation) {
+  Future<bool> _reloadAfterMutation(int generation) {
     _bumpDataEpoch(clearRefresh: true);
     final epoch = _dataEpoch;
     final future = () async {
       try {
         final userId = ref.read(authProvider).user?.id;
-        if (userId == null || userId.isEmpty) return;
+        if (userId == null || userId.isEmpty) return false;
         final repo = ref.read(schedulingRepositoryProvider);
         final clock = ref.read(schedulingClockProvider);
         final fresh = await _load(repo: repo, clock: clock, teacherId: userId);
         if (!ref.mounted || generation != _generation || epoch != _dataEpoch) {
-          return;
+          return false;
         }
         state = AsyncData(fresh);
+        return true;
       } catch (_) {
         // Giữ cập nhật lạc quan sau khi ghi thành công để không báo lỗi giả.
+        return false;
       }
     }();
     _refreshInFlight = future;

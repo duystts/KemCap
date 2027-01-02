@@ -5,6 +5,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../profile/models/profile_models.dart';
 import '../models/scheduling_models.dart';
 import '../providers/student_home_provider.dart';
 import 'widgets/session_feedback_card.dart';
@@ -186,6 +187,10 @@ class StudentHomeTab extends ConsumerWidget {
         onPackagesTap: () =>
             _navigateOr(context, onPackagesTap, '/student/profile'),
       ),
+      if (data.assignedTeacher != null) ...[
+        const SizedBox(height: 12),
+        _AssignedTeacherCard(teacher: data.assignedTeacher!),
+      ],
       const SizedBox(height: 12),
       _UpcomingSessionsCard(
         sessions: data.upcomingSessions,
@@ -295,6 +300,77 @@ class _RemainingSessionsCard extends StatelessWidget {
                 child: const Text('Xem gói học'),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AssignedTeacherCard extends StatelessWidget {
+  const _AssignedTeacherCard({required this.teacher});
+
+  final AssignedTeacherDto teacher;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fullName = teacher.fullName.trim();
+    final bio = teacher.bio?.trim();
+    final specialties = teacher.specialties
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    return Card(
+      key: const ValueKey('student_home_teacher_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Giáo viên phụ trách',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            if (fullName.isNotEmpty ||
+                specialties.isNotEmpty ||
+                (bio != null && bio.isNotEmpty)) ...[
+              const SizedBox(height: 8),
+              MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (fullName.isNotEmpty)
+                      Text(
+                        fullName,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    if (specialties.isNotEmpty) ...[
+                      if (fullName.isNotEmpty) const SizedBox(height: 4),
+                      Text(
+                        'Chuyên môn: ${specialties.join(', ')}',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ],
+                    if (bio != null && bio.isNotEmpty) ...[
+                      if (fullName.isNotEmpty || specialties.isNotEmpty)
+                        const SizedBox(height: 4),
+                      Text(
+                        bio,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

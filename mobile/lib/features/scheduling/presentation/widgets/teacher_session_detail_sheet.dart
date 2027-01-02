@@ -5,6 +5,8 @@ import '../../../../core/network/api_error.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/providers/auth_provider.dart';
+import '../../../learning/models/student_summary_dto.dart';
+import '../../../learning/providers/learning_providers.dart';
 import '../../models/scheduling_models.dart';
 import '../../providers/student_home_provider.dart';
 import '../../providers/teacher_schedule_provider.dart';
@@ -270,6 +272,15 @@ class _TeacherSessionDetailSheetState
     final timeZone = widget.timeZone;
     final trimmedCancelReason = session.cancelReason?.trim();
     final busy = _isSubmittingOutcome || _isCancelling;
+    final students =
+        ref.watch(teacherStudentsProvider).value ?? const <StudentSummaryDto>[];
+    String? resolvedStudentName;
+    for (final s in students) {
+      if (s.id == session.studentId && s.fullName.trim().isNotEmpty) {
+        resolvedStudentName = s.fullName.trim();
+        break;
+      }
+    }
 
     return Semantics(
       namesRoute: true,
@@ -333,6 +344,14 @@ class _TeacherSessionDetailSheetState
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          resolvedStudentName != null
+                              ? 'Học viên: $resolvedStudentName'
+                              : 'Chưa rõ tên học viên',
+                          key: const ValueKey('teacher_sheet_student_name'),
+                          style: theme.textTheme.bodyMedium,
                         ),
                       ],
                     ),

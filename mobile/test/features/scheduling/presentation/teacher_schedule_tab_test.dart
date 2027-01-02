@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemcap_mobile/core/network/api_error.dart';
 import 'package:kemcap_mobile/features/auth/models/user_summary.dart';
 import 'package:kemcap_mobile/features/auth/providers/auth_provider.dart';
+import 'package:kemcap_mobile/features/learning/data/learning_repository.dart';
+import 'package:kemcap_mobile/features/learning/models/student_summary_dto.dart';
 import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
 import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
 import 'package:kemcap_mobile/features/scheduling/presentation/teacher_schedule_tab.dart';
@@ -132,6 +134,27 @@ class _FakeSchedulingRepository extends SchedulingRepository {
   }
 }
 
+class _FakeLearningRepository extends LearningRepository {
+  _FakeLearningRepository({this.students = const [], this.studentsHandler})
+    : super(dio: Dio());
+
+  List<StudentSummaryDto> students;
+  Future<List<StudentSummaryDto>> Function()? studentsHandler;
+  int fetchStudentsCalls = 0;
+
+  @override
+  Future<List<StudentSummaryDto>> fetchStudents({
+    String? q,
+    String? teacherId,
+    String? status,
+    bool? needsConsulting,
+  }) async {
+    fetchStudentsCalls++;
+    if (studentsHandler != null) return studentsHandler!();
+    return students;
+  }
+}
+
 final _fixedNow = DateTime.utc(2026, 12, 20, 10);
 
 const _teacherA = UserSummary(
@@ -153,6 +176,7 @@ const _teacherB = UserSummary(
 SessionDto _session({
   required String id,
   String teacherId = 'tch-1',
+  String studentId = 'stu-1',
   required DateTime startsAt,
   required DateTime endsAt,
   SessionStatus status = SessionStatus.booked,
@@ -164,7 +188,7 @@ SessionDto _session({
     id: id,
     enrollmentId: 'enr-1',
     teacherId: teacherId,
-    studentId: 'stu-1',
+    studentId: studentId,
     startsAt: startsAt,
     endsAt: endsAt,
     status: status,
@@ -179,6 +203,7 @@ Future<({ProviderContainer container, _FakeAuthNotifier authNotifier})>
 _pumpTeacherTab(
   WidgetTester tester, {
   required _FakeSchedulingRepository repo,
+  _FakeLearningRepository? learningRepo,
   UserSummary? user = _teacherA,
   TeacherScheduleFilter initialFilter = TeacherScheduleFilter.upcoming,
   ValueChanged<SessionDto>? onJoinTap,
@@ -191,6 +216,9 @@ _pumpTeacherTab(
     overrides: [
       authProvider.overrideWith(() => authNotifier),
       schedulingRepositoryProvider.overrideWithValue(repo),
+      learningRepositoryProvider.overrideWithValue(
+        learningRepo ?? _FakeLearningRepository(),
+      ),
       schedulingClockProvider.overrideWithValue(() => now ?? _fixedNow),
     ],
   );
@@ -248,7 +276,9 @@ void main() {
       final repo = _FakeSchedulingRepository(
         sessionsHandler: ({teacherId, status, outcomePending, page, size}) async {
           if (outcomePending == true) return [pendingNew, pendingOld];
-          if (status == SessionStatus.booked) return [upcomingLate, upcomingSoon];
+                if (status == SessionStatus.booked) {
+                  return [upcomingLate, upcomingSoon];
+                }
           return [upcomingLate, upcomingSoon, pendingNew, completed];
         },
       );
@@ -449,7 +479,9 @@ void main() {
 
         final repo = _FakeSchedulingRepository(
           sessionsHandler: ({teacherId, status, outcomePending, page, size}) async {
-            if (outcomePending == true) return finalized ? const [] : [pending];
+                  if (outcomePending == true) {
+                    return finalized ? const [] : [pending];
+                  }
             if (status == SessionStatus.booked) return const [];
             return [finalized ? pending.copyWith(status: outcome) : pending];
           },
@@ -1093,7 +1125,21 @@ void main() {
               const AuthState(isInitialized: true, user: _teacherA),
             ),
           ),
-          schedulingRepositoryProvider.overrideWithValue(repo),
+            schedulingRepositoryProvider.overrideWithValue(repo),
+            learningRepositoryProvider.overrideWithValue(
+              _FakeLearningRepository(
+                students: const [
+                  StudentSummaryDto(
+                    id: 'stu-1',
+                    fullName: 'Nguyễn Hoàng Phương Minh Anh',
+                    email: 'anh@demo.local',
+                    status: 'ACTIVE',
+                    teacherIds: ['tch-1'],
+                    needsConsulting: false,
+                  ),
+                ],
+              ),
+            ),
           schedulingClockProvider.overrideWithValue(() => _fixedNow),
         ],
       );
@@ -1474,7 +1520,9 @@ void main() {
 
       final repo = _FakeSchedulingRepository(
         sessionsHandler: ({teacherId, status, outcomePending, page, size}) async {
-          if (outcomePending == true) return phase == 0 ? [pending] : const [];
+                if (outcomePending == true) {
+                  return phase == 0 ? [pending] : const [];
+                }
           if (status == SessionStatus.booked) return const [];
           pagesCalled.add(page);
           if (phase == 0 && page == 0) return page0;
@@ -1591,5 +1639,411 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('outcome_locked_note')), findsNothing);
     });
+  });
+
+  group('BUG-06: hiển thị tên học viên trên Lịch dạy & chi tiết buổi', () {
+    StudentSummaryDto student(String id, String name) => StudentSummaryDto(
+      id: id,
+      fullName: name,
+      email: '$id@demo.local',
+      status: 'ACTIVE',
+      teacherIds: const ['tch-1'],
+      needsConsulting: false,
+    );
+
+    testWidgets(
+      'hiện tên học viên ở cả 3 bộ lọc và trong sheet chi tiết; fallback khi thiếu/rỗng',
+      (tester) async {
+        final upcoming = _session(
+          id: 'ses-up',
+          studentId: 'stu-1',
+          startsAt: _fixedNow.add(const Duration(hours: 3)),
+          endsAt: _fixedNow.add(const Duration(hours: 4)),
+        );
+        final pending = _session(
+          id: 'ses-pend',
+          studentId: 'stu-1',
+          startsAt: _fixedNow.subtract(const Duration(hours: 3)),
+          endsAt: _fixedNow.subtract(const Duration(hours: 2)),
+        );
+        final historyUnknown = _session(
+          id: 'ses-hist-unk',
+          studentId: 'stu-unknown',
+          startsAt: _fixedNow.subtract(const Duration(days: 2)),
+          endsAt: _fixedNow
+              .subtract(const Duration(days: 2))
+              .add(const Duration(hours: 1)),
+          status: SessionStatus.completed,
+        );
+        final historyBlank = _session(
+          id: 'ses-hist-blank',
+          studentId: 'stu-blank',
+          startsAt: _fixedNow.subtract(const Duration(days: 3)),
+          endsAt: _fixedNow
+              .subtract(const Duration(days: 3))
+              .add(const Duration(hours: 1)),
+          status: SessionStatus.completed,
+        );
+
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (outcomePending == true) return [pending];
+                if (status == SessionStatus.booked) return [upcoming];
+                return [upcoming, pending, historyUnknown, historyBlank];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          students: [
+            student('stu-1', 'Lê Hoàng An'),
+            student('stu-blank', '   '),
+          ],
+        );
+
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(find.text('Học viên: Lê Hoàng An'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('filter_teacher_pending')));
+        await tester.pumpAndSettle();
+        expect(find.text('Học viên: Lê Hoàng An'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const ValueKey('teacher_session_card_ses-pend')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('teacher_sheet_student_name')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const ValueKey('teacher_sheet_student_name')),
+              )
+              .data,
+          'Học viên: Lê Hoàng An',
+        );
+        await tester.tap(find.byTooltip('Đóng'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('filter_teacher_history')));
+        await tester.pumpAndSettle();
+        expect(find.text('Chưa rõ tên học viên'), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'lỗi tải /students fallback "Chưa rõ tên học viên" và tự tải lại khi bấm Tải lại sau khi có mạng',
+      (tester) async {
+        var offline = true;
+        final upcoming = _session(
+          id: 'ses-off',
+          studentId: 'stu-1',
+          startsAt: _fixedNow.add(const Duration(hours: 3)),
+          endsAt: _fixedNow.add(const Duration(hours: 4)),
+        );
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (outcomePending == true) return const [];
+                return [upcoming];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          studentsHandler: () async {
+            if (offline) {
+              throw const ApiError(
+                status: 0,
+                code: 'NETWORK_ERROR',
+                message: 'Không thể kết nối máy chủ.',
+                isNetworkError: true,
+              );
+            }
+            return [student('stu-1', 'Phạm Thu Hà')];
+          },
+        );
+
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(find.text('Chưa rõ tên học viên'), findsOneWidget);
+        expect(learningRepo.fetchStudentsCalls, 1);
+
+        // Có mạng lại -> bấm Tải lại sẽ gọi lại /students và cập nhật tên
+        offline = false;
+        await tester.tap(find.byTooltip('Tải lại'));
+        await tester.pumpAndSettle();
+        expect(learningRepo.fetchStudentsCalls, 2);
+        expect(find.text('Học viên: Phạm Thu Hà'), findsOneWidget);
+
+        // Đang có dữ liệu rồi lại mất mạng -> Tải lại không xóa tên đã có
+        offline = true;
+        await tester.tap(find.byTooltip('Tải lại'));
+        await tester.pumpAndSettle();
+        expect(learningRepo.fetchStudentsCalls, 2);
+        expect(find.text('Học viên: Phạm Thu Hà'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'chưa có buổi dạy nào bấm Tải lại không gọi thừa GET /students',
+      (tester) async {
+        final repo = _FakeSchedulingRepository();
+        final learningRepo = _FakeLearningRepository();
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(learningRepo.fetchStudentsCalls, 0);
+
+        await tester.tap(find.byTooltip('Tải lại'));
+        await tester.pumpAndSettle();
+        expect(learningRepo.fetchStudentsCalls, 0);
+      },
+    );
+
+    testWidgets(
+      'sheet cập nhật tên reactively khi /students hoàn tất và unmount giữa chừng không lỗi',
+      (tester) async {
+        final completer = Completer<List<StudentSummaryDto>>();
+        final upcoming = _session(
+          id: 'ses-async',
+          studentId: 'stu-1',
+          startsAt: _fixedNow.add(const Duration(hours: 3)),
+          endsAt: _fixedNow.add(const Duration(hours: 4)),
+        );
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (outcomePending == true) return const [];
+                return [upcoming];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          studentsHandler: () => completer.future,
+        );
+
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(find.text('Chưa rõ tên học viên'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const ValueKey('teacher_session_card_ses-async')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const ValueKey('teacher_sheet_student_name')),
+              )
+              .data,
+          'Chưa rõ tên học viên',
+        );
+
+        completer.complete([student('stu-1', 'Lê Hoàng An')]);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const ValueKey('teacher_sheet_student_name')),
+              )
+              .data,
+          'Học viên: Lê Hoàng An',
+        );
+
+        // Unmount khi request /students mới vẫn đang treo -> hoàn tất không ném lỗi
+        final lateCompleter = Completer<List<StudentSummaryDto>>();
+        final lateLearningRepo = _FakeLearningRepository(
+          studentsHandler: () => lateCompleter.future,
+        );
+        await _pumpTeacherTab(
+          tester,
+          repo: repo,
+          learningRepo: lateLearningRepo,
+        );
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        lateCompleter.complete([student('stu-1', 'Late Name')]);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'đổi giáo viên khi sheet đang mở khóa sheet và không rò tên học viên',
+      (tester) async {
+        final sessionA = _session(
+          id: 'ses-a-open',
+          teacherId: 'tch-1',
+          studentId: 'stu-a',
+          startsAt: _fixedNow.add(const Duration(hours: 3)),
+          endsAt: _fixedNow.add(const Duration(hours: 4)),
+        );
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (outcomePending == true) return const [];
+                return teacherId == 'tch-1' ? [sessionA] : const [];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          studentsHandler: () async => [student('stu-a', 'Lê Hoàng An')],
+        );
+        final mounted = await _pumpTeacherTab(
+          tester,
+          repo: repo,
+          learningRepo: learningRepo,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('teacher_session_card_ses-a-open')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Học viên: Lê Hoàng An'), findsWidgets);
+
+        mounted.authNotifier.setAuthState(
+          const AuthState(isInitialized: true, user: _teacherB),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('teacher_session_auth_changed')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('teacher_sheet_student_name')),
+          findsNothing,
+        );
+        expect(find.text('Học viên: Lê Hoàng An'), findsNothing);
+      },
+    );
+
+    testWidgets('đổi giáo viên A -> null -> B xóa sạch tên học viên cũ', (
+      tester,
+    ) async {
+      var activeTeacher = 'tch-1';
+      final sessionA = _session(
+        id: 'ses-a',
+        teacherId: 'tch-1',
+        studentId: 'stu-a',
+        startsAt: _fixedNow.add(const Duration(hours: 3)),
+        endsAt: _fixedNow.add(const Duration(hours: 4)),
+      );
+      final sessionB = _session(
+        id: 'ses-b',
+        teacherId: 'tch-2',
+        studentId: 'stu-b',
+        startsAt: _fixedNow.add(const Duration(hours: 4)),
+        endsAt: _fixedNow.add(const Duration(hours: 5)),
+      );
+      final repo = _FakeSchedulingRepository(
+        sessionsHandler:
+            ({teacherId, status, outcomePending, page, size}) async {
+              final target = teacherId == 'tch-2' ? sessionB : sessionA;
+              if (outcomePending == true) return const [];
+              return [target];
+            },
+      );
+      final learningRepo = _FakeLearningRepository(
+        studentsHandler: () async => activeTeacher == 'tch-2'
+            ? [student('stu-b', 'Võ Quốc Bảo')]
+            : [student('stu-a', 'Lê Hoàng An')],
+      );
+
+      final mounted = await _pumpTeacherTab(
+        tester,
+        repo: repo,
+        learningRepo: learningRepo,
+      );
+      expect(find.text('Học viên: Lê Hoàng An'), findsOneWidget);
+
+      mounted.authNotifier.setAuthState(const AuthState(isInitialized: true));
+      await tester.pumpAndSettle();
+      expect(find.text('Học viên: Lê Hoàng An'), findsNothing);
+
+      activeTeacher = 'tch-2';
+      mounted.authNotifier.setAuthState(
+        const AuthState(isInitialized: true, user: _teacherB),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Học viên: Lê Hoàng An'), findsNothing);
+      expect(find.text('Học viên: Võ Quốc Bảo'), findsOneWidget);
+    });
+
+    testWidgets(
+      'có buổi của học viên mới bấm Tải lại gọi lại GET /students và hiện đúng tên',
+      (tester) async {
+        final session1 = _session(
+          id: 'ses-1',
+          studentId: 'stu-1',
+          startsAt: _fixedNow.add(const Duration(hours: 2)),
+          endsAt: _fixedNow.add(const Duration(hours: 3)),
+        );
+        final session2 = _session(
+          id: 'ses-2',
+          studentId: 'stu-new',
+          startsAt: _fixedNow.add(const Duration(hours: 4)),
+          endsAt: _fixedNow.add(const Duration(hours: 5)),
+        );
+        var hasNewBooking = false;
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (outcomePending == true) return const [];
+                return hasNewBooking ? [session1, session2] : [session1];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          studentsHandler: () async => hasNewBooking
+              ? [
+                  student('stu-1', 'Lê Hoàng An'),
+                  student('stu-new', 'Trần Minh Quân'),
+                ]
+              : [student('stu-1', 'Lê Hoàng An')],
+        );
+
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(find.text('Học viên: Lê Hoàng An'), findsOneWidget);
+        expect(learningRepo.fetchStudentsCalls, 1);
+
+        // Học viên mới đặt buổi -> bấm Tải lại phải tải lại /students để hiện tên mới
+        hasNewBooking = true;
+        await tester.tap(find.byTooltip('Tải lại'));
+        await tester.pumpAndSettle();
+        expect(learningRepo.fetchStudentsCalls, 2);
+        expect(find.text('Học viên: Lê Hoàng An'), findsOneWidget);
+        expect(find.text('Học viên: Trần Minh Quân'), findsOneWidget);
+        expect(find.text('Chưa rõ tên học viên'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'tải lịch lỗi/offline không gọi lại GET /students dù có studentId chưa biết',
+      (tester) async {
+        final sessionUnknown = _session(
+          id: 'ses-unknown',
+          studentId: 'stu-missing',
+          startsAt: _fixedNow.add(const Duration(hours: 2)),
+          endsAt: _fixedNow.add(const Duration(hours: 3)),
+        );
+        var scheduleOffline = false;
+        final repo = _FakeSchedulingRepository(
+          sessionsHandler:
+              ({teacherId, status, outcomePending, page, size}) async {
+                if (scheduleOffline) {
+                  throw const ApiError(
+                    status: 0,
+                    code: 'NETWORK_ERROR',
+                    message: 'Mất kết nối',
+                  );
+                }
+                if (outcomePending == true) return const [];
+                return [sessionUnknown];
+              },
+        );
+        final learningRepo = _FakeLearningRepository(
+          studentsHandler: () async => [student('stu-1', 'Lê Hoàng An')],
+        );
+
+        await _pumpTeacherTab(tester, repo: repo, learningRepo: learningRepo);
+        expect(learningRepo.fetchStudentsCalls, 1);
+
+        scheduleOffline = true;
+        await tester.tap(find.byTooltip('Tải lại'));
+        await tester.pumpAndSettle();
+        expect(learningRepo.fetchStudentsCalls, 1);
+      },
+    );
   });
 }

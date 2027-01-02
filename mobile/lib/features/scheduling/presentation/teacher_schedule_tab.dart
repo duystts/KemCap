@@ -4,6 +4,8 @@ import '../../../core/network/api_error.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../learning/models/student_summary_dto.dart';
+import '../../learning/providers/learning_providers.dart';
 import '../models/scheduling_models.dart';
 import '../providers/teacher_schedule_provider.dart';
 import 'widgets/teacher_session_detail_sheet.dart';
@@ -77,6 +79,34 @@ class _TeacherScheduleTabState extends ConsumerState<TeacherScheduleTab> {
     }
   }
 
+  Future<void> _handleRefresh() async {
+    final authEpoch = _authEpoch;
+    final succeeded = await ref
+        .read(teacherScheduleProvider.notifier)
+        .refresh();
+    if (!mounted || !succeeded || authEpoch != _authEpoch) return;
+
+    final sessions =
+        ref.read(teacherScheduleProvider).asData?.value.allSessions ??
+        const <SessionDto>[];
+    if (sessions.isEmpty) return;
+
+    // Tải lại danh sách học viên nếu lần trước lỗi hoặc có học viên mới chưa nằm
+    // trong cache; tải lịch lỗi/offline thì đã thoát ở trên để giữ danh sách cũ.
+    final studentsAsync = ref.read(teacherStudentsProvider);
+    if (studentsAsync.isLoading) return;
+    final knownStudentIds = {
+      for (final s in studentsAsync.value ?? const <StudentSummaryDto>[])
+        if (s.fullName.trim().isNotEmpty) s.id,
+    };
+    final hasMissingStudent = sessions.any(
+      (s) => !knownStudentIds.contains(s.studentId),
+    );
+    if (studentsAsync.hasError || hasMissingStudent) {
+      await ref.read(teacherStudentsProvider.notifier).refresh();
+    }
+  }
+
   Future<void> _handleLoadMore() async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final scaffold = _scaffoldKey.currentState;
@@ -113,7 +143,7 @@ class _TeacherScheduleTabState extends ConsumerState<TeacherScheduleTab> {
         actions: [
           IconButton(
             tooltip: 'Tải lại',
-            onPressed: () => ref.read(teacherScheduleProvider.notifier).refresh(),
+            onPressed: _handleRefresh,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -159,9 +189,17 @@ class _TeacherScheduleTabState extends ConsumerState<TeacherScheduleTab> {
         'Không có buổi nào chờ chốt kết quả.',
       TeacherScheduleFilter.history => 'Chưa có lịch sử buổi dạy.',
     };
+    // API `/sessions` chỉ trả `studentId`; chỉ tải tên khi có buổi dạy (BUG-06).
+    final studentNames = <String, String>{
+      if (data.allSessions.isNotEmpty)
+        for (final s
+            in ref.watch(teacherStudentsProvider).value ??
+                const <StudentSummaryDto>[])
+          if (s.fullName.trim().isNotEmpty) s.id: s.fullName.trim(),
+    };
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(teacherScheduleProvider.notifier).refresh(),
+      onRefresh: _handleRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
@@ -263,6 +301,7 @@ class _TeacherScheduleTabState extends ConsumerState<TeacherScheduleTab> {
             for (final session in items) ...[
               _TeacherSessionCard(
                 session: session,
+                studentName: studentNames[session.studentId],
                 timeZone: timeZone,
                 isPendingOutcome:
                     _filter == TeacherScheduleFilter.pendingOutcome,
@@ -300,12 +339,14 @@ class _TeacherScheduleTabState extends ConsumerState<TeacherScheduleTab> {
 class _TeacherSessionCard extends StatelessWidget {
   const _TeacherSessionCard({
     required this.session,
+    required this.studentName,
     required this.timeZone,
     required this.isPendingOutcome,
     required this.onTap,
   });
 
   final SessionDto session;
+  final String? studentName;
   final String timeZone;
   final bool isPendingOutcome;
   final VoidCallback onTap;
@@ -327,6 +368,7 @@ class _TeacherSessionCard extends StatelessWidget {
     );
 
     return Card(
+      child: MergeSemantics(
       child: Semantics(
         button: true,
         hint: 'Mở chi tiết buổi dạy',
@@ -355,6 +397,13 @@ class _TeacherSessionCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
+                  Text(
+                    studentName != null
+                        ? 'Học viên: $studentName'
+                        : 'Chưa rõ tên học viên',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -378,6 +427,7 @@ class _TeacherSessionCard extends StatelessWidget {
                   ],
                 ),
               ],
+              ),
             ),
           ),
         ),
