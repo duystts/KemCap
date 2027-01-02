@@ -10,6 +10,7 @@ class WaitingRoomView extends StatefulWidget {
     required this.timeZone,
     required this.onOpen,
     required this.onBack,
+    required this.onGoToSchedule,
     this.nowProvider,
     super.key,
   });
@@ -18,6 +19,7 @@ class WaitingRoomView extends StatefulWidget {
   final String timeZone;
   final VoidCallback onOpen;
   final VoidCallback onBack;
+  final VoidCallback onGoToSchedule;
   final DateTime Function()? nowProvider;
 
   @override
@@ -179,7 +181,7 @@ class _WaitingRoomViewState extends State<WaitingRoomView> {
                 ),
                 const SizedBox(height: 24),
                 OutlinedButton.icon(
-                  onPressed: widget.onBack,
+                  onPressed: widget.onGoToSchedule,
                   icon: const Icon(Icons.arrow_back),
                   label: const Text('Quay lại lịch học'),
                 ),

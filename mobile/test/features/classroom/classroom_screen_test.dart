@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kemcap_mobile/core/config/env.dart';
 import 'package:kemcap_mobile/core/network/api_error.dart';
 import 'package:kemcap_mobile/core/theme/app_theme.dart';
@@ -800,5 +801,170 @@ void main() {
     await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
     expect(find.text('Mở lớp'), findsOneWidget);
+  });
+
+  group('BUG-07: nút "Quay lại lịch học"', () {
+    const teacherUser = UserSummary(
+      id: 't-1',
+      email: 'teacher1@demo.local',
+      fullName: 'Nguyễn Thị Lan',
+      role: UserRole.teacher,
+      timezone: 'Asia/Ho_Chi_Minh',
+      consentRequired: false,
+      currentPolicyVersion: '2026-12',
+    );
+    final now = DateTime.parse('2026-12-25T10:00:00Z');
+
+    // Mở lớp học từ màn [from] bằng `push` như trong app thật.
+    Future<void> openClassroomFrom(
+      WidgetTester tester, {
+      required UserSummary user,
+      required String from,
+      required Future<JoinInfoDto> Function(String) onJoin,
+      required DateTime startsAt,
+    }) async {
+      final router = GoRouter(
+        initialLocation: from,
+        routes: [
+          for (final path in [
+            '/student/home',
+            '/student/schedule',
+            '/teacher/students',
+            '/teacher/schedule',
+          ])
+            GoRoute(
+              path: path,
+              builder: (_, _) => Scaffold(body: Text('Màn $path')),
+            ),
+          GoRoute(
+            path: '/classroom',
+            builder: (_, _) => const ClassroomScreen(sessionId: 'ses-1'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(
+              () =>
+                  _FakeAuthNotifier(AuthState(user: user, isInitialized: true)),
+            ),
+            classroomRepositoryProvider.overrideWithValue(
+              _FakeClassroomRepository(onJoin),
+            ),
+            schedulingRepositoryProvider.overrideWithValue(
+              _FakeSchedulingRepository(
+                (_) async => _makeSession(
+                  startsAt: startsAt,
+                  endsAt: startsAt.add(const Duration(minutes: 60)),
+                ),
+              ),
+            ),
+            classroomClockProvider.overrideWithValue(() => now),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      );
+      unawaited(router.push<void>('/classroom'));
+      await tester.pumpAndSettle();
+    }
+
+    final states =
+        <({String name, DateTime startsAt, Future<JoinInfoDto> Function(String) onJoin})>[
+          (
+            name: 'Phòng chờ',
+            startsAt: now.add(const Duration(minutes: 30)),
+            onJoin: (_) async => throw const ApiError(
+              status: 403,
+              code: 'ROOM_NOT_OPEN',
+              message: '',
+            ),
+          ),
+          (
+            name: 'phòng EXTERNAL',
+            startsAt: now,
+            onJoin: (_) async => const JoinInfoDto(
+              kind: JoinKind.external,
+              url: 'https://meet.google.com/abc-defg-hij',
+            ),
+          ),
+          (
+            name: 'phòng EMBEDDED',
+            startsAt: now,
+            onJoin: (_) async => const JoinInfoDto(
+              kind: JoinKind.embedded,
+              serverUrl: 'wss://lk.example.com',
+              token: 'jwt-123',
+              roomName: 'session-ses-1',
+            ),
+          ),
+          (
+            name: 'màn lỗi',
+            startsAt: now,
+            onJoin: (_) async => throw const ApiError(
+              status: 409,
+              code: 'MEETING_URL_MISSING',
+              message: 'Conflict',
+            ),
+          ),
+        ];
+    final roles = [
+      (
+        user: studentUser,
+        name: 'học viên',
+        from: '/student/home',
+        schedule: '/student/schedule',
+      ),
+      (
+        user: teacherUser,
+        name: 'giáo viên',
+        from: '/teacher/students',
+        schedule: '/teacher/schedule',
+      ),
+    ];
+
+    for (final role in roles) {
+      for (final state in states) {
+        testWidgets('${state.name}: ${role.name} về đúng tab lịch', (
+          tester,
+        ) async {
+          await openClassroomFrom(
+            tester,
+            user: role.user,
+            from: role.from,
+            onJoin: state.onJoin,
+            startsAt: state.startsAt,
+          );
+
+          final button = find.text('Quay lại lịch học');
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Màn ${role.schedule}'), findsOneWidget);
+          expect(find.byType(ClassroomScreen), findsNothing);
+        });
+      }
+    }
+
+    testWidgets('mũi tên AppBar vẫn về màn trước đó', (tester) async {
+      await openClassroomFrom(
+        tester,
+        user: studentUser,
+        from: '/student/home',
+        onJoin: states.first.onJoin,
+        startsAt: states.first.startsAt,
+      );
+
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Màn /student/home'), findsOneWidget);
+    });
   });
 }
