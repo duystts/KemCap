@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/config/env.dart';
 import '../providers/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -32,11 +30,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           email: _emailController.text,
           password: _passwordController.text,
         );
-  }
-
-  void _fillDemo(String email) {
-    _emailController.text = email;
-    _passwordController.text = 'Demo@1234';
   }
 
   @override
@@ -153,39 +146,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             )
                           : const Text('Đăng nhập'),
                     ),
-                    if (kDebugMode) ...[
-                      const SizedBox(height: 24),
-                      Text(
-                        'Tài khoản demo (mật khẩu Demo@1234)',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
-                        children: [
-                          ActionChip(
-                            label: const Text('Học viên 1'),
-                            onPressed: () => _fillDemo('student1@demo.local'),
-                          ),
-                          ActionChip(
-                            label: const Text('Giáo viên 1'),
-                            onPressed: () => _fillDemo('teacher1@demo.local'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'API: ${Env.apiBaseUrl}',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

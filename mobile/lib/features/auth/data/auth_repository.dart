@@ -82,7 +82,7 @@ class AuthRepository {
       final apiErr = ApiError.fromDioException(e);
       if (apiErr.isNetworkError) {
         throw const AuthException(
-          'Không thể kết nối máy chủ. Kiểm tra lại backend đang chạy và API_BASE_URL.',
+          'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.',
         );
       }
       throw AuthException(apiErr.displayMessage);
