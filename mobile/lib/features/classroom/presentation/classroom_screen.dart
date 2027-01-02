@@ -34,6 +34,16 @@ class ClassroomScreen extends ConsumerWidget {
     Navigator.maybePop(context);
   }
 
+  /// Nút "Quay lại lịch học" luôn mở tab lịch, kể cả khi vào lớp từ màn khác.
+  void _goToSchedule(BuildContext context, bool isTeacher) {
+    final router = GoRouter.maybeOf(context);
+    if (onBack != null || router == null) {
+      _handleBack(context, isTeacher);
+      return;
+    }
+    router.go(isTeacher ? '/teacher/schedule' : '/student/schedule');
+  }
+
   Future<void> _openUrl(
     BuildContext context,
     WidgetRef ref,
@@ -116,6 +126,7 @@ class ClassroomScreen extends ConsumerWidget {
         nowProvider: clock,
         onOpen: notifier.refreshSilently,
         onBack: () => _handleBack(context, isTeacher),
+        onGoToSchedule: () => _goToSchedule(context, isTeacher),
       ),
       ClassroomJoined(:final joinInfo, :final session) =>
         joinInfo.kind == JoinKind.external
@@ -130,6 +141,7 @@ class ClassroomScreen extends ConsumerWidget {
                   requireHttps: true,
                 ),
                 onBack: () => _handleBack(context, isTeacher),
+                onGoToSchedule: () => _goToSchedule(context, isTeacher),
               )
             : _EmbeddedPreJoinView(
                 sessionId: sessionId,
@@ -143,6 +155,7 @@ class ClassroomScreen extends ConsumerWidget {
                 ),
                 onRefreshAttendance: notifier.refreshAttendance,
                 onBack: () => _handleBack(context, isTeacher),
+                onGoToSchedule: () => _goToSchedule(context, isTeacher),
               ),
       ClassroomError(:final error) => Scaffold(
         appBar: AppBar(
@@ -195,7 +208,7 @@ class ClassroomScreen extends ConsumerWidget {
                         label: const Text('Thử lại'),
                       ),
                       OutlinedButton.icon(
-                        onPressed: () => _handleBack(context, isTeacher),
+                        onPressed: () => _goToSchedule(context, isTeacher),
                         icon: const Icon(Icons.arrow_back),
                         label: const Text('Quay lại lịch học'),
                       ),
@@ -218,6 +231,7 @@ class _ExternalClassroomView extends StatelessWidget {
     required this.timeZone,
     required this.onOpenRoom,
     required this.onBack,
+    required this.onGoToSchedule,
   });
 
   final JoinInfoDto joinInfo;
@@ -225,6 +239,7 @@ class _ExternalClassroomView extends StatelessWidget {
   final String timeZone;
   final void Function(BuildContext scaffoldContext) onOpenRoom;
   final VoidCallback onBack;
+  final VoidCallback onGoToSchedule;
 
   @override
   Widget build(BuildContext context) {
@@ -324,7 +339,7 @@ class _ExternalClassroomView extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
-                    onPressed: onBack,
+                    onPressed: onGoToSchedule,
                     icon: const Icon(Icons.arrow_back),
                     label: const Text('Quay lại lịch học'),
                   ),
@@ -347,6 +362,7 @@ class _EmbeddedPreJoinView extends StatelessWidget {
     required this.onOpenWeb,
     required this.onRefreshAttendance,
     required this.onBack,
+    required this.onGoToSchedule,
   });
 
   final String sessionId;
@@ -356,6 +372,7 @@ class _EmbeddedPreJoinView extends StatelessWidget {
   final void Function(BuildContext scaffoldContext) onOpenWeb;
   final VoidCallback onRefreshAttendance;
   final VoidCallback onBack;
+  final VoidCallback onGoToSchedule;
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +485,7 @@ class _EmbeddedPreJoinView extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   TextButton.icon(
-                    onPressed: onBack,
+                    onPressed: onGoToSchedule,
                     icon: const Icon(Icons.arrow_back),
                     label: const Text('Quay lại lịch học'),
                   ),
