@@ -119,20 +119,20 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
       final online = await _run(
         () => item.isUnread ? notifier.markRead(item.id) : notifier.sync(),
       );
-      if (!mounted || user.id != _userId) return;
-      // Mất mạng thì giữ dữ liệu đang có thay vì xóa để hiện màn lỗi.
-      if (online) await _refreshData(user.role);
-      if (!mounted || user.id != _userId || _openingId != item.id) return;
       final target = resolveNotificationLink(
         item.link,
         user.role,
         type: item.type,
       );
+      bool isStale() => user.id != _userId || _openingId != item.id;
+      // Đã bấm thông báo khác hoặc mobile chưa có màn hình đích thì dừng ở đây.
+      if (!mounted || target == null || isStale()) return;
+      // Mất mạng thì giữ dữ liệu đang có thay vì xóa để hiện màn lỗi.
+      if (online) await _refreshData(user.role);
+      if (!mounted || isStale()) return;
       final router = GoRouter.maybeOf(context);
       // Người dùng đã tự sang tab khác trong lúc chờ thì không kéo về.
-      if (target != null &&
-          router != null &&
-          router.state.uri.path.endsWith('/notifications')) {
+      if (router != null && router.state.uri.path.endsWith('/notifications')) {
         router.go(target);
       }
     } finally {

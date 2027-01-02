@@ -14,6 +14,7 @@ import 'package:kemcap_mobile/features/notifications/presentation/notifications_
 import 'package:kemcap_mobile/features/notifications/providers/notifications_provider.dart';
 import 'package:kemcap_mobile/features/scheduling/data/scheduling_repository.dart';
 import 'package:kemcap_mobile/features/scheduling/models/scheduling_models.dart';
+import 'package:kemcap_mobile/features/scheduling/providers/student_home_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _student = UserSummary(
@@ -658,6 +659,59 @@ void main() {
     router.go('/student/learning-path');
     await tester.pumpAndSettle();
     expect(log, contains(contains('learning-path')));
+  });
+
+  testWidgets('Bấm nhanh 2 thông báo: chỉ lần sau cùng làm mới dữ liệu', (
+    tester,
+  ) async {
+    final first = Completer<void>();
+    final second = Completer<void>();
+    final repo = _FakeNotificationRepo(2)
+      ..items = [
+        sessionItem('n1', 'Nhắc lịch học'),
+        sessionItem('n2', 'Lộ trình mới', '/student/learning-path'),
+      ]
+      ..pendingMarkRead = first;
+    final log = <String>[];
+    final container = await _pumpApp(tester, repo, requestLog: log);
+    container.read(appRouterProvider).go('/student/notifications');
+    // Giữ provider luôn hoạt động để mỗi lần làm mới đều gọi API.
+    container.listen(studentHomeProvider, (_, _) {});
+    await tester.pumpAndSettle();
+    log.clear();
+
+    await tester.tap(find.text('Nhắc lịch học'));
+    await tester.pump();
+    repo.pendingMarkRead = second;
+    await tester.tap(find.text('Lộ trình mới'));
+    await tester.pump();
+    first.complete();
+    await tester.pumpAndSettle();
+    expect(log, isEmpty);
+
+    second.complete();
+    await tester.pumpAndSettle();
+    expect(log, isNotEmpty);
+  });
+
+  testWidgets('Thông báo chưa có màn hình đích: không làm mới dữ liệu', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationRepo(1)
+      ..items = [sessionItem('n1', 'Bài kiểm tra mới', '/student/tests')];
+    final log = <String>[];
+    final container = await _pumpApp(tester, repo, requestLog: log);
+    final router = container.read(appRouterProvider)
+      ..go('/student/notifications');
+    container.listen(studentHomeProvider, (_, _) {});
+    await tester.pumpAndSettle();
+    log.clear();
+
+    await tester.tap(find.text('Bài kiểm tra mới'));
+    await tester.pumpAndSettle();
+    expect(repo.readIds, ['n1']);
+    expect(router.state.uri.path, '/student/notifications');
+    expect(log, isEmpty);
   });
 
   for (final (role, type, tab) in [
