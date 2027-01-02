@@ -24,5 +24,11 @@ void main() {
     expect(find.text('KemCap'), findsOneWidget);
     expect(find.text('Đăng nhập'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
+    expect(find.byType(ActionChip), findsNothing);
+    expect(find.textContaining('Tài khoản demo'), findsNothing);
+    expect(find.textContaining('Demo@1234'), findsNothing);
+    expect(find.textContaining('demo.local'), findsNothing);
+    expect(find.textContaining('API:'), findsNothing);
+    expect(find.textContaining('http://'), findsNothing);
   });
 }

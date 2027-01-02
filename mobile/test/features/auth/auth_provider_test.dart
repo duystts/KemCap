@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,25 @@ class _FakeAuthRepository extends AuthRepository {
   @override
   Future<StudentStatus> fetchStudentStatus() async =>
       const StudentStatus(prospect: false);
+}
+
+class _NetworkErrorAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    return Future.error(
+      DioException.connectionError(
+        requestOptions: options,
+        reason: 'Connection refused',
+      ),
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 void main() {
@@ -100,5 +120,26 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(repo.fetchMeCalls, 1);
     expect(container.read(authProvider).isConsentRequired, isTrue);
+  });
+
+  test('login lỗi mạng trả thông báo thân thiện, không lộ API_BASE_URL hoặc backend', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080/api/v1'))
+      ..httpClientAdapter = _NetworkErrorAdapter();
+    final repo = AuthRepository(dio: dio, storage: _FakeTokenStorage());
+
+    await expectLater(
+      repo.login(email: 'user@example.com', password: 'secret'),
+      throwsA(
+        isA<AuthException>().having(
+          (e) => e.message,
+          'message',
+          allOf(
+            'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.',
+            isNot(contains('API_BASE_URL')),
+            isNot(contains('backend')),
+          ),
+        ),
+      ),
+    );
   });
 }
