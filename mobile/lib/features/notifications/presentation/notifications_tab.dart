@@ -6,6 +6,11 @@ import '../../../core/network/api_error.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../auth/models/user_summary.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../learning/providers/learning_providers.dart';
+import '../../profile/presentation/profile_tab.dart';
+import '../../scheduling/providers/student_home_provider.dart';
+import '../../scheduling/providers/student_schedule_provider.dart';
+import '../../scheduling/providers/teacher_schedule_provider.dart';
 import '../models/notification_dto.dart';
 import '../providers/notifications_provider.dart';
 
@@ -58,6 +63,9 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _markingAll = false;
 
+  /// Thông báo đang mở; bấm thông báo khác thì lần bấm sau cùng được ưu tiên.
+  String? _openingId;
+
   String? get _userId => ref.read(authProvider).user?.id;
 
   Future<void> _markAllRead() async {
@@ -71,13 +79,15 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
   }
 
   /// Chạy [action], báo lỗi qua SnackBar nếu màn hình còn mở và chưa đổi tài khoản.
-  Future<void> _run(Future<void> Function() action) async {
+  /// Trả `false` nếu lỗi.
+  Future<bool> _run(Future<void> Function() action) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     // `context` nằm trên Scaffold của tab nên phải lấy qua key thay vì `Scaffold.maybeOf`.
     final scaffold = _scaffoldKey.currentState;
     final userId = _userId;
     try {
       await action();
+      return true;
     } catch (e) {
       if (mounted &&
           userId == _userId &&
@@ -87,21 +97,67 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
           scaffold.mounted) {
         messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e))));
       }
+      return false;
     }
   }
 
   /// Xử lý ở cấp tab: ô thông báo bị gỡ khỏi cây ngay khi đọc nếu đang lọc Chưa đọc.
   Future<void> _open(NotificationItem item) async {
     final user = ref.read(authProvider).user;
-    if (user == null) return;
-    if (item.isUnread) {
-      await _run(
-        () => ref.read(notificationsProvider.notifier).markRead(item.id),
-      );
+    if (user == null || _openingId == item.id) return;
+    _openingId = item.id;
+    try {
+      var online = true;
+      if (item.isUnread) {
+        online = await _run(
+          () => ref.read(notificationsProvider.notifier).markRead(item.id),
+        );
+      }
+      if (!mounted || user.id != _userId) return;
+      // Mất mạng thì giữ dữ liệu đang có thay vì xóa để hiện màn lỗi.
+      if (online) await _refreshData(user.role);
+      if (!mounted || user.id != _userId || _openingId != item.id) return;
+      final target = resolveNotificationLink(item.link, user.role);
+      final router = GoRouter.maybeOf(context);
+      // Người dùng đã tự sang tab khác trong lúc chờ thì không kéo về.
+      if (target != null &&
+          router != null &&
+          router.state.uri.path.endsWith('/notifications')) {
+        router.go(target);
+      }
+    } finally {
+      if (_openingId == item.id) _openingId = null;
     }
-    if (!mounted || user.id != _userId) return;
-    final target = resolveNotificationLink(item.link, user.role);
-    if (target != null) GoRouter.maybeOf(context)?.go(target);
+  }
+
+  /// Thông báo nghĩa là dữ liệu trên server vừa đổi, còn các tab luôn sống trong
+  /// `StatefulShellRoute` nên không tự tải lại (BUG-01). Một thông báo có thể ảnh
+  /// hưởng nhiều tab nên làm mới tất cả; tab đang ẩn chỉ tải lại khi được mở.
+  Future<void> _refreshData(UserRole role) async {
+    if (role == UserRole.teacher) {
+      ref.invalidate(teacherScheduleProvider);
+      ref.invalidate(pendingSessionReportsProvider);
+      ref.invalidate(teacherStudentsProvider);
+      ref.invalidate(teacherAssignmentsProvider);
+    } else {
+      ref.invalidate(studentHomeProvider);
+      ref.invalidate(studentScheduleProvider);
+      ref.invalidate(availableSlotsProvider);
+      ref.invalidate(activeLearningPathProvider);
+      ref.invalidate(archivedLearningPathsProvider);
+      ref.invalidate(studentProgressProvider);
+      ref.invalidate(studentProficiencyProvider);
+      ref.invalidate(studentAssignmentsProvider);
+    }
+    invalidateProfileTab(ref);
+    // Gói có thể vừa được kích hoạt: cập nhật để router mở các tab của học viên.
+    if (ref.read(authProvider).isProspect) {
+      try {
+        await ref.read(authProvider.notifier).reloadMe();
+      } catch (_) {
+        // Lỗi mạng: giữ trạng thái cũ, lần mở sau thử lại.
+      }
+    }
   }
 
   @override

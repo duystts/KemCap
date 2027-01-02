@@ -33,6 +33,14 @@ final _teacherProfileProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// Tải lại dữ liệu tab Hồ sơ khi mở từ nơi khác (ví dụ từ thông báo).
+void invalidateProfileTab(WidgetRef ref) {
+  ref.invalidate(_myTeacherProvider);
+  ref.invalidate(_myEnrollmentsProvider);
+  ref.invalidate(_statementProvider);
+  ref.invalidate(_teacherProfileProvider);
+}
+
 final NumberFormat _vnd = NumberFormat.currency(
   locale: 'vi_VN',
   symbol: '₫',
