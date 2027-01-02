@@ -36,7 +36,7 @@ const Map<String, String> _teacherTabs = {
 };
 
 /// Trả route mobile tương ứng, hoặc `null` nếu mobile chưa có màn hình cho link này.
-String? resolveNotificationLink(String? link, UserRole role) {
+String? resolveNotificationLink(String? link, UserRole role, {String? type}) {
   final (prefix, tabs) = switch (role) {
     UserRole.student => ('student', _studentTabs),
     UserRole.teacher => ('teacher', _teacherTabs),
@@ -48,7 +48,14 @@ String? resolveNotificationLink(String? link, UserRole role) {
       .toList();
   if (prefix == null || segments.length < 2) return null;
   // `/sessions/{id}` dùng chung cho hai vai trò trên Web.
-  if (segments.first == 'sessions') return tabs['schedule'];
+  if (segments.first == 'sessions') {
+    return switch (type) {
+      // Trên mobile, phiếu đánh giá nằm ở tab Lộ trình / Học viên.
+      'REPORT_SUBMITTED' ||
+      'REPORT_OVERDUE' => tabs['learning-path'] ?? tabs['students'],
+      _ => tabs['schedule'],
+    };
+  }
   return segments.first == prefix ? tabs[segments[1]] : null;
 }
 
@@ -107,22 +114,25 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
     if (user == null || _openingId == item.id) return;
     _openingId = item.id;
     try {
-      var online = true;
-      if (item.isUnread) {
-        online = await _run(
-          () => ref.read(notificationsProvider.notifier).markRead(item.id),
-        );
-      }
-      if (!mounted || user.id != _userId) return;
+      final notifier = ref.read(notificationsProvider.notifier);
+      // Thông báo đã đọc không cần `markRead`; tải lại danh sách để biết còn mạng.
+      final online = await _run(
+        () => item.isUnread ? notifier.markRead(item.id) : notifier.sync(),
+      );
+      final target = resolveNotificationLink(
+        item.link,
+        user.role,
+        type: item.type,
+      );
+      bool isStale() => user.id != _userId || _openingId != item.id;
+      // Đã bấm thông báo khác hoặc mobile chưa có màn hình đích thì dừng ở đây.
+      if (!mounted || target == null || isStale()) return;
       // Mất mạng thì giữ dữ liệu đang có thay vì xóa để hiện màn lỗi.
       if (online) await _refreshData(user.role);
-      if (!mounted || user.id != _userId || _openingId != item.id) return;
-      final target = resolveNotificationLink(item.link, user.role);
+      if (!mounted || isStale()) return;
       final router = GoRouter.maybeOf(context);
       // Người dùng đã tự sang tab khác trong lúc chờ thì không kéo về.
-      if (target != null &&
-          router != null &&
-          router.state.uri.path.endsWith('/notifications')) {
+      if (router != null && router.state.uri.path.endsWith('/notifications')) {
         router.go(target);
       }
     } finally {

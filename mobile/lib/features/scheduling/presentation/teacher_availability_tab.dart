@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../learning/models/student_summary_dto.dart';
+import '../../learning/providers/learning_providers.dart';
 import '../data/availability_repository.dart';
 import '../models/availability_dto.dart';
 
@@ -533,6 +535,14 @@ class _TeacherAvailabilityTabState
   }
 
   Widget _buildExceptionsCard(String uid, String tz, ColorScheme cs) {
+    // API buổi trùng chỉ có `studentId`; chỉ tải tên khi có buổi trùng (BUG-06).
+    final studentNames = <String, String>{
+      if (_overlaps.isNotEmpty)
+        for (final s
+            in ref.watch(teacherStudentsProvider).value ??
+                const <StudentSummaryDto>[])
+          s.id: s.fullName,
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -641,7 +651,8 @@ class _TeacherAvailabilityTabState
                       for (final s in _overlaps)
                         Text(
                           '${DateTimeUtils.formatDateTime(s.startsAt, timeZone: tz)} - '
-                          '${DateTimeUtils.formatTime(s.endsAt, timeZone: tz)}',
+                          '${DateTimeUtils.formatTime(s.endsAt, timeZone: tz)}'
+                          ' · ${studentNames[s.studentId] ?? 'Học viên'}',
                           style: TextStyle(color: cs.onErrorContainer),
                         ),
                     ],
